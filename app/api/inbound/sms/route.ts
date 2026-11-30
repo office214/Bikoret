@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
-import { handleInbound, inboundKey } from '@/lib/inbound';
+import { handleInbound, inboundKey, openWindow } from '@/lib/inbound';
 
 export const dynamic = 'force-dynamic';
 
@@ -42,7 +42,12 @@ export async function POST(req: Request) {
   }
 }
 
-/** בדיקה מהדפדפן: הכתובת נכונה? */
+/**
+ * בדיקה (מהדפדפן או מהאפליקציה בטלפון): הכתובת נכונה? והאם הקליטה פתוחה עכשיו?
+ * האפליקציה של המזכירות שואלת כאן לפני כל העברה — מחוץ לחלון היא לא שולחת שום הודעה.
+ */
 export async function GET(req: Request) {
-  return NextResponse.json({ ok: await authorized(req) });
+  if (!(await authorized(req))) return NextResponse.json({ ok: false }, { status: 403 });
+  const w = await openWindow();
+  return NextResponse.json({ ok: true, open: !!w, until: w?.until ?? null });
 }

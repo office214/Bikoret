@@ -1,0 +1,134 @@
+package il.kiryatmoshe.bikoret.sms;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.PowerManager;
+import android.provider.Settings;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import org.json.JSONObject;
+
+/** מסך אחד: הדבקת הכתובת מ"ביקורת", הרשאות, ומצב החיבור */
+public class MainActivity extends Activity {
+    private TextView state;
+    private EditText urlField;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        int pad = dp(18);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(pad, pad, pad, pad);
+        col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        col.addView(text("ביקורת – קליטת SMS", 22, true));
+        col.addView(text("מעבירה למערכת \"ביקורת\" תשובות SMS של תלמידים — רק בזמן ביקורת (24 שעות אחרי SMS של ביקורת). בשאר הזמן שום הודעה לא יוצאת מהטלפון.", 15, false));
+
+        col.addView(text("1. הכתובת מ\"ביקורת\" (ניהול ← הודעות SMS ← העתק כתובת):", 15, true));
+        urlField = new EditText(this);
+        urlField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        urlField.setTextDirection(View.TEXT_DIRECTION_LTR);
+        urlField.setText(Bridge.url(this));
+        col.addView(urlField);
+        LinearLayout row = new LinearLayout(this);
+        row.addView(button("הדבקה", v -> {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            ClipData d = cm == null ? null : cm.getPrimaryClip();
+            if (d != null && d.getItemCount() > 0) urlField.setText(String.valueOf(d.getItemAt(0).coerceToText(this)).trim());
+        }));
+        row.addView(button("שמירה ובדיקה", v -> save()));
+        col.addView(row);
+
+        col.addView(text("2. הרשאה לקבל SMS:", 15, true));
+        col.addView(button("אישור הרשאה", v -> requestPermissions(new String[]{Manifest.permission.RECEIVE_SMS}, 1)));
+
+        col.addView(text("3. שתעבוד גם כשהמסך כבוי:", 15, true));
+        col.addView(button("ביטול הגבלת סוללה", v -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
+        }));
+
+        col.addView(text("מצב:", 15, true));
+        state = text("", 15, false);
+        col.addView(state);
+        col.addView(button("רענון", v -> refresh()));
+
+        ScrollView sv = new ScrollView(this);
+        sv.addView(col);
+        setContentView(sv);
+    }
+
+    @Override protected void onResume() { super.onResume(); refresh(); }
+
+    private void save() {
+        String u = urlField.getText().toString().trim();
+        if (!Bridge.validUrl(u)) { state.setText("✗ זו לא הכתובת מ\"ביקורת\". מעתיקים אותה מניהול ← הודעות SMS ← העתק כתובת."); return; }
+        Bridge.prefs(this).edit().putString("url", u).apply();
+        refresh();
+    }
+
+    private void refresh() {
+        final boolean perm = checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        final boolean battery = pm != null && pm.isIgnoringBatteryOptimizations(getPackageName());
+        final String last = Bridge.prefs(this).getString("last", "");
+        final int pending = Bridge.pending(this).length();
+        final boolean hasUrl = Bridge.validUrl(Bridge.url(this));
+        state.setText("בודק…");
+        new Thread(() -> {
+            String conn;
+            if (!hasUrl) conn = "✗ עוד לא נשמרה כתובת";
+            else {
+                try {
+                    Bridge.flush(this);
+                    JSONObject s = Bridge.status(this);
+                    conn = "✓ מחובר ל\"ביקורת\"\n" + (s.optBoolean("open") ? "🟢 הקליטה פתוחה עכשיו" : "⚪ הקליטה סגורה עכשיו (אין SMS של ביקורת ב-24 השעות האחרונות)");
+                } catch (Exception e) { conn = "✗ אין חיבור: " + e.getMessage(); }
+            }
+            final String all = conn
+                + "\n" + (perm ? "✓ יש הרשאה לקבל SMS" : "✗ חסרה הרשאה לקבל SMS")
+                + "\n" + (battery ? "✓ הסוללה לא מגבילה" : "⚠ הסוללה עלולה להגביל — מומלץ לבטל")
+                + (pending > 0 ? "\n⏳ " + pending + " הודעות ממתינות לשליחה חוזרת" : "")
+                + (last.isEmpty() ? "" : "\nאחרון: " + last);
+            runOnUiThread(() -> state.setText(all));
+        }).start();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] p, int[] r) { refresh(); }
+
+    private TextView text(String s, int sp, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(s);
+        t.setTextSize(sp);
+        t.setGravity(Gravity.START);
+        t.setPadding(0, dp(10), 0, dp(4));
+        if (bold) t.setTypeface(Typeface.DEFAULT_BOLD);
+        return t;
+    }
+
+    private Button button(String s, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(s);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private int dp(int v) { return Math.round(v * getResources().getDisplayMetrics().density); }
+}
