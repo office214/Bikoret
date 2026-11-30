@@ -106,7 +106,28 @@ export function thirdPerson(text: string): string {
   return t.replace(/^כי\s+/, '');
 }
 
-type Result = 'applied' | 'kept' | 'unclear' | 'unknown' | 'no_review' | 'multi';
+/** קולטים תשובות רק בתוך חלון: 24 שעות מה-SMS האחרון שנשלח לביקורת הפתוחה (התחלה / לא ענו) */
+export const WINDOW_HOURS = 24;
+const PING_KEY = 'sms_inbound_last';
+
+/** מתי הגיעה הודעה אחרונה מהטלפון (בלי תוכן ובלי מספר) — כדי לראות בהגדרות שהחיבור עובד */
+export async function lastPing(): Promise<string | null> {
+  return (await getSetting(PING_KEY)) || null;
+}
+
+/** הביקורת הפתוחה, אם נשלח לה SMS ב-24 השעות האחרונות; עד מתי החלון פתוח */
+export async function openWindow(): Promise<{ id: number; until: string } | null> {
+  const sql = await db();
+  const [w] = await sql`
+    select r.id, max(l.created_at) + make_interval(hours => ${WINDOW_HOURS}) as until
+    from reviews r join sms_log l on l.review_id = r.id
+    where r.status = 'open' and l.ok and l.kind in ('start', 'noanswer', 'start-test', 'noanswer-test')
+    group by r.id
+    having max(l.created_at) > now() - make_interval(hours => ${WINDOW_HOURS})`;
+  return w ? { id: Number(w.id), until: new Date(w.until).toISOString() } : null;
+}
+
+type Result = 'applied' | 'kept' | 'unclear' | 'unknown' | 'no_review' | 'multi' | 'outside';
 
 /** הודעה נכנסת אחת: נשמרת, ואם אפשר — מסמנת את התלמיד */
 export async function handleInbound(fromRaw: string, text: string): Promise<{ result: Result; student?: string; status?: string }> {
@@ -116,14 +137,17 @@ export async function handleInbound(fromRaw: string, text: string): Promise<{ re
   let parsed = parseReply(body);
   let note = parsed === 'חסר' ? reasonOf(body) : '';
   let via = 'rules';
-  const [review] = await sql`select id, created_at from reviews where status = 'open'`;
+  await setSetting(PING_KEY, new Date().toISOString(), 'sms').catch(() => {});
+  // מחוץ לחלון (אין ביקורת פתוחה, או שעברו 24 שעות מה-SMS האחרון) — ההודעה לא נשמרת בכלל
+  const win = await openWindow();
+  if (!win) return { result: 'outside' };
+  const review = { id: win.id };
   // האפליקציה בטלפון מעבירה כל SMS שמגיע למזכירות (גם קודי אימות, הודעות מהבנק וכו').
   // מהודעה שלא מתלמיד בביקורת הפתוחה שומרים את הטקסט רק אם הוא נראה כמו תשובה לביקורת.
-  const keepText = (result: Result) => (result === 'no_review' || result === 'unknown' ? (parsed ? body : '') : body);
+  const keepText = (result: Result) => (result === 'unknown' ? (parsed ? body : '') : body);
   const save = (result: Result, extra: { student_id?: string; student?: string; prev?: string } = {}) => sql`
     insert into sms_inbox (phone, text, review_id, student_id, student, parsed, result, prev_status, via, note)
-    values (${from}, ${keepText(result)}, ${review?.id ?? null}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null})`;
-  if (!review) { await save('no_review'); return { result: 'no_review' }; }
+    values (${from}, ${keepText(result)}, ${review.id}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null})`;
   const t9 = tail9(from);
   const matches = t9.length === 9 ? await sql`
     select student_id, first_name, last_name, status, updated_by from entries
