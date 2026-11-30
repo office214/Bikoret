@@ -651,7 +651,7 @@ function GeminiKey() {
           <p className="okline"><span className={'dot ' + (st.configured ? 'on' : 'off')} aria-hidden="true" /><span>{st.configured ? '✓ מוגדר מפתח' : 'עוד לא הוגדר מפתח'}</span></p>
           {!st.fromEnv && (
             <label className="f">{st.configured ? 'החלפת מפתח' : 'מפתח API'}
-              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="AIza…" dir="ltr" autoComplete="off" />
+              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="AQ.… או AIza…" dir="ltr" autoComplete="off" />
             </label>
           )}
           <div className="actions">
@@ -664,7 +664,7 @@ function GeminiKey() {
             <ol>
               <li>נכנסים ל-<b>aistudio.google.com</b> עם החשבון של קריית משה.</li>
               <li>לוחצים <b>Get API key</b> ← <b>Create API key</b>.</li>
-              <li>מעתיקים את המפתח (מתחיל ב-AIza), מדביקים כאן ולוחצים &quot;בדיקה ושמירה&quot;.</li>
+              <li>מעתיקים את המפתח (מתחיל ב-AQ. או ב-AIza), מדביקים כאן ולוחצים &quot;בדיקה ושמירה&quot;.</li>
             </ol>
             <p className="sub">אם החשבון של הדומיין לא מאפשר — אפשר ליצור מפתח עם כל חשבון Google אחר.</p>
           </details>

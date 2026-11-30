@@ -11,7 +11,7 @@ export const GET = handler(async () => ({ configured: !!(await geminiKey()), fro
 export const POST = handler(async (req, user) => {
   const b = await body<{ key?: string }>(req);
   const key = String(b.key || '').trim();
-  if (key && !/^[\w-]{20,200}$/.test(key)) throw new HttpError(400, 'המפתח לא נראה תקין');
+  if (key && !/^[\w.\-]{20,300}$/.test(key)) throw new HttpError(400, 'המפתח לא נראה תקין');
   const t = await testGemini(key);
   if (!t.ok) throw new HttpError(400, t.error || 'הבדיקה נכשלה');
   if (key) { await saveGeminiKey(key, user.email); await audit(user.email, 'gemini-key', {}); }
