@@ -17,18 +17,20 @@ export async function saveGeminiKey(k: string, by: string) {
 }
 
 /**
- * קריאה ל-Gemini. מפתחות ישנים (AIza…) נשלחים בכותרת x-goog-api-key; למפתחות בפורמט החדש (AQ.…)
- * — אם Google לא מקבל אותם כך, מנסים שוב כ-Authorization: Bearer.
+ * קריאה ל-Gemini (ה-API הרגיל של Google, לא התואם ל-OpenAI).
+ * המפתח נשלח בכותרת x-goog-api-key — כך עובדים גם המפתחות הישנים (AIza…) וגם החדשים (AQ.…);
+ * אם Google לא מקבל אותו בכותרת — מנסים שוב כפרמטר ?key= בכתובת. (לא Bearer: עם מפתח AQ. זה דווקא נכשל.)
  */
 async function gfetch(model: string, key: string, body: object, ms = 9000): Promise<Response> {
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
-  const go = (headers: Record<string, string>) => fetch(url, {
+  const go = (u: string, headers: Record<string, string>) => fetch(u, {
     method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
     body: JSON.stringify(body), signal: AbortSignal.timeout(ms), cache: 'no-store',
   });
-  const r = await go({ 'x-goog-api-key': key });
-  if ((r.status === 401 || r.status === 403) && !key.startsWith('AIza')) return go({ Authorization: `Bearer ${key}` });
-  return r;
+  const r = await go(url, { 'x-goog-api-key': key });
+  if (r.status !== 401 && r.status !== 403) return r;
+  const r2 = await go(`${url}?key=${encodeURIComponent(key)}`, {});
+  return r2.ok ? r2 : r;     // נכשל בשתי הדרכים — מחזירים את התשובה הראשונה (עם הסיבה המקורית)
 }
 
 export type AiReply = { status: 'בישוב' | 'חסר' | null; note: string };
@@ -78,8 +80,16 @@ export async function testGemini(key: string): Promise<{ ok: boolean; result?: A
   if (r?.status === 404) r = await gfetch(MODELS[1], k, { contents: [{ parts: [{ text: 'ok' }] }] }).catch(() => null);
   if (!r) return { ok: false, error: 'אין חיבור ל-Google' };
   if (!r.ok) {
-    const detail = (await r.text().catch(() => '')).match(/"message":\s*"([^"]{0,160})/)?.[1];
-    return { ok: false, error: [400, 401, 403].includes(r.status) ? `המפתח לא תקין${detail ? ` (${detail})` : ''}` : `שגיאה ${r.status}${detail ? `: ${detail}` : ''}` };
+    // הסיבה כפי ש-Google כתב אותה (message + reason), למשל API_KEY_INVALID / SERVICE_DISABLED
+    const raw = await r.text().catch(() => '');
+    let detail = '';
+    try {
+      const e = JSON.parse(raw).error || {};
+      const reason = (e.details || []).map((d: { reason?: string }) => d.reason).filter(Boolean).join(', ');
+      detail = [e.status, reason, String(e.message || '').slice(0, 220)].filter(Boolean).join(' · ');
+    } catch { detail = raw.slice(0, 220); }
+    console.warn('[gemini-test]', r.status, detail);
+    return { ok: false, error: `${[400, 401, 403].includes(r.status) ? 'Google לא קיבל את המפתח' : 'שגיאה'} (${r.status}${detail ? ': ' + detail : ''})` };
   }
   const result = await aiReply('2 - אני בחתונה של אחי בבני ברק', k);
   return result ? { ok: true, result } : { ok: false, error: 'Gemini לא החזיר תשובה' };
