@@ -640,7 +640,11 @@ function GeminiKey() {
       const r = await api<{ result: { status: string | null; note: string } }>('/api/admin/ai', { body: { key: k } });
       setRes(`✓ עובד. לדוגמה, "2 - אני בחתונה של אחי בבני ברק" הובן כ: ${r.result.status || 'לא ברור'}${r.result.note ? `, הערה: "${r.result.note}"` : ''}`);
       if (k) { setKey(''); toast('המפתח נשמר'); load(); }
-    } catch (e) { setRes('✗ ' + errMsg(e)); }
+    } catch (e) {
+      const m = errMsg(e);
+      if (m.startsWith('המפתח תקין ונשמר')) { setRes(m); if (k) { setKey(''); load(); } }
+      else setRes('✗ ' + m);
+    }
   };
   return (
     <>
@@ -658,7 +662,7 @@ function GeminiKey() {
             {!st.fromEnv && <AsyncButton className="btn solid" disabled={!key.trim()} onClick={() => run(key)}>בדיקה ושמירה</AsyncButton>}
             {st.configured && <AsyncButton className="btn" onClick={() => run('')}>בדיקת המפתח השמור</AsyncButton>}
           </div>
-          {res && <p className={res.startsWith('✓') ? 'sub' : 'when-err'}>{res}</p>}
+          {res && <p className={res.startsWith('✗') ? 'when-err' : 'sub'}>{res}</p>}
           <details className="howto">
             <summary>איך מקבלים מפתח (פעם אחת, חינם)</summary>
             <ol>

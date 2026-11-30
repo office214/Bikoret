@@ -7,7 +7,9 @@ import { getSetting, setSetting } from './secure';
  */
 
 const KEY = 'gemini_key';
-const MODELS = ['gemini-flash-latest', 'gemini-2.5-flash'];
+/** לפי הסדר; אם דגם עמוס (503/429) או לא קיים (404) — עוברים לבא */
+const MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
+const BUSY = [404, 429, 500, 503];
 
 export async function geminiKey(): Promise<string> {
   return process.env.GEMINI_API_KEY || (await getSetting(KEY));
@@ -61,7 +63,7 @@ export async function aiReply(text: string, keyOverride?: string): Promise<AiRep
   for (const model of MODELS) {
     try {
       const r = await gfetch(model, key, body);
-      if (r.status === 404) continue;                       // הדגם לא זמין — מנסים את הבא
+      if (BUSY.includes(r.status)) continue;                // הדגם עמוס / לא זמין — מנסים את הבא
       if (!r.ok) { console.warn('[gemini]', model, r.status, (await r.text()).slice(0, 200)); return null; }
       const j = await r.json();
       const out = JSON.parse(j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
@@ -73,12 +75,21 @@ export async function aiReply(text: string, keyOverride?: string): Promise<AiRep
 }
 
 /** בדיקת מפתח מההגדרות: מחזיר את מה ש-Gemini הבין מתשובה לדוגמה, או הודעת שגיאה */
-export async function testGemini(key: string): Promise<{ ok: boolean; result?: AiReply; error?: string }> {
+export type KeyTest = { ok: boolean; saveKey: boolean; result?: AiReply; error?: string };
+
+/**
+ * בדיקת מפתח מההגדרות. saveKey = Google קיבל את המפתח (גם אם כל הדגמים עמוסים כרגע — אז שומרים ומודיעים).
+ * מחזיר את מה ש-Gemini הבין מתשובה לדוגמה.
+ */
+export async function testGemini(key: string): Promise<KeyTest> {
   const k = key || (await geminiKey());
-  if (!k) return { ok: false, error: 'לא הוגדר מפתח' };
-  let r = await gfetch(MODELS[0], k, { contents: [{ parts: [{ text: 'ok' }] }] }).catch(() => null);
-  if (r?.status === 404) r = await gfetch(MODELS[1], k, { contents: [{ parts: [{ text: 'ok' }] }] }).catch(() => null);
-  if (!r) return { ok: false, error: 'אין חיבור ל-Google' };
+  if (!k) return { ok: false, saveKey: false, error: 'לא הוגדר מפתח' };
+  let r: Response | null = null;
+  for (const model of MODELS) {
+    r = await gfetch(model, k, { contents: [{ parts: [{ text: 'ok' }] }] }).catch(() => null);
+    if (r && !BUSY.includes(r.status)) break;
+  }
+  if (!r) return { ok: false, saveKey: false, error: 'אין חיבור ל-Google' };
   if (!r.ok) {
     // הסיבה כפי ש-Google כתב אותה (message + reason), למשל API_KEY_INVALID / SERVICE_DISABLED
     const raw = await r.text().catch(() => '');
@@ -89,8 +100,11 @@ export async function testGemini(key: string): Promise<{ ok: boolean; result?: A
       detail = [e.status, reason, String(e.message || '').slice(0, 220)].filter(Boolean).join(' · ');
     } catch { detail = raw.slice(0, 220); }
     console.warn('[gemini-test]', r.status, detail);
-    return { ok: false, error: `${[400, 401, 403].includes(r.status) ? 'Google לא קיבל את המפתח' : 'שגיאה'} (${r.status}${detail ? ': ' + detail : ''})` };
+    if (r.status === 429 || r.status === 503 || r.status === 500) {
+      return { ok: false, saveKey: true, error: `המפתח תקין ונשמר ✓ — אבל Gemini עמוס כרגע (${r.status}). אין צורך לעשות כלום: עד שיתפנה התשובות מזוהות לפי הכללים הקבועים. אפשר ללחוץ "בדיקת המפתח השמור" בעוד כמה דקות.` };
+    }
+    return { ok: false, saveKey: false, error: `${[400, 401, 403].includes(r.status) ? 'Google לא קיבל את המפתח' : 'שגיאה'} (${r.status}${detail ? ': ' + detail : ''})` };
   }
   const result = await aiReply('2 - אני בחתונה של אחי בבני ברק', k);
-  return result ? { ok: true, result } : { ok: false, error: 'Gemini לא החזיר תשובה' };
+  return result ? { ok: true, saveKey: true, result } : { ok: false, saveKey: true, error: 'המפתח תקין ונשמר ✓ — אבל Gemini לא החזיר תשובה לדוגמה. נסה "בדיקת המפתח השמור" בעוד כמה דקות.' };
 }

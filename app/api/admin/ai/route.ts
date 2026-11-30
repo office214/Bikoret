@@ -13,7 +13,8 @@ export const POST = handler(async (req, user) => {
   const key = String(b.key || '').trim();
   if (key && !/^[\w.\-]{20,300}$/.test(key)) throw new HttpError(400, 'המפתח לא נראה תקין');
   const t = await testGemini(key);
-  if (!t.ok) throw new HttpError(400, t.error || 'הבדיקה נכשלה');
-  if (key) { await saveGeminiKey(key, user.email); await audit(user.email, 'gemini-key', {}); }
+  // Google קיבל את המפתח — שומרים, גם אם הדגם עמוס כרגע
+  if (key && t.saveKey) { await saveGeminiKey(key, user.email); await audit(user.email, 'gemini-key', {}); }
+  if (!t.ok) throw new HttpError(t.saveKey ? 503 : 400, t.error || 'הבדיקה נכשלה');
   return { ok: true, result: t.result };
 }, { admin: true });
