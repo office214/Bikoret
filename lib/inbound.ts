@@ -130,9 +130,18 @@ export async function openWindow(): Promise<{ id: number; until: string } | null
 type Result = 'applied' | 'kept' | 'unclear' | 'unknown' | 'no_review' | 'multi' | 'outside';
 
 /** הודעה נכנסת אחת: נשמרת, ואם אפשר — מסמנת את התלמיד */
-export async function handleInbound(fromRaw: string, text: string): Promise<{ result: Result; student?: string; status?: string }> {
+/** שם כפי שמופיע בהתראה של וואטסאפ ("כהן משה", "משה כהן 🙂") → מילים בלבד */
+const words = (s: string) => String(s || '').replace(/[^\u05D0-\u05EAa-zA-Z0-9\s'"-]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter((w) => w.length > 1);
+
+/**
+ * הודעה נכנסת אחת (SMS, או וואטסאפ מתוך ההתראות בטלפון): נשמרת, ואם אפשר — מסמנת את התלמיד.
+ * בוואטסאפ, כשהשולח שמור באנשי הקשר, מגיע לפעמים רק השם — אז מזהים לפי שם התלמיד בביקורת הפתוחה.
+ */
+export async function handleInbound(fromRaw: string, text: string, opts: { channel?: string; name?: string } = {}): Promise<{ result: Result; student?: string; status?: string }> {
+  const channel = opts.channel === 'whatsapp' ? 'whatsapp' : 'sms';
+  const byName = String(opts.name || '').trim().slice(0, 60);
   const sql = await db();
-  const from = String(fromRaw || '').trim().slice(0, 40);
+  const from = String(fromRaw || '').trim().slice(0, 40) || (byName ? `שם: ${byName}` : '');
   const body = String(text || '').trim().slice(0, 1000);
   let parsed = parseReply(body);
   let note = parsed === 'חסר' ? reasonOf(body) : '';
@@ -146,12 +155,19 @@ export async function handleInbound(fromRaw: string, text: string): Promise<{ re
   // מהודעה שלא מתלמיד בביקורת הפתוחה שומרים את הטקסט רק אם הוא נראה כמו תשובה לביקורת.
   const keepText = (result: Result) => (result === 'unknown' ? (parsed ? body : '') : body);
   const save = (result: Result, extra: { student_id?: string; student?: string; prev?: string } = {}) => sql`
-    insert into sms_inbox (phone, text, review_id, student_id, student, parsed, result, prev_status, via, note)
-    values (${from}, ${keepText(result)}, ${review.id}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null})`;
-  const t9 = tail9(from);
-  const matches = t9.length === 9 ? await sql`
+    insert into sms_inbox (phone, text, review_id, student_id, student, parsed, result, prev_status, via, note, channel)
+    values (${from}, ${keepText(result)}, ${review.id}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null}, ${channel})`;
+  const t9 = tail9(fromRaw);
+  type M = { student_id: string; first_name: string; last_name: string; status: string; updated_by: string | null };
+  let matches: M[] = t9.length === 9 ? await sql<M[]>`
     select student_id, first_name, last_name, status, updated_by from entries
     where review_id = ${review.id} and right(regexp_replace(phone, '\\D', '', 'g'), 9) = ${t9}` : [];
+  // בלי מספר (איש קשר שמור בשם): התלמיד שגם שם המשפחה וגם השם הפרטי שלו מופיעים בשם שבהתראה
+  if (!matches.length && t9.length !== 9 && byName) {
+    const w = new Set(words(byName));
+    const all = await sql<M[]>`select student_id, first_name, last_name, status, updated_by from entries where review_id = ${review.id}`;
+    matches = all.filter((e) => words(e.last_name).every((x) => w.has(x)) && words(e.first_name).some((x) => w.has(x)));
+  }
   if (!matches.length) { await save('unknown'); return { result: 'unknown' }; }
   if (matches.length > 1) {
     await save('multi', { student: matches.map((m) => `${m.last_name} ${m.first_name}`).join(' / ') });
@@ -181,7 +197,7 @@ export async function handleInbound(fromRaw: string, text: string): Promise<{ re
 export async function reviewReplies(reviewId: number) {
   const sql = await db();
   return sql`
-    select id, at, phone, text, student_id, student, parsed, result, prev_status, handled, via, note from sms_inbox
+    select id, at, phone, text, student_id, student, parsed, result, prev_status, handled, via, note, channel from sms_inbox
     where review_id = ${reviewId} order by at desc limit 100`;
 }
 
@@ -203,6 +219,6 @@ export async function resolveReply(id: number, status: string | null, user: stri
 /** לבדיקה בהגדרות: מתי הגיעה ההודעה האחרונה, והאחרונות */
 export async function inboxStatus() {
   const sql = await db();
-  const rows = await sql`select at, phone, text, student, parsed, result, via, note from sms_inbox order by at desc limit 8`;
+  const rows = await sql`select at, phone, text, student, parsed, result, via, note, channel from sms_inbox order by at desc limit 8`;
   return rows;
 }

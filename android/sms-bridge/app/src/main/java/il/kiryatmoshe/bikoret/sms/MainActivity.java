@@ -64,6 +64,11 @@ public class MainActivity extends Activity {
             } catch (Exception e) { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
         }));
 
+        col.addView(text("4. תשובות בוואטסאפ (לא חובה): גישה להתראות של וואטסאפ. האפליקציה לא מתחברת לוואטסאפ — רק קוראת את ההתראות שעל המסך, שיחות פרטיות בלבד, ורק בזמן ביקורת.", 15, true));
+        col.addView(button("אישור גישה להתראות", v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
+        col.addView(text("5. לא חובה: גישה לאנשי הקשר — כדי לזהות תלמיד ששמור אצלך בשם (בוואטסאפ ההתראה מציגה את השם ולא את המספר).", 15, true));
+        col.addView(button("אישור גישה לאנשי קשר", v -> requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 2)));
+
         col.addView(text("מצב:", 15, true));
         state = text("", 15, false);
         col.addView(state);
@@ -90,6 +95,9 @@ public class MainActivity extends Activity {
         final String last = Bridge.prefs(this).getString("last", "");
         final int pending = Bridge.pending(this).length();
         final boolean hasUrl = Bridge.validUrl(Bridge.url(this));
+        String listeners = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+        final boolean wa = listeners != null && listeners.contains(getPackageName());
+        final boolean contacts = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
         state.setText("בודק…");
         new Thread(() -> {
             String conn;
@@ -104,6 +112,8 @@ public class MainActivity extends Activity {
             final String all = conn
                 + "\n" + (perm ? "✓ יש הרשאה לקבל SMS" : "✗ חסרה הרשאה לקבל SMS")
                 + "\n" + (battery ? "✓ הסוללה לא מגבילה" : "⚠ הסוללה עלולה להגביל — מומלץ לבטל")
+                + "\n" + (wa ? "✓ קולט גם תשובות בוואטסאפ" : "– וואטסאפ לא מחובר (אין גישה להתראות)")
+                + (wa ? "\n" + (contacts ? "✓ גישה לאנשי קשר" : "– אין גישה לאנשי קשר (תלמידים שמורים בשם יזוהו לפי השם)") : "")
                 + (pending > 0 ? "\n⏳ " + pending + " הודעות ממתינות לשליחה חוזרת" : "")
                 + (last.isEmpty() ? "" : "\nאחרון: " + last);
             runOnUiThread(() -> state.setText(all));

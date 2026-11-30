@@ -32,9 +32,11 @@ export async function POST(req: Request) {
   } catch { o = {}; }
   const from = pick(o, ['from', 'sender', 'phone', 'number', 'phoneNumber', 'msisdn', 'originator', 'address', 'source']);
   const text = pick(o, ['text', 'message', 'body', 'content', 'msg', 'sms']);
-  if (!from) return NextResponse.json({ ok: false, error: 'חסר מספר שולח' }, { status: 400 });
+  const channel = pick(o, ['channel']) === 'whatsapp' ? 'whatsapp' : 'sms';
+  const name = pick(o, ['name']);
+  if (!from && !name) return NextResponse.json({ ok: false, error: 'חסר שולח' }, { status: 400 });
   try {
-    const r = await handleInbound(from, text);
+    const r = await handleInbound(from, text, { channel, name });
     return NextResponse.json({ ok: true, result: r.result });
   } catch (e) {
     console.error('[inbound-sms]', e);

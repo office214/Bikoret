@@ -54,22 +54,38 @@ final class Bridge {
         return new JSONObject(http("GET", url(c), null));
     }
 
-    static void post(Context c, String from, String text) throws Exception {
+    static void post(Context c, String from, String text, String channel, String name) throws Exception {
         JSONObject j = new JSONObject();
-        j.put("from", from);
+        j.put("from", from == null ? "" : from);
         j.put("text", text);
+        j.put("channel", channel);
+        if (name != null && !name.isEmpty()) j.put("name", name);
         http("POST", url(c), j.toString());
     }
 
+    /** כל הודעה מועברת פעם אחת (התראות של וואטסאפ חוזרות כשהן מתעדכנות) — זוכרים את ה-300 האחרונות */
+    static synchronized boolean firstTime(Context c, String key) {
+        String h = Integer.toHexString(key.hashCode());
+        String seen = prefs(c).getString("seen", "");
+        if (seen.contains("|" + h + "|")) return false;
+        String next = seen + "|" + h + "|";
+        if (next.length() > 4000) next = next.substring(next.length() - 3000);
+        prefs(c).edit().putString("seen", next).apply();
+        return true;
+    }
+
     /** הודעה אחת: שואלים אם פתוח; אם כן — שולחים. אם אין רשת — שומרים לאחר כך */
-    static void handle(Context c, String from, String text) {
+    static void handle(Context c, String from, String text) { handle(c, from, text, "sms", null); }
+
+    static void handle(Context c, String from, String text, String channel, String name) {
         if (!validUrl(url(c))) return;
+        String what = "whatsapp".equals(channel) ? "וואטסאפ" : "SMS";
         try {
-            if (!status(c).optBoolean("open")) { note(c, "הגיעה הודעה — הקליטה סגורה, לא נשלחה"); return; }
-            post(c, from, text);
-            note(c, "הועברה הודעה");
+            if (!status(c).optBoolean("open")) { note(c, "הגיעה הודעת " + what + " — הקליטה סגורה, לא נשלחה"); return; }
+            post(c, from, text, channel, name);
+            note(c, "הועברה הודעת " + what);
         } catch (Exception e) {
-            queue(c, from, text);
+            queue(c, from, text, channel, name);
             note(c, "לא הועברה (" + e.getMessage() + ") — תישלח שוב");
         }
     }
@@ -85,7 +101,7 @@ final class Bridge {
             for (int i = 0; i < q.length(); i++) {
                 JSONObject m = q.getJSONObject(i);
                 if (!open || now - m.optLong("at") > 24L * 3600 * 1000) continue;
-                try { post(c, m.getString("from"), m.getString("text")); } catch (Exception e) { left.put(m); }
+                try { post(c, m.optString("from"), m.getString("text"), m.optString("channel", "sms"), m.optString("name")); } catch (Exception e) { left.put(m); }
             }
         } catch (Exception e) { left = q; }
         prefs(c).edit().putString("queue", left.toString()).apply();
@@ -95,12 +111,13 @@ final class Bridge {
         try { return new JSONArray(prefs(c).getString("queue", "[]")); } catch (Exception e) { return new JSONArray(); }
     }
 
-    private static void queue(Context c, String from, String text) {
+    private static void queue(Context c, String from, String text, String channel, String name) {
         try {
             JSONArray q = pending(c);
             if (q.length() >= 200) return;
             JSONObject m = new JSONObject();
-            m.put("from", from); m.put("text", text); m.put("at", System.currentTimeMillis());
+            m.put("from", from == null ? "" : from); m.put("text", text); m.put("channel", channel); m.put("name", name == null ? "" : name);
+            m.put("at", System.currentTimeMillis());
             q.put(m);
             prefs(c).edit().putString("queue", q.toString()).apply();
         } catch (Exception ignored) {}

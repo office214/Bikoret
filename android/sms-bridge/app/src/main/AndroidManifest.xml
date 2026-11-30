@@ -3,11 +3,14 @@
   ביקורת – קליטת SMS. מותקנת רק בטלפון של מזכירות הגבוהה.
   כשמגיע SMS: שואלת את מערכת "ביקורת" אם הקליטה פתוחה (24 שעות אחרי SMS של ביקורת),
   ורק אם כן — מעבירה אליה את ההודעה (מספר + טקסט). מחוץ לחלון שום הודעה לא יוצאת מהטלפון.
+  וואטסאפ: קוראת את ההתראות של וואטסאפ על המסך (שיחות פרטיות בלבד) — לא מתחברת לוואטסאפ ולא נוגעת בחשבון.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- לא חובה: כדי לדעת את המספר של איש קשר ששמור בשם (בוואטסאפ ההתראה מציגה את השם) -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <application
         android:label="ביקורת – קליטת SMS"
@@ -27,5 +30,12 @@
                 <action android:name="android.provider.Telephony.SMS_RECEIVED" />
             </intent-filter>
         </receiver>
+        <service android:name=".WaListener" android:exported="true"
+            android:label="ביקורת – תשובות בוואטסאפ"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

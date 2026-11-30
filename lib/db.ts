@@ -141,6 +141,7 @@ create table if not exists sms_inbox (
 create index if not exists sms_inbox_review on sms_inbox (review_id, at desc);
 alter table sms_inbox add column if not exists via text; -- ai / rules: מי זיהה את התשובה
 alter table sms_inbox add column if not exists note text;
+alter table sms_inbox add column if not exists channel text not null default 'sms'; -- sms / whatsapp
 
 create table if not exists audit_log (
   id         serial primary key,

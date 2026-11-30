@@ -681,7 +681,7 @@ function GeminiKey() {
 /** קליטת תשובות SMS: הכתובת לאפליקציית ההעברה בטלפון של המזכירות, הוראות, וההודעות האחרונות שהגיעו */
 function InboundSms() {
   const { toast, dialog } = useUi();
-  type Row = { at: string; phone: string; text: string; student: string | null; parsed: string | null; result: string; via?: string | null; note?: string | null };
+  type Row = { at: string; phone: string; text: string; student: string | null; parsed: string | null; result: string; via?: string | null; note?: string | null; channel?: string };
   type D = { url: string; recent: Row[]; last: string | null; window: { id: number; until: string } | null };
   const [d, setD] = useState<D | null>(null);
   const load = useCallback(() => api<D>('/api/admin/inbound').then(setD).catch((e) => toast(errMsg(e))), [toast]);
@@ -695,7 +695,7 @@ function InboundSms() {
   const when = (at: string) => new Date(at).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
   return (
     <>
-      <h2>קליטת תשובות SMS</h2>
+      <h2>קליטת תשובות (SMS ווואטסאפ)</h2>
       <p className="sub">הקליטה פתוחה רק כשיש ביקורת פתוחה, עד <b>24 שעות</b> אחרי ה-SMS האחרון שנשלח בה (התחלה / לא ענו). הודעה שמגיעה מחוץ לחלון הזה לא נשמרת בכלל. תלמיד שעונה להודעה <b>1</b> או &quot;בישוב&quot; מסומן <b>בישוב</b>; <b>2</b> או &quot;מחוץ לישוב&quot; / &quot;לא בישוב&quot; מסומן <b>חסר</b>. רק מי שעדיין &quot;לא ענה&quot; — מי שכבר סימנת נוכח לא משתנה. תשובה לא ברורה מופיעה במסך הביקורת לאישור בלחיצה.</p>
       {!d ? <p className="sub">טוען…</p> : (
         <>
@@ -711,11 +711,12 @@ function InboundSms() {
           <details className="howto">
             <summary>איך מחברים את הטלפון של המזכירות (פעם אחת)</summary>
             <ol>
-              <li>בטלפון של המזכירות (052-675-6675) נכנסים ל&quot;ביקורת&quot; כמנהל, לכאן, ולוחצים <a href="/downloads/bikoret-sms.apk" download><b>הורדת האפליקציה &quot;ביקורת – קליטת SMS&quot;</b></a>. זו אפליקציה שלנו (הקוד בתיקייה android במאגר של ביקורת), 22KB.</li>
+              <li>בטלפון של המזכירות (052-675-6675) נכנסים ל&quot;ביקורת&quot; כמנהל, לכאן, ולוחצים <a href="/downloads/bikoret-sms.apk" download><b>הורדת האפליקציה &quot;ביקורת – קליטת SMS&quot;</b></a>. זו אפליקציה שלנו (הקוד בתיקייה android במאגר של ביקורת), 25KB, גרסה 1.1.</li>
               <li>פותחים את הקובץ שהורד ומתקינים. הטלפון ישאל אם לאפשר התקנה ממקור לא מוכר — מאשרים (זו האזהרה הרגילה לכל אפליקציה שלא מ-Google Play).</li>
               <li>כאן לוחצים <b>העתק כתובת</b>, פותחים את &quot;ביקורת – קליטת SMS&quot; ← <b>הדבקה</b> ← <b>שמירה ובדיקה</b>.</li>
               <li>באותו מסך: <b>אישור הרשאה</b> (לקבל SMS) ו<b>ביטול הגבלת סוללה</b>.</li>
-              <li>המסך באפליקציה צריך להראות &quot;✓ מחובר ל&apos;ביקורת&apos;&quot; ו-&quot;✓ יש הרשאה לקבל SMS&quot;. זהו.</li>
+              <li><b>וואטסאפ (לא חובה):</b> באותו מסך — <b>אישור גישה להתראות</b>, ומסמנים את &quot;ביקורת – קליטת SMS&quot;. האפליקציה קוראת רק את ההתראות של וואטסאפ שמופיעות על המסך (שיחות פרטיות, לא קבוצות) — היא לא מתחברת לוואטסאפ ולא נוגעת בחשבון או בחיבור של שירותי המזכירות. אפשר גם <b>אישור גישה לאנשי קשר</b>, כדי לזהות תלמיד ששמור אצלך בשם.</li>
+              <li>המסך באפליקציה צריך להראות &quot;✓ מחובר ל&apos;ביקורת&apos;&quot;, &quot;✓ יש הרשאה לקבל SMS&quot; (ו-&quot;✓ קולט גם תשובות בוואטסאפ&quot;). זהו.</li>
             </ol>
             <p className="sub">האפליקציה שואלת את המערכת לפני כל העברה אם הקליטה פתוחה — מחוץ לחלון של 24 השעות שום הודעה לא יוצאת מהטלפון. היא לא יכולה לקרוא את תיבת ההודעות ולא לשלוח SMS, רק לקבל הודעות חדשות. ההודעות ממשיכות להגיע לטלפון כרגיל.</p>
           </details>
@@ -723,7 +724,7 @@ function InboundSms() {
           {!d.recent.length ? <p className="sub">עוד לא נקלטה אף תשובה.</p> : (
             <div className="twrap"><table><tbody>
               {d.recent.map((r, i) => (
-                <tr key={i}><td className="sub">{when(r.at)}</td><td>{r.student || r.phone}</td><td>{r.text ? <>&quot;{r.text.slice(0, 40)}&quot;</> : <span className="sub">(התוכן לא נשמר)</span>}</td><td>{r.result === 'applied' ? `סומן ${r.parsed}` : RES[r.result] || r.result}{r.via === 'ai' ? ' · AI' : ''}{r.note ? ` · "${r.note}"` : ''}</td></tr>
+                <tr key={i}><td className="sub">{when(r.at)}</td><td>{r.channel === 'whatsapp' ? <SendDot k="wa" /> : <SendDot k="sms" />} {r.student || r.phone}</td><td>{r.text ? <>&quot;{r.text.slice(0, 40)}&quot;</> : <span className="sub">(התוכן לא נשמר)</span>}</td><td>{r.result === 'applied' ? `סומן ${r.parsed}` : RES[r.result] || r.result}{r.via === 'ai' ? ' · AI' : ''}{r.note ? ` · "${r.note}"` : ''}</td></tr>
               ))}
             </tbody></table></div>
           )}

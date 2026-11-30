@@ -11,7 +11,7 @@ import { api, errMsg, useUi } from './kit';
 
 type Reply = {
   id: number; at: string; phone: string; text: string; student_id: string | null; student: string | null;
-  parsed: string | null; via?: string | null; note?: string | null; result: 'applied' | 'kept' | 'unclear' | 'unknown' | 'no_review' | 'multi'; prev_status: string | null; handled: boolean;
+  parsed: string | null; via?: string | null; note?: string | null; channel?: string; result: 'applied' | 'kept' | 'unclear' | 'unknown' | 'no_review' | 'multi'; prev_status: string | null; handled: boolean;
 };
 
 const hhmm = (at: string) => new Date(at).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
@@ -49,7 +49,7 @@ export function RepliesBar({ reviewId }: { reviewId: number }) {
       {waiting.map((r) => (
         <div key={r.id} className="reply wait" aria-busy={busy === r.id}>
           <p className="reply-t">
-            <span className="sdot sms" aria-hidden="true"><SmsGlyph /></span>
+            <SendDot k={r.channel === 'whatsapp' ? 'wa' : 'sms'} />
             <b>{r.result === 'unclear' ? r.student : r.result === 'multi' ? `אחד מ: ${r.student}` : `מספר לא מוכר ${local(r.phone)}`}</b>
             <span className="reply-at">{hhmm(r.at)}</span>
           </p>
@@ -66,7 +66,7 @@ export function RepliesBar({ reviewId }: { reviewId: number }) {
         <div className="reply done">
           <button className="reply-sum" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
             <span className="sdot sms" aria-hidden="true"><SmsGlyph /></span>
-            {applied.length > 0 && <span>✓ {applied.length} סומנו לבד מתשובות SMS</span>}
+            {applied.length > 0 && <span>✓ {applied.length} סומנו לבד מתשובות (SMS / וואטסאפ)</span>}
             {kept.length > 0 && <span className="sub"> · {kept.length} כבר היו מסומנים</span>}
             <span className="chev" aria-hidden="true">{open ? '▴' : '▾'}</span>
           </button>
@@ -74,7 +74,7 @@ export function RepliesBar({ reviewId }: { reviewId: number }) {
             <ul className="reply-list">
               {[...applied, ...kept].sort((a, b) => b.at.localeCompare(a.at)).map((r) => (
                 <li key={r.id}>
-                  <span className="reply-at">{hhmm(r.at)}</span> <b>{r.student}</b>: &quot;{r.text}&quot; →{' '}
+                  <span className="reply-at">{hhmm(r.at)}</span> {r.channel === 'whatsapp' ? <SendDot k="wa" /> : null} <b>{r.student}</b>: &quot;{r.text}&quot; →{' '}
                   {r.result === 'applied' ? <><b>{r.parsed}</b>{r.note && <span className="sub"> (הערה: {r.note})</span>}</> : <span className="sub">נשאר {r.prev_status}</span>}
                 </li>
               ))}
