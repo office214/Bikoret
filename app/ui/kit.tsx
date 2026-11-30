@@ -34,9 +34,11 @@ export const STATUSES = ['נוכח', 'בישוב', 'חסר', 'לא ענה', 'נ�
 export const MILUIM = 'מילואים' as const;
 /** אשפוז — כמו מילואים: נחשב נוכח, נבחר בלחיצה ארוכה על "נוכח" */
 export const ISHPUZ = 'אשפוז' as const;
+/** חתונה / שבע ברכות — כמו מילואים */
+export const WEDDING = 'חתונה' as const;
 /** תתי-סטטוס של "נוכח" (נחשבים נוכח לכל דבר) */
-export const PRESENT_SUBS: readonly string[] = [MILUIM, ISHPUZ];
-export type Status = (typeof STATUSES)[number] | typeof MILUIM | typeof ISHPUZ;
+export const PRESENT_SUBS: readonly string[] = [MILUIM, ISHPUZ, WEDDING];
+export type Status = (typeof STATUSES)[number] | typeof MILUIM | typeof ISHPUZ | typeof WEDDING;
 /** העמודה שהסטטוס שייך אליה (מילואים ← נוכח) — לספירה, לסינון ולכפתורים */
 export const columnOf = (s: Status): (typeof STATUSES)[number] => (PRESENT_SUBS.includes(s) ? 'נוכח' : s as (typeof STATUSES)[number]);
 export const NO_ANSWER: Status = 'לא ענה';

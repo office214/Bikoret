@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { api, AsyncButton, columnOf, errMsg, Icon, ISHPUZ, MILUIM, NO_ANSWER, PRESENT_SUBS, STATUSES, UiProvider, useUi, Warn, type Status } from './kit';
+import { api, AsyncButton, columnOf, errMsg, Icon, ISHPUZ, MILUIM, NO_ANSWER, PRESENT_SUBS, WEDDING, STATUSES, UiProvider, useUi, Warn, type Status } from './kit';
 import { AdminView, HistoryView, PrintView } from './views';
 import { useSms } from './useSms';
 import { typeLabel } from './kit';
@@ -198,7 +198,7 @@ function Shell({ user }: { user: User }) {
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: list.length };
     STATUSES.forEach((s) => (c[s] = 0));
-    c[MILUIM] = 0; c[ISHPUZ] = 0;
+    PRESENT_SUBS.forEach((s) => (c[s] = 0));
     list.forEach((e) => { c[columnOf(e.status)]++; if (PRESENT_SUBS.includes(e.status)) c[e.status]++; }); // מילואים / אשפוז נספרים גם בתוך "נוכח"
     return c;
   }, [list]);
@@ -456,7 +456,7 @@ const StudentRow = memoRow(function StudentRow({ e, leaving, onSet, onNote, onKe
           if (s === 'נוכח') return (
             <HoldButton key={s} id={e.id} checked={col === 'נוכח'} className={PRESENT_SUBS.includes(e.status) ? 'mil' : undefined}
               label={PRESENT_SUBS.includes(e.status) ? e.status : 'נוכח'}
-              aria={PRESENT_SUBS.includes(e.status) ? `${e.status} (נחשב נוכח). לחיצה ארוכה לשינוי` : 'נוכח. לחיצה ארוכה למילואים או אשפוז'}
+              aria={PRESENT_SUBS.includes(e.status) ? `${e.status} (נחשב נוכח). לחיצה ארוכה לשינוי` : 'נוכח. לחיצה ארוכה למילואים, אשפוז או חתונה'}
               opts={PRESENT_OPTS} onTap={() => onSet(e, 'נוכח')}
               onPick={(k) => { if (k !== e.status) onSet(e, k as Status); }} onKey={(ev) => onKey(ev, e)} />
           );
@@ -480,20 +480,30 @@ const StudentRow = memoRow(function StudentRow({ e, leaving, onSet, onNote, onKe
 /**
  * כפתור סטטוס עם לחיצה ארוכה: לחיצה רגילה = הסטטוס עצמו. לחיצה ארוכה (או קליק ימני) פותחת בועה —
  * האפשרות הראשונה יושבת בדיוק מתחת לאצבע, והשנייה מתחתיה: גוררים למטה ומשחררים, כמו במקלדת של הטלפון.
- * "נוכח" ← מילואים / אשפוז; "חסר" ← חסר עם הערה.
+ * "נוכח" ← מילואים / אשפוז / חתונה; "חסר" ← חסר עם הערה.
  */
 const LONG_MS = 420;
 type HoldOpt = { key: string; label: string };
-const PRESENT_OPTS: HoldOpt[] = [{ key: 'נוכח', label: 'נוכח' }, { key: MILUIM, label: 'מילואים' }, { key: ISHPUZ, label: 'אשפוז' }];
+const PRESENT_OPTS: HoldOpt[] = [{ key: 'נוכח', label: 'נוכח' }, { key: MILUIM, label: 'מילואים' }, { key: ISHPUZ, label: 'אשפוז' }, { key: WEDDING, label: 'חתונה / 7 ברכות' }];
 const CHASER_OPTS: HoldOpt[] = [{ key: 'חסר', label: 'חסר' }, { key: 'note', label: 'עם הערה' }];
 
 function HoldButton({ id, checked, label, aria, className, opts, atEnd, onTap, onPick, onKey }: {
   id: string; checked: boolean; label: string; aria: string; className?: string; opts: HoldOpt[]; atEnd?: boolean;
   onTap: () => void; onPick: (key: string) => void; onKey: (ev: React.KeyboardEvent) => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpenRaw] = useState(false);
+  const [up, setUp] = useState(false);
   const [hot, setHot] = useState<string | null>(null);
   const wrap = useRef<HTMLSpanElement>(null);
+  // הבועה נפתחת למטה; כשאין מספיק מקום מעל התפריט התחתון — נפתחת למעלה (האפשרות הראשונה עדיין מתחת לאצבע)
+  const setOpen = (v: boolean) => {
+    if (v && wrap.current) {
+      const r = wrap.current.getBoundingClientRect();
+      const nav = document.querySelector('nav.tabs')?.getBoundingClientRect().top ?? window.innerHeight;
+      setUp(r.top + opts.length * 50 + 16 > nav);
+    }
+    setOpenRaw(v);
+  };
   const lp = useRef<{ t?: ReturnType<typeof setTimeout>; x: number; y: number; fired: boolean }>({ x: 0, y: 0, fired: false });
 
   const optAt = (x: number, y: number) =>
@@ -552,7 +562,7 @@ function HoldButton({ id, checked, label, aria, className, opts, atEnd, onTap, o
         {label}
       </button>
       {open && (
-        <span className={'lp-pop' + (atEnd ? ' at-end' : '')} role="menu">
+        <span className={'lp-pop' + (atEnd ? ' at-end' : '') + (up ? ' up' : '')} role="menu">
           {opts.map((o) => (
             <button key={o.key} type="button" role="menuitem" data-opt={o.key} className={hot === o.key ? 'hot' : undefined}
               onClick={() => { lp.current.fired = false; choose(o.key); }}>{o.label}</button>

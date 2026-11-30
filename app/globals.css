@@ -440,6 +440,7 @@ fieldset.kinds legend { padding: 0 4px; }
   .plegend { color: #444; }
 }
 /* אפשרות לכפתור בקצה השורה: הבועה נצמדת לקצה שלו במקום להיות ממורכזת — לא גולשת מחוץ למסך */
+.lp-pop.up { top: auto; bottom: calc((var(--sq, 42px) - 44px) / 2 - 7px); flex-direction: column-reverse; transform-origin: 50% calc(100% - 28px); }
 .lp-pop.at-end { inset-inline-start: auto; inset-inline-end: -7px; transform: none; animation-name: lp-in-end; }
 @keyframes lp-in-end { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: none; } }
 

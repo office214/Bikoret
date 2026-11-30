@@ -41,7 +41,11 @@ export const STATUSES = ['נוכח', 'בישוב', 'חסר', 'לא ענה', 'נ�
 export const MILUIM = 'מילואים' as const;
 /** אשפוז — כמו מילואים: נחשב נוכח לכל דבר, רק מסומן בנפרד */
 export const ISHPUZ = 'אשפוז' as const;
-export type Status = (typeof STATUSES)[number] | typeof MILUIM | typeof ISHPUZ;
+/** חתונה / שבע ברכות — כמו מילואים */
+export const WEDDING = 'חתונה' as const;
+/** תתי-סטטוס של "נוכח" — נחשבים נוכח לכל דבר */
+export const PRESENT_SUBS: readonly string[] = [MILUIM, ISHPUZ, WEDDING];
+export type Status = (typeof STATUSES)[number] | typeof MILUIM | typeof ISHPUZ | typeof WEDDING;
 export const NO_ANSWER: Status = 'לא ענה';
 export const REVIEW_TYPES = ['פנימית', 'חיצונית 00', 'חיצונית 02'] as const;
 export const SESSIONS = ['בוקר', 'צהריים'] as const;
