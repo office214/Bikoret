@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, errMsg, useUi, Warn } from './kit';
+import { SendDot } from './replies';
 
 /** פותח את וואטסאפ עם ההודעה מוכנה — בוחרים את הקבוצה ולוחצים שלח */
 export function openWhatsApp(text: string, phone?: string | null) {
@@ -12,7 +13,7 @@ export function openWhatsApp(text: string, phone?: string | null) {
  * הודעת פתיחת הביקורת לקבוצת הוואטסאפ. כשיש וואטסאפ ישיר וקבוצה נבחרה — נשלחת ישר מהמספר של מזכירות הגבוהה;
  * אחרת (או אם השליחה נכשלה) — נפתח WhatsApp עם ההודעה מוכנה, כמו קודם.
  */
-export function GroupWa({ reviewId, text, close, className = 'btn wa', label = 'הודעה לקבוצת הוואטסאפ' }: {
+export function GroupWa({ reviewId, text, close, className = 'btn sendb wa', label = 'הודעה לקבוצת הוואטסאפ' }: {
   reviewId?: number; text: string; close?: (v: unknown) => void; className?: string; label?: string;
 }) {
   const { toast } = useUi();
@@ -28,7 +29,7 @@ export function GroupWa({ reviewId, text, close, className = 'btn wa', label = '
     setState('busy');
     try {
       await api(`/api/review/${reviewId}/wa`, { body: { kind: 'group' } });
-      setState('sent'); toast(cfg!.test ? `מצב בדיקה: נשלח רק למספר הבדיקה ${cfg!.test} ✓` : `נשלח לקבוצה "${cfg!.group}" ✓`);
+      setState('sent'); toast(cfg!.test ? `מצב בדיקה: נשלח ברקע רק למספר הבדיקה ${cfg!.test}` : `בדרך לקבוצה "${cfg!.group}" (נשלח ברקע)`);
     } catch (e) {
       setState('failed');
       toast(`${errMsg(e)} — אפשר לשלוח ידנית`, { label: 'פתיחה ב-WhatsApp', run: () => openWhatsApp(text, cfg?.test) });
@@ -37,7 +38,7 @@ export function GroupWa({ reviewId, text, close, className = 'btn wa', label = '
   return (
     <button type="button" className={className + (state === 'sent' ? ' ghost' : '')} style={close ? { marginTop: 14, width: '100%' } : undefined}
       disabled={!text || !cfg || state === 'busy' || state === 'sent'} aria-busy={state === 'busy'} onClick={go}>
-      {state === 'busy' ? 'שולח…' : state === 'sent' ? (cfg?.test ? '✓ נשלח למספר הבדיקה' : '✓ נשלח לקבוצה') : label}
+      {state !== 'sent' && <SendDot k="wa" />}{state === 'busy' ? 'שולח…' : state === 'sent' ? (cfg?.test ? '✓ נשלח למספר הבדיקה' : '✓ נשלח לקבוצה') : label}
       {state !== 'busy' && state !== 'sent' && direct && <span className="btn-sub">{cfg!.test ? `בדיקה: רק למספר הבדיקה` : cfg!.group}</span>}
     </button>
   );

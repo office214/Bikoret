@@ -124,6 +124,22 @@ create table if not exists review_requests (
 );
 create index if not exists review_requests_active on review_requests (status, at);
 
+-- תשובות SMS של תלמידים, שמגיעות מאפליקציית ההעברה בטלפון של המזכירות
+create table if not exists sms_inbox (
+  id          serial primary key,
+  at          timestamptz not null default now(),
+  phone       text not null,                 -- המספר שממנו הגיעה ההודעה (כפי שהגיע)
+  text        text not null default '',
+  review_id   integer references reviews(id) on delete set null,
+  student_id  text,
+  student     text,                          -- שם התלמיד (לתצוגה)
+  parsed      text,                          -- מה זוהה: בישוב / חסר / ריק = לא ברור
+  result      text not null,                 -- applied / kept / unclear / unknown / no_review / multi
+  prev_status text,
+  handled     boolean not null default false -- טופל ידנית (תשובה לא ברורה)
+);
+create index if not exists sms_inbox_review on sms_inbox (review_id, at desc);
+
 create table if not exists audit_log (
   id         serial primary key,
   at         timestamptz not null default now(),

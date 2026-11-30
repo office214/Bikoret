@@ -8,6 +8,7 @@ import { useSms } from './useSms';
 import { typeLabel } from './kit';
 import { LockGate } from './lock';
 import { useSoftOverscroll } from './overscroll';
+import { RepliesBar, SendDot } from './replies';
 import { RequestsBar } from './requests';
 
 type User = { email: string; name: string; admin: boolean };
@@ -284,6 +285,7 @@ function Shell({ user }: { user: User }) {
       <main>
         {rv.smsTest && <div className="banner no-print" role="note"><Warn />מצב בדיקת SMS פעיל — הודעות נשלחות רק למספר הבדיקה, לא לתלמידים.</div>}
         {tab === 'review' && rv.loaded && <RequestsBar showApproved={!rv.review} focus={focusReq} />}
+        {tab === 'review' && rv.review && <RepliesBar reviewId={rv.review.id} />}
         {tab === 'review' && rv.loaded && !rv.review && <Home rv={rv} />}
         {tab === 'review' && <ReviewList rv={rv} filter={filter} query={query} />}
         {tab === 'history' && <HistoryView admin={user.admin} />}
@@ -655,9 +657,9 @@ function memoRow<T extends { e: Entry; leaving?: boolean }>(C: React.FC<T>) {
 function NoAnswerButton({ rv, count }: { rv: ReviewState; count: number }) {
   const sms = useSms(rv);
   return (
-    <AsyncButton className="btn ghost" busyText="שולח…" disabled={!count} onClick={() => sms('noanswer', count)}
+    <AsyncButton className="btn sendb" busyText="שולח…" disabled={!count} onClick={() => sms('noanswer', count)}
       aria-label={`שליחת SMS ל-${count} תלמידים שלא ענו`}>
-      <Icon name="msg" size={18} /> ללא ענו ({count})
+      <SendDot k="sms" /> ללא ענו ({count})
     </AsyncButton>
   );
 }

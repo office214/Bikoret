@@ -30,7 +30,7 @@ export async function currentReview(since?: string) {
     ? await sql`select student_id as id, last_name, first_name, status, note, updated_at from entries where review_id = ${review.id} order by last_name, first_name`
     : await sql`select student_id as id, last_name, first_name, status, note, updated_at from entries where review_id = ${review.id} and updated_at > ${since}`;
   const [{ now }] = await sql`select now() as now`;
-  const groupText = smsText('start', 'HE', review.type, review.time);
+  const groupText = smsText('start', 'HE', review.type, review.time, false);
   return { review, entries, full, now, smsTest, session: autoSession(), groupText };
 }
 
@@ -320,7 +320,7 @@ export async function sendReviewSms(reviewId: number, kind: SmsKind, force: bool
     select student_id, last_name, first_name, phone, lang from entries
     where review_id = ${reviewId} and status = ${NO_ANSWER} order by last_name, first_name`;
   // נוסח לקבוצת הוואטסאפ של הישיבה (עברית), נשלח ידנית מהטלפון
-  const groupText = smsText(kind, 'HE', review.type, review.time);
+  const groupText = smsText(kind, 'HE', review.type, review.time, false);
   if (!targets.length) return { target: 0, sent: 0, missing: [], errors: [], groupText };
 
   const settings = await smsSettings();

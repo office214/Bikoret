@@ -32,7 +32,11 @@ export async function saveSmsSettings(s: Partial<SmsSettings>, by: string) {
 
 export type SmsKind = 'start' | 'noanswer';
 
-export function smsText(kind: SmsKind, lang: string, type: string, time: string): string {
+/**
+ * reply = true: בהודעה האישית מבקשים לענות 1 / 2 — התשובה נקלטת אוטומטית (lib/inbound.ts).
+ * בהודעה לקבוצת הוואטסאפ (reply = false) אין בקשה כזו — תשובות בקבוצה לא נקלטות.
+ */
+export function smsText(kind: SmsKind, lang: string, type: string, time: string, reply = true): string {
   const en = /^(EN|ENG|ENGLISH)$/i.test(lang.trim());
   if (type.startsWith('חיצונית')) {
     return en
@@ -41,12 +45,20 @@ export function smsText(kind: SmsKind, lang: string, type: string, time: string)
   }
   if (kind === 'start') {
     return en
-      ? 'An internal attendance check is taking place now. Please come to the Beit Midrash.\nIf you cannot come, reply whether you are on campus or off campus.\nNo reply will be considered an absence.\nYeshiva Administration'
-      : 'כעת מתקיימת ביקורת פנימית. עליך להגיע לבית המדרש.\nאם אתה לא יכול להגיע ענה להודעה זו אם אתה בישוב או מחוץ לישוב.\nחוסר מענה יחשב כהעדרות.\nמזכירות הישיבה';
+      ? (reply
+        ? 'An internal attendance check is taking place now. Please come to the Beit Midrash.\nIf you cannot come, reply:\n1 - on campus\n2 - off campus\nNo reply will be considered an absence.\nYeshiva Administration'
+        : 'An internal attendance check is taking place now. Please come to the Beit Midrash.\nIf you cannot come, reply whether you are on campus or off campus.\nNo reply will be considered an absence.\nYeshiva Administration')
+      : (reply
+        ? 'כעת מתקיימת ביקורת פנימית. עליך להגיע לבית המדרש.\nאם אתה לא יכול להגיע, השב:\n1 - אני בישוב\n2 - אני מחוץ לישוב\nחוסר מענה יחשב כהעדרות.\nמזכירות הישיבה'
+        : 'כעת מתקיימת ביקורת פנימית. עליך להגיע לבית המדרש.\nאם אתה לא יכול להגיע ענה להודעה זו אם אתה בישוב או מחוץ לישוב.\nחוסר מענה יחשב כהעדרות.\nמזכירות הישיבה');
   }
   return en
-    ? `During the internal attendance check, I did not see you in the Beit Midrash.\nPlease reply whether you were in the Beit Midrash / on campus / off campus at the time of the check (${time}).\nNo reply will be considered an absence.\nYeshiva Administration`
-    : `במהלך הביקורת הפנימית לא ראיתי אותך בביהמ"ד.\nציין בהודעה חוזרת אם היית בבית המדרש/בישוב/מחוץ לישוב במהלך הביקורת (${time}).\nחוסר מענה יחשב כהעדרות.\nמזכירות הישיבה`;
+    ? (reply
+      ? `During the internal attendance check (${time}) I did not see you in the Beit Midrash.\nPlease reply where you were:\n1 - on campus\n2 - off campus\n(if you were in the Beit Midrash, write so)\nNo reply will be considered an absence.\nYeshiva Administration`
+      : `During the internal attendance check, I did not see you in the Beit Midrash.\nPlease reply whether you were in the Beit Midrash / on campus / off campus at the time of the check (${time}).\nNo reply will be considered an absence.\nYeshiva Administration`)
+    : (reply
+      ? `במהלך הביקורת הפנימית (${time}) לא ראיתי אותך בביהמ"ד.\nהשב היכן היית:\n1 - בישוב\n2 - מחוץ לישוב\n(אם היית בבית המדרש - כתוב זאת)\nחוסר מענה יחשב כהעדרות.\nמזכירות הישיבה`
+      : `במהלך הביקורת הפנימית לא ראיתי אותך בביהמ"ד.\nציין בהודעה חוזרת אם היית בבית המדרש/בישוב/מחוץ לישוב במהלך הביקורת (${time}).\nחוסר מענה יחשב כהעדרות.\nמזכירות הישיבה`);
 }
 
 export function toInternational972(phone: string): string {

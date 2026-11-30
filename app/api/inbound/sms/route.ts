@@ -1,0 +1,48 @@
+import { timingSafeEqual } from 'crypto';
+import { NextResponse } from 'next/server';
+import { handleInbound, inboundKey } from '@/lib/inbound';
+
+export const dynamic = 'force-dynamic';
+
+/*
+ * כאן אפליקציית ההעברה בטלפון של המזכירות שולחת כל SMS נכנס.
+ * הכתובת כוללת מפתח סודי (?k=...) — בלעדיו לא מתקבל כלום.
+ * מקבל JSON או טופס, בשמות השדות הנפוצים של אפליקציות העברה: from/sender/phone + text/message/body.
+ */
+async function authorized(req: Request) {
+  const want = await inboundKey(false, 'system');
+  const got = new URL(req.url).searchParams.get('k') || req.headers.get('x-key') || '';
+  if (!want || got.length !== want.length) return false;
+  return timingSafeEqual(Buffer.from(got), Buffer.from(want));
+}
+
+const pick = (o: Record<string, unknown>, keys: string[]) => {
+  for (const k of keys) { const v = o[k]; if (v !== undefined && v !== null && String(v).trim()) return String(v); }
+  return '';
+};
+
+export async function POST(req: Request) {
+  if (!(await authorized(req))) return NextResponse.json({ ok: false }, { status: 403 });
+  let o: Record<string, unknown> = {};
+  const type = req.headers.get('content-type') || '';
+  const raw = await req.text().catch(() => '');
+  try {
+    if (type.includes('json') || raw.trim().startsWith('{')) o = JSON.parse(raw);
+    else o = Object.fromEntries(new URLSearchParams(raw));
+  } catch { o = {}; }
+  const from = pick(o, ['from', 'sender', 'phone', 'number', 'phoneNumber', 'msisdn', 'originator', 'address', 'source']);
+  const text = pick(o, ['text', 'message', 'body', 'content', 'msg', 'sms']);
+  if (!from) return NextResponse.json({ ok: false, error: 'חסר מספר שולח' }, { status: 400 });
+  try {
+    const r = await handleInbound(from, text);
+    return NextResponse.json({ ok: true, result: r.result });
+  } catch (e) {
+    console.error('[inbound-sms]', e);
+    return NextResponse.json({ ok: false }, { status: 500 });
+  }
+}
+
+/** בדיקה מהדפדפן: הכתובת נכונה? */
+export async function GET(req: Request) {
+  return NextResponse.json({ ok: await authorized(req) });
+}

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { api, AsyncButton, errMsg, NO_ANSWER, pctText, Result, STATUSES, TYPES, typeLabel, useUi, Warn } from './kit';
 import type { ReviewState } from './App';
 import { GroupWa, useSms } from './useSms';
+import { SendDot } from './replies';
 import { COUNT_OPTIONS, isLandscape, parseCount, PrintReport, REPORTS, type PrintCount, type PrintData } from './printReport';
 import { PushToggle } from './push';
 import { ADMIN_PUSH } from './requests';
@@ -363,8 +364,8 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
             <h2>SMS</h2>
             <p className="sub">נשלח רק למי שמסומן &quot;לא ענה&quot; ({counts[NO_ANSWER]}).</p>
             <div className="actions">
-              <AsyncButton className="btn solid" busyText="שולח…" onClick={() => sms('start', counts[NO_ANSWER])}>סמס התחלה</AsyncButton>
-              <AsyncButton className="btn" busyText="שולח…" onClick={() => sms('noanswer', counts[NO_ANSWER])}>סמס לא ענו</AsyncButton>
+              <AsyncButton className="btn sendb solid" busyText="שולח…" onClick={() => sms('start', counts[NO_ANSWER])}><SendDot k="sms" />סמס התחלה</AsyncButton>
+              <AsyncButton className="btn sendb" busyText="שולח…" onClick={() => sms('noanswer', counts[NO_ANSWER])}><SendDot k="sms" />סמס לא ענו</AsyncButton>
               <GroupWa reviewId={r.id} text={rv.groupText} />
             </div>
           </div>
@@ -386,6 +387,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
         </>
       ) : <div className="card"><p className="sub" style={{ margin: 0 }}>אין ביקורת פתוחה. ביקורת חדשה נפתחת ממסך הבית (לשונית ביקורת).</p></div>)}
       {user.admin && st && section === 'sms' && <div className="card"><SmsSection st={st} reload={reloadAll} /></div>}
+      {user.admin && section === 'sms' && <div className="card"><InboundSms /></div>}
       {user.admin && section === 'rosh' && <div className="card"><RoshLink /></div>}
       {user.admin && section === 'rosh' && <div className="card"><WaRecipients /></div>}
       {user.admin && section === 'rosh' && (
@@ -512,10 +514,10 @@ function WaSend({ wa }: { wa: { text: string; recipients: { name: string; phone:
       <pre className="wa-preview">{wa.text}</pre>
       <div className="wa-list">
         {wa.recipients.map((x, i) => (
-          <a key={i} className={'btn ' + (sent.includes(i) ? 'ghost' : 'wa')} target="_blank" rel="noreferrer"
+          <a key={i} className={'btn sendb ' + (sent.includes(i) ? 'ghost' : 'wa')} target="_blank" rel="noreferrer"
             href={`https://wa.me/${x.phone}?text=${encodeURIComponent(wa.text)}`}
             onClick={() => setSent((s) => (s.includes(i) ? s : [...s, i]))}>
-            {sent.includes(i) ? '✓ ' : ''}{x.phone ? `שליחה אל ${x.name || x.phone}` : `${x.name ? x.name + ' — ' : ''}בחירת צ'אט ב-WhatsApp`}
+            {sent.includes(i) ? '✓ ' : <SendDot k="wa" />}{x.phone ? `שליחה אל ${x.name || x.phone}` : `${x.name ? x.name + ' — ' : ''}בחירת צ'אט ב-WhatsApp`}
           </a>
         ))}
       </div>
@@ -526,35 +528,27 @@ function WaSend({ wa }: { wa: { text: string; recipients: { name: string; phone:
 
 /** עדכון ישיר: הודעה אישית לכל נמען, אחד אחרי השני (אפליקציית המזכירות מרווחת ביניהן); מי שנכשל — כפתור ידני */
 function WaDirectSend({ reviewId, wa }: { reviewId: number; wa: { text: string; recipients: { name: string; phone: string }[]; test?: string | null } }) {
-  const [st, setSt] = useState<('wait' | 'busy' | 'ok' | string)[]>(() => wa.recipients.map(() => 'wait'));
+  // בקשה אחת — השרת שולח לכולם ברקע. אפשר לסגור את החלון מיד; אם משהו ייכשל תקפוץ התראה בטלפון
+  const [st, setSt] = useState<'busy' | 'ok' | string>('busy');
   useEffect(() => {
     let off = false;
-    (async () => {
-      for (let i = 0; i < wa.recipients.length && !off; i++) {
-        setSt((s) => s.map((v, j) => (j === i ? 'busy' : v)));
-        try { await api(`/api/review/${reviewId}/wa`, { body: { kind: 'update', index: i } }); setSt((s) => s.map((v, j) => (j === i ? 'ok' : v))); }
-        catch (e) { const m = errMsg(e); setSt((s) => s.map((v, j) => (j === i ? m : v))); }
-      }
-    })();
+    api(`/api/review/${reviewId}/wa`, { body: { kind: 'updates' } })
+      .then(() => { if (!off) setSt('ok'); })
+      .catch((e) => { if (!off) setSt(errMsg(e)); });
     return () => { off = true; };
-  }, [reviewId, wa.recipients]);
+  }, [reviewId]);
+  const names = wa.recipients.map((x) => x.name || x.phone).join(' ו');
   return (
     <>
-      {wa.test
-        ? <p className="sub"><b>מצב בדיקה:</b> כל ההודעות נשלחות רק למספר הבדיקה ({wa.test}), עם ציון למי היו אמורות להגיע.</p>
-        : <p className="sub">כל אחד מקבל הודעה אישית עם הסיכום והקישור. בין הודעה להודעה יש הפסקה קצרה — זה בכוונה.</p>}
+      {wa.test && <p className="sub"><b>מצב בדיקה:</b> כל ההודעות נשלחות רק למספר הבדיקה ({wa.test}), עם ציון למי היו אמורות להגיע.</p>}
       <div className="wa-list">
-        {wa.recipients.map((x, i) => {
-          const s = st[i];
-          if (s === 'ok') return <div key={i} className="btn ghost">✓ {wa.test ? `נשלח למספר הבדיקה (במקום אל ${x.name || 'הנמען'})` : `נשלח אל ${x.name || x.phone}`}</div>;
-          if (s === 'busy') return <div key={i} className="btn ghost" aria-busy>שולח אל {x.name || x.phone}…</div>;
-          if (s === 'wait') return <div key={i} className="btn ghost">ממתין: {x.name || x.phone}</div>;
-          return (
-            <a key={i} className="btn wa" target="_blank" rel="noreferrer" href={`https://wa.me/${x.phone}?text=${encodeURIComponent(wa.text)}`}>
-              ✗ {x.name || x.phone} — שליחה ידנית<span className="btn-sub">{s}</span>
+        {st === 'busy' ? <div className="btn ghost" aria-busy>שולח…</div>
+          : st === 'ok' ? <div className="btn ghost wa-bg"><span><SendDot k="wa" /> ✓ בדרך אל {names}</span><span className="btn-sub">נשלח ברקע, אחד אחרי השני. אפשר לסגור. אם משהו ייכשל, תקפוץ התראה בטלפון</span></div>
+          : wa.recipients.map((x, i) => (
+            <a key={i} className="btn sendb wa" target="_blank" rel="noreferrer" href={`https://wa.me/${x.phone}?text=${encodeURIComponent(wa.text)}`}>
+              <SendDot k="wa" />{x.name || x.phone} — שליחה ידנית<span className="btn-sub">{st}</span>
             </a>
-          );
-        })}
+          ))}
       </div>
     </>
   );
@@ -631,6 +625,59 @@ function WaRecipients() {
   );
 }
 
+/** קליטת תשובות SMS: הכתובת לאפליקציית ההעברה בטלפון של המזכירות, הוראות, וההודעות האחרונות שהגיעו */
+function InboundSms() {
+  const { toast, dialog } = useUi();
+  type Row = { at: string; phone: string; text: string; student: string | null; parsed: string | null; result: string };
+  const [d, setD] = useState<{ url: string; recent: Row[] } | null>(null);
+  const load = useCallback(() => api<{ url: string; recent: Row[] }>('/api/admin/inbound').then(setD).catch((e) => toast(errMsg(e))), [toast]);
+  useEffect(() => { load(); }, [load]);
+  const copy = async () => { try { await navigator.clipboard.writeText(d?.url || ''); toast('הכתובת הועתקה'); } catch { toast('לא הצלחתי להעתיק — סמן והעתק ידנית'); } };
+  const rotate = async () => {
+    if (!(await dialog({ title: 'החלפת הכתובת', ok: 'החלף', body: <p>הכתובת הנוכחית תפסיק לעבוד מיד, וצריך יהיה להכניס את החדשה באפליקציה בטלפון. להמשיך?</p> }))) return;
+    try { await api('/api/admin/inbound', { body: {} }); await load(); toast('נוצרה כתובת חדשה'); } catch (e) { toast(errMsg(e)); }
+  };
+  const RES: Record<string, string> = { applied: 'סומן', kept: 'כבר היה מסומן', unclear: 'לא ברור — לאישור', unknown: 'מספר לא מוכר', no_review: 'אין ביקורת פתוחה', multi: 'כמה תלמידים באותו מספר' };
+  const when = (at: string) => new Date(at).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+  return (
+    <>
+      <h2>קליטת תשובות SMS</h2>
+      <p className="sub">תלמיד שעונה להודעה <b>1</b> או &quot;בישוב&quot; מסומן <b>בישוב</b>; <b>2</b> או &quot;מחוץ לישוב&quot; / &quot;לא בישוב&quot; מסומן <b>חסר</b>. רק מי שעדיין &quot;לא ענה&quot; — מי שכבר סימנת נוכח לא משתנה. תשובה לא ברורה מופיעה במסך הביקורת לאישור בלחיצה.</p>
+      {!d ? <p className="sub">טוען…</p> : (
+        <>
+          <label className="f">הכתובת לאפליקציה בטלפון
+            <input className="search" readOnly value={d.url} dir="ltr" onFocus={(e) => e.currentTarget.select()} />
+          </label>
+          <div className="actions">
+            <button className="btn solid" onClick={copy}>העתק כתובת</button>
+            <AsyncButton className="btn danger" onClick={rotate}>החלף כתובת</AsyncButton>
+          </div>
+          <details className="howto">
+            <summary>איך מחברים את הטלפון של המזכירות (פעם אחת)</summary>
+            <ol>
+              <li>בטלפון של המזכירות (אנדרואיד) מתקינים מ-Google Play את <b>SMS to URL Forwarder</b>.</li>
+              <li>מאשרים לה הרשאה לקרוא הודעות SMS.</li>
+              <li>מוסיפים כלל חדש (+): בשולח כותבים <b>*</b> (כל השולחים), ובכתובת (URL) מדביקים את הכתובת שלמעלה. שאר ההגדרות נשארות כמו שהן.</li>
+              <li>בהגדרות הסוללה של הטלפון מסמנים שהאפליקציה <b>לא מוגבלת</b>, כדי שתעבוד גם כשהמסך כבוי.</li>
+              <li>שולחים לטלפון של המזכירות SMS לבדיקה מכל טלפון — ותוך כמה שניות היא מופיעה למטה.</li>
+            </ol>
+            <p className="sub">ההודעות ממשיכות להגיע לטלפון כרגיל; האפליקציה רק שולחת עותק למערכת.</p>
+          </details>
+          <h3 className="h3">הודעות אחרונות שהגיעו</h3>
+          {!d.recent.length ? <p className="sub">עוד לא הגיעה אף הודעה.</p> : (
+            <div className="twrap"><table><tbody>
+              {d.recent.map((r, i) => (
+                <tr key={i}><td className="sub">{when(r.at)}</td><td>{r.student || r.phone}</td><td>&quot;{r.text.slice(0, 40)}&quot;</td><td>{r.result === 'applied' ? `סומן ${r.parsed}` : RES[r.result] || r.result}</td></tr>
+              ))}
+            </tbody></table></div>
+          )}
+          <div className="actions"><button className="btn ghost" onClick={load}>רענון</button></div>
+        </>
+      )}
+    </>
+  );
+}
+
 /** קישור קבוע לראש הישיבה — צפייה בלבד, בלי סיסמה */
 function RoshLink() {
   const { toast, dialog } = useUi();
@@ -656,7 +703,7 @@ function RoshLink() {
           <div className="actions">
             <button className="btn solid" onClick={copy}>העתק קישור</button>
             <a className="btn" href={url} target="_blank" rel="noreferrer">פתח</a>
-            <button className="btn wa" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(url)}`, '_blank')}>שלח בוואטסאפ</button>
+            <button className="btn sendb wa" onClick={() => window.open(`https://wa.me/?text=${encodeURIComponent(url)}`, '_blank')}><SendDot k="wa" />שלח בוואטסאפ</button>
             <AsyncButton className="btn danger" onClick={() => make(true)}>החלף קישור</AsyncButton>
           </div>
         </>
