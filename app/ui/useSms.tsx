@@ -48,12 +48,66 @@ import type { ReviewState } from './App';
 
 /* ---------- SMS ---------- */
 
+/**
+ * פתיחת ביקורת: כפתור שליחה אחד (כמו בשירותי המזכירות) — SMS לתלמידים ו/או הודעה לקבוצת הוואטסאפ.
+ * שתי האפשרויות מסומנות; אפשר לבטל אחת. הבחירה נכתבת ל-pick, ו"שליחה" סוגרת את החלון.
+ */
+function StartSend({ reviewId, count, test, pick, onSend }: {
+  reviewId: number; count: number; test: boolean; pick: { sms: boolean; wa: boolean; direct: boolean; group: string | null }; onSend: () => void;
+}) {
+  const [cfg, setCfg] = useState<{ direct: boolean; group: string | null } | null>(null);
+  const [sel, setSel] = useState({ sms: count > 0, wa: true });
+  useEffect(() => {
+    api<{ direct: boolean; group: string | null }>(`/api/review/${reviewId}/wa`).then(setCfg).catch(() => setCfg({ direct: false, group: null }));
+  }, [reviewId]);
+  useEffect(() => { Object.assign(pick, sel, { direct: !!(cfg?.direct && cfg.group), group: cfg?.group || null }); }, [sel, cfg, pick]);
+  const toggle = (k: 'sms' | 'wa') => setSel((s) => ({ ...s, [k]: !s[k] }));
+  const waDirect = !!(cfg?.direct && cfg.group);
+  return (
+    <>
+      {test && <p><Warn />מצב בדיקה: ה-SMS ייצא רק למספר הבדיקה, וגם הוואטסאפ.</p>}
+      <div className="send-opts" role="group" aria-label="לאן לשלוח">
+        <button type="button" className={'send-opt' + (sel.sms ? ' on' : '')} aria-pressed={sel.sms} disabled={!count} onClick={() => toggle('sms')}>
+          <SendDot k="sms" /><span><b>SMS לתלמידים</b><small>{count ? `${count} שמסומנים "לא ענה"` : 'אין תלמידים שמסומנים "לא ענה"'}</small></span><i className="send-check" aria-hidden="true">{sel.sms ? '✓' : ''}</i>
+        </button>
+        <button type="button" className={'send-opt' + (sel.wa ? ' on' : '')} aria-pressed={sel.wa} onClick={() => toggle('wa')}>
+          <SendDot k="wa" /><span><b>קבוצת הוואטסאפ</b><small>{!cfg ? '…' : waDirect ? `"${cfg.group}" — נשלח ישר מהמספר של המזכירות` : 'ייפתח WhatsApp עם ההודעה מוכנה'}</small></span><i className="send-check" aria-hidden="true">{sel.wa ? '✓' : ''}</i>
+        </button>
+      </div>
+      <button type="button" className="btn solid sendb send-go" disabled={!cfg || (!sel.sms && !sel.wa)} onClick={onSend}>
+        שליחה
+        <span className="send-dots">{sel.sms && <SendDot k="sms" />}{sel.wa && <SendDot k="wa" />}</span>
+      </button>
+    </>
+  );
+}
+
 export function useSms(rv: ReviewState) {
   const { dialog, toast } = useUi();
-  return async (kind: 'start' | 'noanswer', count: number, reviewId?: number) => {
+  return async (kind: 'start' | 'noanswer', count: number, reviewId?: number, opts: { combined?: boolean } = {}) => {
     const id = reviewId ?? rv.review?.id;
     if (!id) return;
     const label = kind === 'start' ? 'סמס התחלה' : 'סמס לא ענו';
+
+    // פתיחת ביקורת — חלון אחד עם SMS + וואטסאפ
+    let waSent = false;
+    if (kind === 'start' && opts.combined) {
+      const pick = { sms: count > 0, wa: true, direct: false, group: null as string | null };
+      const go = await dialog({
+        title: 'הודעת פתיחת ביקורת', ok: false, cancel: 'לא עכשיו',
+        body: (close) => <StartSend reviewId={id} count={count} test={rv.smsTest} pick={pick} onSend={() => close(true)} />,
+      });
+      if (!go) return;
+      if (pick.wa) {
+        if (pick.direct) {
+          try { await api(`/api/review/${id}/wa`, { body: { kind: 'group' } }); waSent = true; }
+          catch (e) { toast(`וואטסאפ: ${errMsg(e)} — אפשר לשלוח ידנית`, { label: 'פתיחה ב-WhatsApp', run: () => openWhatsApp(rv.groupText) }); }
+        } else openWhatsApp(rv.groupText);
+      }
+      if (!pick.sms) { if (waSent) toast(rv.smsTest ? 'מצב בדיקה: נשלח ברקע רק למספר הבדיקה' : `בדרך לקבוצה "${pick.group}" (נשלח ברקע)`); return; }
+      return sendSms(false);
+    }
+
     if (!count) { toast('אין תלמידים שמסומנים "לא ענה"'); return; }
     const ok = await dialog({
       title: kind === 'start' ? 'לשלוח הודעת פתיחת ביקורת?' : 'לשלוח הודעה למי שלא ענה?',
@@ -63,7 +117,12 @@ export function useSms(rv: ReviewState) {
       ok: 'שלח', cancel: kind === 'start' ? 'לא עכשיו' : 'ביטול',
     });
     if (!ok) return;
-    const send = async (force: boolean): Promise<void> => {
+    return sendSms(false);
+
+    async function sendSms(force: boolean): Promise<void> {
+      return send(force);
+    }
+    async function send(force: boolean): Promise<void> {
       try {
         await rv.waitSaved();
         const r = await api<{ target: number; sent: number; missing: string[]; errors: string[]; test?: { phone: string; messages: number }; groupText: string }>(`/api/review/${id}/sms`, { body: { kind, force } });
@@ -71,7 +130,8 @@ export function useSms(rv: ReviewState) {
           await dialog({ title: 'בדיקת SMS', cancel: false, ok: 'סגור', body: (close) => (
             <>
               <p>נשלחו {r.test!.messages} הודעות לדוגמה ל-{r.test!.phone}.{r.errors.length ? ` שגיאה: ${r.errors.join(' | ')}` : ''}<br />לתלמידים לא נשלח דבר.</p>
-              {kind === 'start' && <GroupWa reviewId={id} text={r.groupText} close={close} label="שלח גם לקבוצת הוואטסאפ" />}
+              {kind === 'start' && !opts.combined && <GroupWa reviewId={id} text={r.groupText} close={close} label="שלח גם לקבוצת הוואטסאפ" />}
+              {waSent && <p className="okline"><SendDot k="wa" /> ✓ ההודעה לקבוצת הוואטסאפ בדרך (נשלחת ברקע)</p>}
             </>
           ) });
           return;
@@ -87,7 +147,8 @@ export function useSms(rv: ReviewState) {
               </tbody></table></div>
               {r.missing.length > 0 && <p className="sub">ללא מספר: {r.missing.join(' · ')}</p>}
               {r.errors.length > 0 && <p className="sub">{r.errors.join(' | ')}</p>}
-              {kind === 'start' && <GroupWa reviewId={id} text={r.groupText} close={close} label="שלח גם לקבוצת הוואטסאפ" />}
+              {kind === 'start' && !opts.combined && <GroupWa reviewId={id} text={r.groupText} close={close} label="שלח גם לקבוצת הוואטסאפ" />}
+              {waSent && <p className="okline"><SendDot k="wa" /> ✓ ההודעה לקבוצת הוואטסאפ בדרך (נשלחת ברקע)</p>}
             </>
           ),
         });
@@ -100,8 +161,7 @@ export function useSms(rv: ReviewState) {
         }
         toast(errMsg(e));
       }
-    };
-    await send(false);
+    }
   };
 }
 

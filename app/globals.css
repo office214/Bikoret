@@ -51,7 +51,7 @@ html, body { margin: 0; }
 html, body { overscroll-behavior-y: none; }
 body {
   background: var(--bg); color: var(--text); font-size: var(--fs); line-height: 1.45;
-  font-family: var(--font-heebo), "Segoe UI", Arial, sans-serif; -webkit-font-smoothing: antialiased;
+  font-family: var(--font-sans), "Segoe UI", Arial, sans-serif; -webkit-font-smoothing: antialiased;
 }
 button, input, select { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -765,3 +765,86 @@ body:has(.list-wrap.has-alpha) .replies { margin-inline-end: 30px; }
   15%, 45%, 75%, 100% { background: var(--surface); }
 }
 @media (prefers-reduced-motion: reduce) { .stu.sms-in { animation: none; background: #fff3c4; } }
+
+
+/* =====================================================================
+   הסגנון של שירותי המזכירות, בצבעים של ביקורת (תכלת): רקע קריר ורך, כרטיסים בלי מסגרות עם צל עדין,
+   כפתורי גלולה, כותרות ב-Rubik, ופס עליון בתכלת עם דוגמה עדינה. רשימת התלמידים וכפתורי הסימון לא משתנים.
+   ===================================================================== */
+:root {
+  --bg: #EEF3F8; --surface: #FBFCFE; --surface-2: #F1F5FA; --line: #DEE6EF; --text: #1B2B40; --muted: #5F6E80;
+  --sand: #E4ECF5; --sand-2: #D7E3EF; --r: 14px;
+  --head: #CFE8F7; --head-2: #DDF0FA; --head-line: #A9D3EE;
+  --shadow: 0 1px 2px rgba(30, 58, 95, .05), 0 10px 28px -14px rgba(30, 58, 95, .28);
+  --pattern: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg fill='none' stroke='%231E3A5F' stroke-width='.8'%3E%3Crect x='10' y='10' width='12' height='12' transform='rotate(45 16 16)'/%3E%3Cpath d='M0 16h4M28 16h4M16 0v4M16 28v4'/%3E%3C/g%3E%3C/svg%3E");
+}
+:root[data-theme="dark"] { --sand: #1E2A38; --sand-2: #263547; --head-2: #1a3a55; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px -14px rgba(0,0,0,.6); --r: 14px; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --sand: #1E2A38; --sand-2: #263547; --head-2: #1a3a55; --shadow: 0 1px 2px rgba(0,0,0,.3), 0 10px 28px -14px rgba(0,0,0,.6); } }
+
+/* כותרות */
+h1, h2, .bar h1, .asec-head h2, .amenu-item .t, .login h1, .dlg-b h2, .rosh-head h1 { font-family: var(--font-display), var(--font-sans), sans-serif; letter-spacing: 0; }
+.card h2, .dlg-b h2 { font-weight: 600; font-size: 1.12em; }
+.bar h1 { font-weight: 600; }
+
+/* הפס העליון: תכלת עם דוגמה עדינה — באותו גובה */
+header.top { background: linear-gradient(180deg, var(--head-2), var(--head)); }
+header.top::before { content: ''; position: absolute; inset: 0; background-image: var(--pattern); opacity: .05; pointer-events: none; }
+header.top > * { position: relative; }
+.fbar-host { background: var(--bg); }
+
+/* כרטיסים: בלי מסגרת, פינות רכות, צל עדין */
+.card, .amenu-item, .reply, .req, .rnote { border: 0; border-radius: 22px; box-shadow: var(--shadow); background: var(--surface); }
+.card { padding: 18px; margin-bottom: 14px; }
+.amenu-item:hover { box-shadow: var(--shadow), 0 0 0 4px rgba(47, 111, 174, .12); }
+.reply.wait { box-shadow: var(--shadow), inset 0 0 0 1px #c9b8f3; }
+.twrap { border-radius: 16px; }
+
+/* כפתורים: גלולה; רקע רך לרגיל, כחול כהה לפעולה הראשית */
+.btn { border-radius: 999px; border: 0; background: var(--sand); color: var(--text); padding: 0 18px; }
+.btn:hover:not(:disabled) { background: var(--sand-2); }
+.btn.solid { background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 18px -8px rgba(30, 58, 95, .7); }
+.btn.solid:hover:not(:disabled) { background: #16304f; }
+.btn.ghost { background: transparent; box-shadow: inset 0 0 0 1px var(--line); }
+.btn.ghost:hover:not(:disabled) { background: var(--sand); }
+.btn.danger { background: var(--warn-bg); color: var(--warn); box-shadow: none; }
+.btn.wa, .btn.sendb.wa { background: #E1F5E7; color: #12643a; box-shadow: none; }
+.btn.wa:hover:not(:disabled) { background: #d2efdb; }
+.row2 .btn { background: var(--surface); box-shadow: var(--shadow); }
+.ibtn { border: 0; border-radius: 12px; background: rgba(255, 255, 255, .7); box-shadow: 0 1px 2px rgba(30, 58, 95, .08); }
+:root[data-theme="dark"] .ibtn { background: rgba(255, 255, 255, .08); }
+.choice { border: 0; border-radius: 999px; background: var(--sand); padding: 3px; gap: 3px; }
+.choice button { border: 0; border-radius: 999px; background: transparent; }
+.choice button[aria-pressed="true"], .choice button[aria-checked="true"], .choice button.on { background: var(--accent); color: var(--on-accent); }
+
+/* שדות */
+label.f input, label.f select, .search, .when-note input { border: 0; border-radius: 14px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+label.f input:focus, label.f select:focus, .search:focus { outline: none; box-shadow: inset 0 0 0 2px var(--sel-line); }
+:root[data-theme="dark"] label.f input, :root[data-theme="dark"] label.f select, :root[data-theme="dark"] .search { background: var(--surface-2); }
+.row2 .search { box-shadow: var(--shadow); }
+
+/* חלונות והודעות */
+dialog { border: 0; border-radius: 24px; box-shadow: 0 24px 60px -20px rgba(30, 58, 95, .45); }
+dialog::backdrop { background: rgba(20, 32, 50, .45); }
+.toast { border-radius: 16px; }
+.toast button { border-radius: 999px; }
+
+/* התפריט התחתון */
+nav.tabs { border-top: 0; box-shadow: 0 -8px 24px -18px rgba(30, 58, 95, .4); }
+
+/* כניסה */
+.login .card { border-radius: 26px; }
+
+/* חלון פתיחת ביקורת: SMS + וואטסאפ, כפתור שליחה אחד */
+.send-opts { display: grid; gap: 8px; margin: 4px 0 14px; }
+.send-opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-radius: 18px; background: var(--sand); color: var(--text); text-align: start; cursor: pointer; font: inherit; }
+.send-opt > span:not(.sdot) { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.send-opt small { color: var(--muted); font-size: .8em; }
+.send-opt .send-check { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; box-shadow: inset 0 0 0 2px var(--line); }
+.send-opt.on { background: var(--sel-bg); box-shadow: inset 0 0 0 2px var(--sel-line); }
+.send-opt.on .send-check { background: var(--sel-line); color: #fff; box-shadow: none; }
+.send-opt:disabled { opacity: .5; cursor: default; }
+.send-opt:not(.on) .sdot { filter: grayscale(1); opacity: .6; }
+.send-go { width: 100%; height: 50px; justify-content: center; font-size: 1.05em; }
+.send-dots { display: inline-flex; margin-inline-start: 6px; padding-inline-start: 10px; border-inline-start: 1px solid rgba(255, 255, 255, .35); }
+.send-dots .sdot { box-shadow: 0 0 0 2px var(--accent); }
+.send-dots .sdot + .sdot { margin-inline-start: -5px; }

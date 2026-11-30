@@ -824,7 +824,7 @@ function Home({ rv }: { rv: ReviewState }) {
       const res = await api<{ id: number; count: number; skipped: { name: string; reason: string }[] }>('/api/review', { body: { type } });
       await rv.reload();
       if (res.skipped.length) toast(`${res.skipped.length} תלמידים לא נטענו (חסרה ת"ז או כפילות)`);
-      await sms('start', res.count, res.id);
+      await sms('start', res.count, res.id, { combined: true });
     } catch (e) {
       if ((e as { status?: number }).status === 409) { toast('כבר נפתחה ביקורת — מציג אותה'); await rv.reload(); }
       else toast(errMsg(e));

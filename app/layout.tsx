@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from 'next';
-import { Heebo } from 'next/font/google';
+import { Assistant, Rubik } from 'next/font/google';
 import './globals.css';
 
-const heebo = Heebo({ subsets: ['hebrew', 'latin'], weight: ['400', '500', '700', '800'], variable: '--font-heebo', display: 'swap' });
+// כמו בשירותי המזכירות: Assistant לטקסט, Rubik לכותרות
+const assistant = Assistant({ subsets: ['hebrew', 'latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-sans', display: 'swap' });
+const rubik = Rubik({ subsets: ['hebrew', 'latin'], weight: ['500', '600', '700'], variable: '--font-display', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'ביקורת נוכחות',
@@ -21,7 +23,7 @@ const prefsScript = `try{var d=document.documentElement;d.setAttribute('data-siz
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="he" dir="rtl" className={heebo.variable} suppressHydrationWarning>
+    <html lang="he" dir="rtl" className={`${assistant.variable} ${rubik.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: prefsScript }} />
       </head>
