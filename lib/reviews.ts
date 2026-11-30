@@ -27,8 +27,8 @@ export async function currentReview(since?: string) {
   if (!review) return { review: null, entries: [], full: true, now: new Date().toISOString(), smsTest, session: autoSession() };
   const full = !since || isNaN(Date.parse(since));
   const entries = full
-    ? await sql`select student_id as id, last_name, first_name, status, note, updated_at from entries where review_id = ${review.id} order by last_name, first_name`
-    : await sql`select student_id as id, last_name, first_name, status, note, updated_at from entries where review_id = ${review.id} and updated_at > ${since}`;
+    ? await sql`select student_id as id, last_name, first_name, status, note, updated_at, updated_by from entries where review_id = ${review.id} order by last_name, first_name`
+    : await sql`select student_id as id, last_name, first_name, status, note, updated_at, updated_by from entries where review_id = ${review.id} and updated_at > ${since}`;
   const [{ now }] = await sql`select now() as now`;
   const groupText = smsText('start', 'HE', review.type, review.time, false);
   return { review, entries, full, now, smsTest, session: autoSession(), groupText };

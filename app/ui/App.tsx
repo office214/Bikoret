@@ -13,7 +13,12 @@ import { RequestsBar } from './requests';
 
 type User = { email: string; name: string; admin: boolean };
 export type Review = { id: number; number: number | null; session: string; type: string; date_heb: string; time: string };
-export type Entry = { id: string; last_name: string; first_name: string; status: Status; note?: string };
+export type Entry = { id: string; last_name: string; first_name: string; status: Status; note?: string; updated_by?: string };
+
+/** סימון שהגיע מתשובת SMS של התלמיד (lib/inbound.ts) */
+const AUTO_BY = 'תשובת SMS';
+/** כמה זמן שורה שסומנה מ-SMS מהבהבת בצהוב לפני שהיא מתנהגת כמו כל סימון (ונעלמת אם לא בסינון) */
+export const INCOMING_MS = 2600;
 type Tab = 'review' | 'history' | 'print' | 'admin';
 
 export default function App({ user }: { user: User }) {
@@ -25,12 +30,16 @@ export default function App({ user }: { user: User }) {
 function useReview() {
   const [review, setReview] = useState<Review | null>(null);
   const [entries, setEntries] = useState<Map<string, Entry>>(new Map());
+  const entriesRef = useRef(entries);
+  entriesRef.current = entries;
   const [loaded, setLoaded] = useState(false);
   const [smsTest, setSmsTest] = useState(false);
   const [session, setSession] = useState('');
   const [groupText, setGroupText] = useState('');
   const [sync, setSync] = useState<{ text: string; err?: boolean }>({ text: 'טוען…' });
   const pending = useRef(new Map<string, Status>());
+  // תלמידים שסומנו עכשיו מתשובת SMS (מזהה ← מתי) — השורה שלהם מהבהבת
+  const [incoming, setIncoming] = useState<ReadonlyMap<string, number>>(new Map());
   const since = useRef<string>('');
   const reviewId = useRef<number | null>(null);
   const inflight = useRef(false);
@@ -46,14 +55,25 @@ function useReview() {
     if ((r.review?.id ?? null) !== reviewId.current && !r.full) return load(true);
     reviewId.current = r.review?.id ?? null;
     setReview(r.review);
+    // סימון חדש מתשובת SMS (לא בטעינה הראשונה, ולא כשיש סימון שלי שממתין) — נבדק מול מה שמוצג עכשיו
+    const shown = entriesRef.current;
+    const arrived = shown.size ? r.entries.filter((e) => {
+      const old = shown.get(e.id);
+      return !pending.current.has(e.id) && old && old.status !== e.status && e.updated_by === AUTO_BY;
+    }).map((e) => e.id) : [];
     setEntries((prev) => {
       const next = r.full ? new Map<string, Entry>() : new Map(prev);
       for (const e of r.entries) {
         const p = pending.current.get(e.id);
-        next.set(e.id, { id: e.id, last_name: e.last_name, first_name: e.first_name, status: p ?? e.status, note: (p ?? e.status) === 'חסר' ? e.note || '' : '' });
+        next.set(e.id, { id: e.id, last_name: e.last_name, first_name: e.first_name, status: p ?? e.status, note: (p ?? e.status) === 'חסר' ? e.note || '' : '', updated_by: e.updated_by });
       }
       return next;
     });
+    if (arrived.length) {
+      const now = Date.now();
+      setIncoming((m) => { const n = new Map(m); arrived.forEach((id) => n.set(id, now)); return n; });
+      setTimeout(() => setIncoming((m) => { const n = new Map(m); arrived.forEach((id) => { if (n.get(id) === now) n.delete(id); }); return n; }), INCOMING_MS);
+    }
     setLoaded(true);
   }, []);
 
@@ -87,6 +107,7 @@ function useReview() {
 
   const mark = useCallback((id: string, status: Status) => {
     pending.current.set(id, status);
+    setIncoming((m) => { if (!m.has(id)) return m; const n = new Map(m); n.delete(id); return n; }); // סימנתי בעצמי — מפסיק להבהב
     setEntries((prev) => {
       const e = prev.get(id);
       if (!e) return prev;
@@ -156,7 +177,7 @@ function useReview() {
     while (pending.current.size || inflight.current) await new Promise((r) => setTimeout(r, 200));
   }, [flush]);
 
-  return { review, entries, loaded, sync, smsTest, session, groupText, mark, markAll, setNote, reload: () => load(true), waitSaved };
+  return { review, entries, loaded, sync, smsTest, session, groupText, mark, markAll, setNote, reload: () => load(true), waitSaved, incoming };
 }
 export type ReviewState = ReturnType<typeof useReview>;
 
@@ -324,6 +345,27 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
   // סינון שהשתנה — אין סיבה להשאיר שורות "בדרך החוצה"
   useEffect(() => { lingerTimers.current.forEach((ts) => ts.forEach(clearTimeout)); lingerTimers.current.clear(); setLinger(new Map()); }, [filter]);
 
+  // סימון שהגיע מתשובת SMS: השורה נשארת במקומה ומהבהבת (INCOMING_MS), ורק אחר כך — אם הסטטוס לא בסינון — מחליקה החוצה.
+  // כך שום שורה לא זזה פתאום מתחת לאצבע באמצע ביקורת.
+  const seenIncoming = useRef(new Set<string>());
+  useEffect(() => {
+    for (const [id, at] of rv.incoming) {
+      const key = `${id}:${at}`;
+      if (seenIncoming.current.has(key)) continue;
+      seenIncoming.current.add(key);
+      stopLinger(id);
+      setLingerPhase(id, 'stay');
+      lingerTimers.current.set(id, [
+        setTimeout(() => {
+          const e = rv.entries.get(id);
+          const out = !!e && filter.size > 0 && !filter.has(columnOf(e.status));
+          if (out) setLingerPhase(id, 'leave'); else { lingerTimers.current.delete(id); setLingerPhase(id, null); }
+        }, INCOMING_MS),
+        setTimeout(() => { lingerTimers.current.delete(id); setLingerPhase(id, null); }, INCOMING_MS + 280),
+      ]);
+    }
+  }, [rv.incoming, rv.entries, filter, setLingerPhase, stopLinger]);
+
   const visible = useMemo(() => {
     const q = query.trim();
     return [...rv.entries.values()].filter((e) =>
@@ -427,7 +469,7 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
               : <span className="done-ic" role="img" aria-label="הושלם"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9" /></svg></span>}
           </h3>
           <ul className="list">
-            {items.map((e) => <StudentRow key={e.id} e={e} leaving={linger.get(e.id) === 'leave'} onSet={onSetRow} onNote={onNoteRow} onKey={onKey} />)}
+            {items.map((e) => <StudentRow key={e.id} e={e} leaving={linger.get(e.id) === 'leave'} incoming={rv.incoming.has(e.id)} onSet={onSetRow} onNote={onNoteRow} onKey={onKey} />)}
           </ul>
         </section>
         );
@@ -439,8 +481,8 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
   );
 }
 
-const StudentRow = memoRow(function StudentRow({ e, leaving, onSet, onNote, onKey }: {
-  e: Entry; leaving?: boolean; onSet: (e: Entry, s: Status) => void; onNote: (e: Entry) => void;
+const StudentRow = memoRow(function StudentRow({ e, leaving, incoming, onSet, onNote, onKey }: {
+  e: Entry; leaving?: boolean; incoming?: boolean; onSet: (e: Entry, s: Status) => void; onNote: (e: Entry) => void;
   onKey: (ev: React.KeyboardEvent, e: Entry) => void;
 }) {
   const na = e.status === NO_ANSWER;
@@ -448,7 +490,8 @@ const StudentRow = memoRow(function StudentRow({ e, leaving, onSet, onNote, onKe
   const col = columnOf(e.status);
   const note = e.status === 'חסר' ? e.note : '';
   return (
-    <li className={'stu' + (na ? ' noans' : '') + (leaving ? ' leaving' : '')}>
+    <li className={'stu' + (na ? ' noans' : '') + (leaving ? ' leaving' : '') + (incoming ? ' sms-in' : '')}
+      title={incoming ? 'סומן עכשיו מתשובת SMS' : undefined}>
       <div className="stu-name" id={labelId}>
         {e.last_name} {e.first_name}
         {note && <button className="stu-note" onClick={() => onNote(e)} aria-label={`הערה: ${note}. לחיצה לעריכה`}>{note}</button>}
@@ -650,8 +693,8 @@ function AlphaIndex({ letters, left }: { letters: string[]; left: Map<string, nu
 }
 
 // רינדור מחדש רק של השורה שהשתנתה — חשוב לרשימה של 150 תלמידים בטלפון
-function memoRow<T extends { e: Entry; leaving?: boolean }>(C: React.FC<T>) {
-  return memo(C, (a, b) => a.e === b.e && a.leaving === b.leaving);
+function memoRow<T extends { e: Entry; leaving?: boolean; incoming?: boolean }>(C: React.FC<T>) {
+  return memo(C, (a, b) => a.e === b.e && a.leaving === b.leaving && a.incoming === b.incoming);
 }
 
 function NoAnswerButton({ rv, count }: { rv: ReviewState; count: number }) {

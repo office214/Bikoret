@@ -751,3 +751,17 @@ body:has(.list-wrap.has-alpha) .stu.fbar { padding-inline-end: 8px; margin-inlin
 .howto ol { margin: 8px 0; padding-inline-start: 20px; display: grid; gap: 4px; }
 .h3 { font-size: 1em; margin: 14px 0 6px; }
 body:has(.list-wrap.has-alpha) .replies { margin-inline-end: 30px; }
+
+/* תלמיד שסומן עכשיו מתשובת SMS: השורה מהבהבת בצהוב ~2.6 שניות (הסטטוס החדש כבר מסומן בכחול), ורק אז מתנהגת כמו כל סימון */
+.stu.sms-in { animation: sms-in 2.6s ease-in-out; }
+@keyframes sms-in {
+  0%, 30%, 60%, 90% { background: #ffe58a; box-shadow: inset -4px 0 0 #e0a800; }
+  15%, 45%, 75%, 100% { background: var(--surface); }
+}
+:root[data-theme="dark"] .stu.sms-in { animation-name: sms-in-dark; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .stu.sms-in { animation-name: sms-in-dark; } }
+@keyframes sms-in-dark {
+  0%, 30%, 60%, 90% { background: #5a4a10; box-shadow: inset -4px 0 0 #e0a800; }
+  15%, 45%, 75%, 100% { background: var(--surface); }
+}
+@media (prefers-reduced-motion: reduce) { .stu.sms-in { animation: none; background: #fff3c4; } }
