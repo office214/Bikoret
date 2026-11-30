@@ -234,7 +234,7 @@ function StudentCard({ token, id, name, onClose }: { token: string; id: string; 
   useSheet(onClose);
 
   const count = (f: (s: string) => boolean) => (hist || []).filter((h) => f(h.status)).length;
-  const present = count((s) => s === 'נוכח' || s === 'מילואים');
+  const present = count((s) => s === 'נוכח' || s === 'מילואים' || s === 'אשפוז');
   const total = hist?.length || 0;
   const inTab = (st: string) => tab === 'all' || (tab === 'missing' ? st === 'חסר' || st === 'לא ענה' : st === (tab === 'bishuv' ? 'בישוב' : 'נרשם'));
   const list = (hist || []).filter((h) => inTab(h.status));

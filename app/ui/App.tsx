@@ -2,7 +2,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { api, AsyncButton, columnOf, errMsg, Icon, MILUIM, NO_ANSWER, STATUSES, UiProvider, useUi, Warn, type Status } from './kit';
+import { api, AsyncButton, columnOf, errMsg, Icon, ISHPUZ, MILUIM, NO_ANSWER, PRESENT_SUBS, STATUSES, UiProvider, useUi, Warn, type Status } from './kit';
 import { AdminView, HistoryView, PrintView } from './views';
 import { useSms } from './useSms';
 import { typeLabel } from './kit';
@@ -198,8 +198,8 @@ function Shell({ user }: { user: User }) {
   const counts = useMemo(() => {
     const c: Record<string, number> = { all: list.length };
     STATUSES.forEach((s) => (c[s] = 0));
-    c[MILUIM] = 0;
-    list.forEach((e) => { c[columnOf(e.status)]++; if (e.status === MILUIM) c[MILUIM]++; }); // מילואים נספר גם בתוך "נוכח"
+    c[MILUIM] = 0; c[ISHPUZ] = 0;
+    list.forEach((e) => { c[columnOf(e.status)]++; if (PRESENT_SUBS.includes(e.status)) c[e.status]++; }); // מילואים / אשפוז נספרים גם בתוך "נוכח"
     return c;
   }, [list]);
 
@@ -454,9 +454,9 @@ const StudentRow = memoRow(function StudentRow({ e, leaving, onSet, onNote, onKe
       <div className="seg" role="radiogroup" aria-labelledby={labelId}>
         {STATUSES.map((s) => {
           if (s === 'נוכח') return (
-            <HoldButton key={s} id={e.id} checked={col === 'נוכח'} className={e.status === MILUIM ? 'mil' : undefined}
-              label={e.status === MILUIM ? 'מילואים' : 'נוכח'}
-              aria={e.status === MILUIM ? 'מילואים (נחשב נוכח). לחיצה ארוכה לשינוי' : 'נוכח. לחיצה ארוכה למילואים'}
+            <HoldButton key={s} id={e.id} checked={col === 'נוכח'} className={PRESENT_SUBS.includes(e.status) ? 'mil' : undefined}
+              label={PRESENT_SUBS.includes(e.status) ? e.status : 'נוכח'}
+              aria={PRESENT_SUBS.includes(e.status) ? `${e.status} (נחשב נוכח). לחיצה ארוכה לשינוי` : 'נוכח. לחיצה ארוכה למילואים או אשפוז'}
               opts={PRESENT_OPTS} onTap={() => onSet(e, 'נוכח')}
               onPick={(k) => { if (k !== e.status) onSet(e, k as Status); }} onKey={(ev) => onKey(ev, e)} />
           );
@@ -480,11 +480,11 @@ const StudentRow = memoRow(function StudentRow({ e, leaving, onSet, onNote, onKe
 /**
  * כפתור סטטוס עם לחיצה ארוכה: לחיצה רגילה = הסטטוס עצמו. לחיצה ארוכה (או קליק ימני) פותחת בועה —
  * האפשרות הראשונה יושבת בדיוק מתחת לאצבע, והשנייה מתחתיה: גוררים למטה ומשחררים, כמו במקלדת של הטלפון.
- * "נוכח" ← מילואים; "חסר" ← חסר עם הערה.
+ * "נוכח" ← מילואים / אשפוז; "חסר" ← חסר עם הערה.
  */
 const LONG_MS = 420;
 type HoldOpt = { key: string; label: string };
-const PRESENT_OPTS: HoldOpt[] = [{ key: 'נוכח', label: 'נוכח' }, { key: MILUIM, label: 'מילואים' }];
+const PRESENT_OPTS: HoldOpt[] = [{ key: 'נוכח', label: 'נוכח' }, { key: MILUIM, label: 'מילואים' }, { key: ISHPUZ, label: 'אשפוז' }];
 const CHASER_OPTS: HoldOpt[] = [{ key: 'חסר', label: 'חסר' }, { key: 'note', label: 'עם הערה' }];
 
 function HoldButton({ id, checked, label, aria, className, opts, atEnd, onTap, onPick, onKey }: {

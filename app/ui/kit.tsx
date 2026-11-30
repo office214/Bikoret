@@ -32,9 +32,13 @@ export const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e
 export const STATUSES = ['נוכח', 'בישוב', 'חסר', 'לא ענה', 'נרשם'] as const;
 /** מילואים — נחשב נוכח לכל דבר; נבחר בלחיצה ארוכה על "נוכח" */
 export const MILUIM = 'מילואים' as const;
-export type Status = (typeof STATUSES)[number] | typeof MILUIM;
+/** אשפוז — כמו מילואים: נחשב נוכח, נבחר בלחיצה ארוכה על "נוכח" */
+export const ISHPUZ = 'אשפוז' as const;
+/** תתי-סטטוס של "נוכח" (נחשבים נוכח לכל דבר) */
+export const PRESENT_SUBS: readonly string[] = [MILUIM, ISHPUZ];
+export type Status = (typeof STATUSES)[number] | typeof MILUIM | typeof ISHPUZ;
 /** העמודה שהסטטוס שייך אליה (מילואים ← נוכח) — לספירה, לסינון ולכפתורים */
-export const columnOf = (s: Status): (typeof STATUSES)[number] => (s === MILUIM ? 'נוכח' : s);
+export const columnOf = (s: Status): (typeof STATUSES)[number] => (PRESENT_SUBS.includes(s) ? 'נוכח' : s as (typeof STATUSES)[number]);
 export const NO_ANSWER: Status = 'לא ענה';
 export const TYPES = ['פנימית', 'חיצונית 00', 'חיצונית 02'];
 export const typeLabel = (t: string) => t.replace(/^חיצונית/, 'ביקורת אמת').replace(/^פנימית$/, 'ביקורת פנימית');
