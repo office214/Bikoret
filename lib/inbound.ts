@@ -1,6 +1,7 @@
 import { randomBytes } from 'crypto';
 import { db, audit } from './db';
 import { getSetting, setSetting } from './secure';
+import { aiReply } from './ai';
 
 /*
  * קליטת תשובות SMS של תלמידים.
@@ -112,11 +113,13 @@ export async function handleInbound(fromRaw: string, text: string): Promise<{ re
   const sql = await db();
   const from = String(fromRaw || '').trim().slice(0, 40);
   const body = String(text || '').trim().slice(0, 1000);
-  const parsed = parseReply(body);
+  let parsed = parseReply(body);
+  let note = parsed === 'חסר' ? reasonOf(body) : '';
+  let via = 'rules';
   const [review] = await sql`select id, created_at from reviews where status = 'open'`;
   const save = (result: Result, extra: { student_id?: string; student?: string; prev?: string } = {}) => sql`
-    insert into sms_inbox (phone, text, review_id, student_id, student, parsed, result, prev_status)
-    values (${from}, ${body}, ${review?.id ?? null}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null})`;
+    insert into sms_inbox (phone, text, review_id, student_id, student, parsed, result, prev_status, via, note)
+    values (${from}, ${body}, ${review?.id ?? null}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null})`;
   if (!review) { await save('no_review'); return { result: 'no_review' }; }
   const t9 = tail9(from);
   const matches = t9.length === 9 ? await sql`
@@ -129,10 +132,16 @@ export async function handleInbound(fromRaw: string, text: string): Promise<{ re
   }
   const e = matches[0];
   const name = `${e.last_name} ${e.first_name}`;
+  // ניסוח חופשי (לא רק 1 / 2): Gemini מבין את התשובה ומנסח את הסיבה בגוף שלישי — רק כשהתלמיד בכלל ניתן לשינוי
+  const changeable = e.status === 'לא ענה' || (e.updated_by === AUTO_BY && (e.status === 'בישוב' || e.status === 'חסר'));
+  if (changeable && (parsed === null || (parsed === 'חסר' && note))) {
+    const ai = await aiReply(body).catch(() => null);
+    if (ai?.status) { parsed = ai.status; note = ai.status === 'חסר' ? ai.note : ''; via = 'ai'; }
+  }
   if (!parsed) { await save('unclear', { student_id: e.student_id, student: name, prev: e.status }); return { result: 'unclear', student: name }; }
   // מסמנים רק מי שעוד "לא ענה", או מי שסומן קודם מ-SMS (התלמיד תיקן את עצמו)
   const [u] = await sql`
-    update entries set status = ${parsed}, note = ${parsed === 'חסר' ? reasonOf(body) : ''}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
+    update entries set status = ${parsed}, note = ${parsed === 'חסר' ? note : ''}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
     where review_id = ${review.id} and student_id = ${e.student_id}
       and (status = 'לא ענה' or (updated_by = ${AUTO_BY} and status in ('בישוב', 'חסר')))
     returning status`;
@@ -145,7 +154,7 @@ export async function handleInbound(fromRaw: string, text: string): Promise<{ re
 export async function reviewReplies(reviewId: number) {
   const sql = await db();
   return sql`
-    select id, at, phone, text, student_id, student, parsed, result, prev_status, handled from sms_inbox
+    select id, at, phone, text, student_id, student, parsed, result, prev_status, handled, via, note from sms_inbox
     where review_id = ${reviewId} order by at desc limit 100`;
 }
 
@@ -156,7 +165,7 @@ export async function resolveReply(id: number, status: string | null, user: stri
   if (!m) throw new Error('ההודעה לא נמצאה');
   if (status && m.student_id) {
     const rows = await sql`
-      update entries e set status = ${status}, note = ${status === 'חסר' ? reasonOf(m.text) : ''}, updated_at = clock_timestamp(), updated_by = ${user}
+      update entries e set status = ${status}, note = ${status === 'חסר' ? ((await aiReply(m.text).catch(() => null))?.note || reasonOf(m.text)) : ''}, updated_at = clock_timestamp(), updated_by = ${user}
       from reviews r where e.review_id = ${m.review_id} and e.student_id = ${m.student_id} and r.id = e.review_id and r.status = 'open'
       returning e.student_id`;
     if (!rows.length) throw new Error('הביקורת כבר נסגרה');
@@ -167,6 +176,6 @@ export async function resolveReply(id: number, status: string | null, user: stri
 /** לבדיקה בהגדרות: מתי הגיעה ההודעה האחרונה, והאחרונות */
 export async function inboxStatus() {
   const sql = await db();
-  const rows = await sql`select at, phone, text, student, parsed, result from sms_inbox order by at desc limit 8`;
+  const rows = await sql`select at, phone, text, student, parsed, result, via, note from sms_inbox order by at desc limit 8`;
   return rows;
 }

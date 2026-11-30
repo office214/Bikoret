@@ -139,6 +139,8 @@ create table if not exists sms_inbox (
   handled     boolean not null default false -- טופל ידנית (תשובה לא ברורה)
 );
 create index if not exists sms_inbox_review on sms_inbox (review_id, at desc);
+alter table sms_inbox add column if not exists via text; -- ai / rules: מי זיהה את התשובה
+alter table sms_inbox add column if not exists note text;
 
 create table if not exists audit_log (
   id         serial primary key,

@@ -11,7 +11,7 @@ import { api, errMsg, useUi } from './kit';
 
 type Reply = {
   id: number; at: string; phone: string; text: string; student_id: string | null; student: string | null;
-  parsed: string | null; result: 'applied' | 'kept' | 'unclear' | 'unknown' | 'no_review' | 'multi'; prev_status: string | null; handled: boolean;
+  parsed: string | null; via?: string | null; note?: string | null; result: 'applied' | 'kept' | 'unclear' | 'unknown' | 'no_review' | 'multi'; prev_status: string | null; handled: boolean;
 };
 
 const hhmm = (at: string) => new Date(at).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
@@ -74,7 +74,7 @@ export function RepliesBar({ reviewId }: { reviewId: number }) {
               {[...applied, ...kept].sort((a, b) => b.at.localeCompare(a.at)).map((r) => (
                 <li key={r.id}>
                   <span className="reply-at">{hhmm(r.at)}</span> <b>{r.student}</b>: &quot;{r.text}&quot; →{' '}
-                  {r.result === 'applied' ? <b>{r.parsed}</b> : <span className="sub">נשאר {r.prev_status}</span>}
+                  {r.result === 'applied' ? <><b>{r.parsed}</b>{r.note && <span className="sub"> (הערה: {r.note})</span>}</> : <span className="sub">נשאר {r.prev_status}</span>}
                 </li>
               ))}
             </ul>

@@ -388,6 +388,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
       ) : <div className="card"><p className="sub" style={{ margin: 0 }}>אין ביקורת פתוחה. ביקורת חדשה נפתחת ממסך הבית (לשונית ביקורת).</p></div>)}
       {user.admin && st && section === 'sms' && <div className="card"><SmsSection st={st} reload={reloadAll} /></div>}
       {user.admin && section === 'sms' && <div className="card"><InboundSms /></div>}
+      {user.admin && section === 'sms' && <div className="card"><GeminiKey /></div>}
       {user.admin && section === 'rosh' && <div className="card"><RoshLink /></div>}
       {user.admin && section === 'rosh' && <div className="card"><WaRecipients /></div>}
       {user.admin && section === 'rosh' && (
@@ -625,10 +626,58 @@ function WaRecipients() {
   );
 }
 
+/** מפתח Gemini — הבנת תשובות בניסוח חופשי וניסוח ההערה בגוף שלישי */
+function GeminiKey() {
+  const { toast } = useUi();
+  const [st, setSt] = useState<{ configured: boolean; fromEnv: boolean } | null>(null);
+  const [key, setKey] = useState('');
+  const [res, setRes] = useState('');
+  const load = useCallback(() => api<{ configured: boolean; fromEnv: boolean }>('/api/admin/ai').then(setSt).catch(() => setSt({ configured: false, fromEnv: false })), []);
+  useEffect(() => { load(); }, [load]);
+  const run = async (k: string) => {
+    setRes('');
+    try {
+      const r = await api<{ result: { status: string | null; note: string } }>('/api/admin/ai', { body: { key: k } });
+      setRes(`✓ עובד. לדוגמה, "2 - אני בחתונה של אחי בבני ברק" הובן כ: ${r.result.status || 'לא ברור'}${r.result.note ? `, הערה: "${r.result.note}"` : ''}`);
+      if (k) { setKey(''); toast('המפתח נשמר'); load(); }
+    } catch (e) { setRes('✗ ' + errMsg(e)); }
+  };
+  return (
+    <>
+      <h2>בינה מלאכותית (Gemini)</h2>
+      <p className="sub">כשמוגדר מפתח, תשובות בניסוח חופשי מובנות לבד (לא רק 1 / 2 ומילים קבועות), והסיבה נכתבת בהערה בגוף שלישי בניסוח טבעי. נשלח רק טקסט ההודעה — בלי שם ובלי טלפון. בלי מפתח, או אם Gemini לא עונה, המערכת ממשיכה לפי הכללים הקבועים.</p>
+      {!st ? <p className="sub">טוען…</p> : (
+        <>
+          <p className="okline"><span className={'dot ' + (st.configured ? 'on' : 'off')} aria-hidden="true" /><span>{st.configured ? '✓ מוגדר מפתח' : 'עוד לא הוגדר מפתח'}</span></p>
+          {!st.fromEnv && (
+            <label className="f">{st.configured ? 'החלפת מפתח' : 'מפתח API'}
+              <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="AIza…" dir="ltr" autoComplete="off" />
+            </label>
+          )}
+          <div className="actions">
+            {!st.fromEnv && <AsyncButton className="btn solid" disabled={!key.trim()} onClick={() => run(key)}>בדיקה ושמירה</AsyncButton>}
+            {st.configured && <AsyncButton className="btn" onClick={() => run('')}>בדיקת המפתח השמור</AsyncButton>}
+          </div>
+          {res && <p className={res.startsWith('✓') ? 'sub' : 'when-err'}>{res}</p>}
+          <details className="howto">
+            <summary>איך מקבלים מפתח (פעם אחת, חינם)</summary>
+            <ol>
+              <li>נכנסים ל-<b>aistudio.google.com</b> עם החשבון של קריית משה.</li>
+              <li>לוחצים <b>Get API key</b> ← <b>Create API key</b>.</li>
+              <li>מעתיקים את המפתח (מתחיל ב-AIza), מדביקים כאן ולוחצים &quot;בדיקה ושמירה&quot;.</li>
+            </ol>
+            <p className="sub">אם החשבון של הדומיין לא מאפשר — אפשר ליצור מפתח עם כל חשבון Google אחר.</p>
+          </details>
+        </>
+      )}
+    </>
+  );
+}
+
 /** קליטת תשובות SMS: הכתובת לאפליקציית ההעברה בטלפון של המזכירות, הוראות, וההודעות האחרונות שהגיעו */
 function InboundSms() {
   const { toast, dialog } = useUi();
-  type Row = { at: string; phone: string; text: string; student: string | null; parsed: string | null; result: string };
+  type Row = { at: string; phone: string; text: string; student: string | null; parsed: string | null; result: string; via?: string | null; note?: string | null };
   const [d, setD] = useState<{ url: string; recent: Row[] } | null>(null);
   const load = useCallback(() => api<{ url: string; recent: Row[] }>('/api/admin/inbound').then(setD).catch((e) => toast(errMsg(e))), [toast]);
   useEffect(() => { load(); }, [load]);
@@ -667,7 +716,7 @@ function InboundSms() {
           {!d.recent.length ? <p className="sub">עוד לא הגיעה אף הודעה.</p> : (
             <div className="twrap"><table><tbody>
               {d.recent.map((r, i) => (
-                <tr key={i}><td className="sub">{when(r.at)}</td><td>{r.student || r.phone}</td><td>&quot;{r.text.slice(0, 40)}&quot;</td><td>{r.result === 'applied' ? `סומן ${r.parsed}` : RES[r.result] || r.result}</td></tr>
+                <tr key={i}><td className="sub">{when(r.at)}</td><td>{r.student || r.phone}</td><td>&quot;{r.text.slice(0, 40)}&quot;</td><td>{r.result === 'applied' ? `סומן ${r.parsed}` : RES[r.result] || r.result}{r.via === 'ai' ? ' · AI' : ''}{r.note ? ` · "${r.note}"` : ''}</td></tr>
               ))}
             </tbody></table></div>
           )}
