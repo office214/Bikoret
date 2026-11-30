@@ -720,7 +720,7 @@ function InboundSms() {
           {!d.recent.length ? <p className="sub">עוד לא הגיעה אף הודעה.</p> : (
             <div className="twrap"><table><tbody>
               {d.recent.map((r, i) => (
-                <tr key={i}><td className="sub">{when(r.at)}</td><td>{r.student || r.phone}</td><td>&quot;{r.text.slice(0, 40)}&quot;</td><td>{r.result === 'applied' ? `סומן ${r.parsed}` : RES[r.result] || r.result}{r.via === 'ai' ? ' · AI' : ''}{r.note ? ` · "${r.note}"` : ''}</td></tr>
+                <tr key={i}><td className="sub">{when(r.at)}</td><td>{r.student || r.phone}</td><td>{r.text ? <>&quot;{r.text.slice(0, 40)}&quot;</> : <span className="sub">(התוכן לא נשמר)</span>}</td><td>{r.result === 'applied' ? `סומן ${r.parsed}` : RES[r.result] || r.result}{r.via === 'ai' ? ' · AI' : ''}{r.note ? ` · "${r.note}"` : ''}</td></tr>
               ))}
             </tbody></table></div>
           )}

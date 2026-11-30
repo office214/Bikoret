@@ -117,9 +117,12 @@ export async function handleInbound(fromRaw: string, text: string): Promise<{ re
   let note = parsed === 'חסר' ? reasonOf(body) : '';
   let via = 'rules';
   const [review] = await sql`select id, created_at from reviews where status = 'open'`;
+  // האפליקציה בטלפון מעבירה כל SMS שמגיע למזכירות (גם קודי אימות, הודעות מהבנק וכו').
+  // מהודעה שלא מתלמיד בביקורת הפתוחה שומרים את הטקסט רק אם הוא נראה כמו תשובה לביקורת.
+  const keepText = (result: Result) => (result === 'no_review' || result === 'unknown' ? (parsed ? body : '') : body);
   const save = (result: Result, extra: { student_id?: string; student?: string; prev?: string } = {}) => sql`
     insert into sms_inbox (phone, text, review_id, student_id, student, parsed, result, prev_status, via, note)
-    values (${from}, ${body}, ${review?.id ?? null}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null})`;
+    values (${from}, ${keepText(result)}, ${review?.id ?? null}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null})`;
   if (!review) { await save('no_review'); return { result: 'no_review' }; }
   const t9 = tail9(from);
   const matches = t9.length === 9 ? await sql`

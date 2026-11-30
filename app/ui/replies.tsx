@@ -38,7 +38,8 @@ export function RepliesBar({ reviewId }: { reviewId: number }) {
     catch (e) { toast(errMsg(e)); } finally { setBusy(0); }
   };
 
-  const waiting = list.filter((r) => !r.handled && (r.result === 'unclear' || r.result === 'multi' || r.result === 'unknown'));
+  // ממספר לא מוכר מוצג רק מה שנראה כמו תשובה לביקורת (שאר ההודעות — קודים, בנק וכו' — לא נשמרות בכלל)
+  const waiting = list.filter((r) => !r.handled && (r.result === 'unclear' || r.result === 'multi' || (r.result === 'unknown' && !!r.text)));
   const applied = list.filter((r) => r.result === 'applied');
   const kept = list.filter((r) => r.result === 'kept');
   if (!waiting.length && !applied.length && !kept.length) return null;
