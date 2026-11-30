@@ -16,6 +16,21 @@ export async function saveGeminiKey(k: string, by: string) {
   await setSetting(KEY, k.trim(), by);
 }
 
+/**
+ * קריאה ל-Gemini. מפתחות ישנים (AIza…) נשלחים בכותרת x-goog-api-key; למפתחות בפורמט החדש (AQ.…)
+ * — אם Google לא מקבל אותם כך, מנסים שוב כ-Authorization: Bearer.
+ */
+async function gfetch(model: string, key: string, body: object, ms = 9000): Promise<Response> {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+  const go = (headers: Record<string, string>) => fetch(url, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', ...headers },
+    body: JSON.stringify(body), signal: AbortSignal.timeout(ms), cache: 'no-store',
+  });
+  const r = await go({ 'x-goog-api-key': key });
+  if ((r.status === 401 || r.status === 403) && !key.startsWith('AIza')) return go({ Authorization: `Bearer ${key}` });
+  return r;
+}
+
 export type AiReply = { status: 'בישוב' | 'חסר' | null; note: string };
 
 const PROMPT = `אתה עוזר למזכירות של ישיבה גבוהה. בזמן ביקורת נוכחות נשלח לתלמיד SMS שמבקש ממנו לענות היכן הוא:
@@ -43,10 +58,7 @@ export async function aiReply(text: string, keyOverride?: string): Promise<AiRep
   };
   for (const model of MODELS) {
     try {
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify(body), signal: AbortSignal.timeout(9000), cache: 'no-store',
-      });
+      const r = await gfetch(model, key, body);
       if (r.status === 404) continue;                       // הדגם לא זמין — מנסים את הבא
       if (!r.ok) { console.warn('[gemini]', model, r.status, (await r.text()).slice(0, 200)); return null; }
       const j = await r.json();
@@ -62,11 +74,13 @@ export async function aiReply(text: string, keyOverride?: string): Promise<AiRep
 export async function testGemini(key: string): Promise<{ ok: boolean; result?: AiReply; error?: string }> {
   const k = key || (await geminiKey());
   if (!k) return { ok: false, error: 'לא הוגדר מפתח' };
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${MODELS[0]}:generateContent`, {
-    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': k },
-    body: JSON.stringify({ contents: [{ parts: [{ text: 'ok' }] }] }), signal: AbortSignal.timeout(9000),
-  }).catch((e) => ({ ok: false, status: 0, text: async () => String(e) }) as unknown as Response);
-  if (!r.ok) return { ok: false, error: r.status === 400 || r.status === 403 ? 'המפתח לא תקין' : `שגיאה ${r.status}` };
+  let r = await gfetch(MODELS[0], k, { contents: [{ parts: [{ text: 'ok' }] }] }).catch(() => null);
+  if (r?.status === 404) r = await gfetch(MODELS[1], k, { contents: [{ parts: [{ text: 'ok' }] }] }).catch(() => null);
+  if (!r) return { ok: false, error: 'אין חיבור ל-Google' };
+  if (!r.ok) {
+    const detail = (await r.text().catch(() => '')).match(/"message":\s*"([^"]{0,160})/)?.[1];
+    return { ok: false, error: [400, 401, 403].includes(r.status) ? `המפתח לא תקין${detail ? ` (${detail})` : ''}` : `שגיאה ${r.status}${detail ? `: ${detail}` : ''}` };
+  }
   const result = await aiReply('2 - אני בחתונה של אחי בבני ברק', k);
   return result ? { ok: true, result } : { ok: false, error: 'Gemini לא החזיר תשובה' };
 }
