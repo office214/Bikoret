@@ -8,6 +8,7 @@ import { getSetting, setSetting } from './secure';
  * המערכת מזהה את התלמיד לפי מספר הטלפון (מתוך הביקורת הפתוחה) ואת התשובה לפי הטקסט:
  *   1 / "בישוב"                       → בישוב
  *   2 / "מחוץ לישוב" / "לא בישוב" / "בחוץ" → חסר
+ * מי שמסומן חסר וכתב סיבה — הסיבה נשמרת כהערה על "חסר".
  * מסמנים רק תלמיד שעדיין "לא ענה" (מי שכבר סומן נוכח — לא נוגעים), או שסומן קודם אוטומטית מ-SMS (תיקון).
  * תשובה שלא זוהתה — נשארת ברשימה לאישור בלחיצה אחת.
  */
@@ -49,6 +50,19 @@ export function parseReply(raw: string): 'בישוב' | 'חסר' | null {
   return null;
 }
 
+/**
+ * הסיבה שהתלמיד כתב (למי שמסומן חסר) — נשמרת כהערה על "חסר", כמו בלחיצה ארוכה על "חסר".
+ * "2" או "מחוץ לישוב" לבד — בלי הערה. "2 - בחתונה של אחי" → "בחתונה של אחי".
+ */
+export function reasonOf(raw: string): string {
+  let t = String(raw || '').replace(/\s+/g, ' ').trim();
+  t = t.replace(/^[2٢](?=\s|$|[-–—.,:)])\s*[-–—.,:)]*\s*/, '').trim();
+  const bare = t.replace(/[\u0591-\u05C7]/g, '').replace(/[״"'׳`.,!?;:()\-–—_*]/g, ' ').replace(/יישוב/g, 'ישוב').toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!bare || /^(אני )?(נמצא |הייתי |הייתה )?(מחוץ ל?ה?ישוב|מחוץ|בחוץ|לא ב?ה?ישוב|לא נמצא ב?ישוב|off campus|off|outside|not on campus)( תודה)?$/.test(bare)) return '';
+  if (!/[\p{L}]/u.test(t)) return '';
+  return t.slice(0, 120);
+}
+
 type Result = 'applied' | 'kept' | 'unclear' | 'unknown' | 'no_review' | 'multi';
 
 /** הודעה נכנסת אחת: נשמרת, ואם אפשר — מסמנת את התלמיד */
@@ -76,7 +90,7 @@ export async function handleInbound(fromRaw: string, text: string): Promise<{ re
   if (!parsed) { await save('unclear', { student_id: e.student_id, student: name, prev: e.status }); return { result: 'unclear', student: name }; }
   // מסמנים רק מי שעוד "לא ענה", או מי שסומן קודם מ-SMS (התלמיד תיקן את עצמו)
   const [u] = await sql`
-    update entries set status = ${parsed}, note = '', updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
+    update entries set status = ${parsed}, note = ${parsed === 'חסר' ? reasonOf(body) : ''}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
     where review_id = ${review.id} and student_id = ${e.student_id}
       and (status = 'לא ענה' or (updated_by = ${AUTO_BY} and status in ('בישוב', 'חסר')))
     returning status`;
@@ -96,11 +110,11 @@ export async function reviewReplies(reviewId: number) {
 /** תשובה לא ברורה: המזכירות בוחרת מה לסמן (או מתעלמת) */
 export async function resolveReply(id: number, status: string | null, user: string) {
   const sql = await db();
-  const [m] = await sql`select review_id, student_id from sms_inbox where id = ${id}`;
+  const [m] = await sql`select review_id, student_id, text from sms_inbox where id = ${id}`;
   if (!m) throw new Error('ההודעה לא נמצאה');
   if (status && m.student_id) {
     const rows = await sql`
-      update entries e set status = ${status}, note = '', updated_at = clock_timestamp(), updated_by = ${user}
+      update entries e set status = ${status}, note = ${status === 'חסר' ? reasonOf(m.text) : ''}, updated_at = clock_timestamp(), updated_by = ${user}
       from reviews r where e.review_id = ${m.review_id} and e.student_id = ${m.student_id} and r.id = e.review_id and r.status = 'open'
       returning e.student_id`;
     if (!rows.length) throw new Error('הביקורת כבר נסגרה');
