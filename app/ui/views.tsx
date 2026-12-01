@@ -412,7 +412,8 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
           <button key={i.key} className="amenu-item" onClick={() => openSection(i.key)}>
             <span className="t">{i.title}</span>
             <span className={'s' + (i.warn ? ' warn' : '')}>{i.warn ? '⚠ ' : ''}{i.sub}</span>
-            <span className="chev" aria-hidden="true">‹</span>
+            {/* חץ מצויר (לא תו — בטקסט עברי הדפדפן הופך את התו "‹" לכיוון השני): פונה שמאלה, לאן שהכפתור מוביל */}
+            <svg className="chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
           </button>
         ))}
       </nav>

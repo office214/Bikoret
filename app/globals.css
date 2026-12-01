@@ -540,7 +540,7 @@ fieldset.kinds legend { padding: 0 4px; }
 .amenu-item .t { font-weight: 800; font-size: 1.05em; }
 .amenu-item .s { color: var(--muted); font-size: .85em; }
 .amenu-item .s.warn { color: var(--warn); font-weight: 700; }
-.amenu-item .chev { position: absolute; inset-inline-end: 14px; top: 50%; transform: translateY(-50%); font-size: 1.6em; color: var(--muted); line-height: 1; }
+.amenu-item .chev { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); color: var(--muted); }
 .asec-head { display: flex; align-items: center; gap: 10px; max-width: 680px; margin: 0 auto 10px; }
 .asec-head h2 { margin: 0; font-size: 1.15em; }
 .asec-back { height: 40px; padding: 0 12px; }
