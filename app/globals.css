@@ -47,7 +47,7 @@
 
 * { box-sizing: border-box; }
 html, body { margin: 0; }
-/* הקפיצה המובנית של הטלפון בקצה הגלילה מבוטלת — במקומה קפיצה עדינה (app/ui/overscroll.ts) */
+/* הקפיצה המובנית של הטלפון בקצה הגלילה מבוטלת — במקומה קפיצה עדינה; בראש הדף היא חוזרת לרענון של כרום (app/ui/overscroll.ts) */
 html, body { overscroll-behavior-y: none; }
 body {
   background: var(--bg); color: var(--text); font-size: var(--fs); line-height: 1.45;
@@ -511,8 +511,8 @@ fieldset.kinds legend { padding: 0 4px; }
 /* כרטיסי ראש הישיבה: הלשוניות נכנסות ברוחב טלפון */
 .rcard-tabs { gap: 5px; }
 .rcard-tabs button { padding: 0 9px; font-size: .8em; }
-/* כרטיס תלמיד: ארבע לשוניות בשורה אחת, המספר מתחת לשם */
-.rcard-tabs.fit { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+/* כרטיסי ראש הישיבה: חמש לשוניות בשורה אחת, המספר מתחת לשם */
+.rcard-tabs.fit { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); overflow: visible; }
 .rcard-tabs.fit button { height: auto; min-height: 46px; padding: 4px; border-radius: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.15; white-space: normal; }
 .rcard-tabs.fit button span { margin: 0; font-size: .95em; }
 /* גובה קבוע לכרטיס — לא "קופץ" כשעוברים בין לשוניות; רשימה קצרה נשארת למעלה, ארוכה נגללת בפנים */
@@ -861,12 +861,3 @@ nav.tabs { border-top: 0; box-shadow: 0 -8px 24px -18px rgba(30, 58, 95, .4); }
 .btn.gbtn:hover { background: #f8f9fa; }
 :root[data-theme="dark"] .btn.gbtn { background: #131314; color: #e3e3e3; box-shadow: inset 0 0 0 1px #8e918f; }
 
-/* משיכה לרענון: עיגול עם חץ שמופיע מתחת לכותרת ומתמלא; כשהוא כחול — שחרור מרענן */
-.ptr {
-  position: fixed; top: calc(var(--hdr, 0px) + 6px); left: 50%; z-index: 25; width: 36px; height: 36px; border-radius: 50%;
-  display: grid; place-items: center; background: var(--surface); color: var(--muted); box-shadow: 0 2px 10px rgb(0 0 0 / .18);
-  opacity: 0; transform: translate(-50%, 0); pointer-events: none; transition: opacity .15s, color .15s, background .15s;
-}
-.ptr.ready { color: #fff; background: var(--sel-line); }
-.ptr.spin svg { animation: ptr-spin .7s linear infinite; }
-@keyframes ptr-spin { to { transform: rotate(360deg); } }

@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { PushToggle } from '../ui/push';
+import { useSoftOverscroll } from '../ui/overscroll';
 import { WhenDialog } from '../ui/when';
 import { COUNT_OPTIONS, isLandscape, parseCount, PrintReport, REPORTS, type PrintCount, type PrintData } from '../ui/printReport';
 
@@ -26,6 +27,7 @@ const SUMMARY: [string, (r: Review) => React.ReactNode][] = [
 
 /** מסך ראש הישיבה: בורר כמה ביקורות אחורה (או מתחילת הזמן) וטבלה מלאה — צפייה בלבד */
 export default function RoshView({ token }: { token: string }) {
+  useSoftOverscroll(); // רענון במשיכה (של כרום) בראש הדף
   const [sel, setSel] = useState<Sel>(3);
   const [ready, setReady] = useState(false);
   // הבחירה האחרונה נזכרת במכשיר (נקראת אחרי הטעינה, כדי שהשרת והדפדפן יציגו אותו דבר)
@@ -170,14 +172,15 @@ export default function RoshView({ token }: { token: string }) {
 // אותן לשוניות כמו בכרטיס התלמיד; כל לשונית היא גם המונה
 const TABS: { key: string; label: string; match: (s: string) => boolean }[] = [
   { key: 'bishuv', label: 'בישוב', match: (s) => s === 'בישוב' },
-  { key: 'missing', label: 'חסר ולא ענה', match: (s) => s === 'חסר' || s === 'לא ענה' },
+  { key: 'chaser', label: 'חסר', match: (s) => s === 'חסר' },
+  { key: 'loana', label: 'לא ענה', match: (s) => s === 'לא ענה' },
   { key: 'nirsham', label: 'נרשם', match: (s) => s === 'נרשם' },
-  { key: 'all', label: 'כל התלמידים', match: () => true },
+  { key: 'all', label: 'הכל', match: () => true },
 ];
 
 function ReviewCard({ data, col, onClose, onStudent }: { data: Data; col: number; onClose: () => void; onStudent: (id: string, name: string) => void }) {
   const r = data.reviews[col];
-  const [tab, setTab] = useState('missing');
+  const [tab, setTab] = useState('chaser');
   // תא ריק בטבלה = נוכח
   const people = data.rows.map((row) => ({ id: row.id, name: `${row.last} ${row.first}`, s: row.statuses[col] || 'נוכח', note: row.notes[col] }));
   const tabs = TABS.map((t) => ({ ...t, n: people.filter((p) => t.match(p.s)).length }));
@@ -225,7 +228,7 @@ type Hist = { id: number; number: number; date_heb: string; time: string; type: 
 function StudentCard({ token, id, name, onClose }: { token: string; id: string; name: string; onClose: () => void }) {
   const [hist, setHist] = useState<Hist | null>(null);
   const [err, setErr] = useState('');
-  const [tab, setTab] = useState<'bishuv' | 'missing' | 'nirsham' | 'all'>('missing');
+  const [tab, setTab] = useState<'bishuv' | 'chaser' | 'loana' | 'nirsham' | 'all'>('chaser');
   useEffect(() => {
     fetch(`/api/rosh/${token}/student?id=${encodeURIComponent(id)}`, { cache: 'no-store' })
       .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || 'שגיאה'); setHist(j); })
@@ -236,7 +239,8 @@ function StudentCard({ token, id, name, onClose }: { token: string; id: string; 
   const count = (f: (s: string) => boolean) => (hist || []).filter((h) => f(h.status)).length;
   const present = count((s) => s === 'נוכח' || s === 'מילואים' || s === 'אשפוז' || s === 'חתונה');
   const total = hist?.length || 0;
-  const inTab = (st: string) => tab === 'all' || (tab === 'missing' ? st === 'חסר' || st === 'לא ענה' : st === (tab === 'bishuv' ? 'בישוב' : 'נרשם'));
+  const TAB_ST = { bishuv: 'בישוב', chaser: 'חסר', loana: 'לא ענה', nirsham: 'נרשם' } as const;
+  const inTab = (st: string) => tab === 'all' || st === TAB_ST[tab];
   const list = (hist || []).filter((h) => inTab(h.status));
 
   return (
@@ -256,9 +260,10 @@ function StudentCard({ token, id, name, onClose }: { token: string; id: string; 
           <>
             <div className="rcard-tabs fit counts" role="tablist">
               <button role="tab" aria-selected={tab === 'bishuv'} onClick={() => setTab('bishuv')}>בישוב <span>{count((s) => s === 'בישוב')}</span></button>
-              <button role="tab" aria-selected={tab === 'missing'} onClick={() => setTab('missing')}>חסר ולא ענה <span>{count((s) => s === 'חסר' || s === 'לא ענה')}</span></button>
+              <button role="tab" aria-selected={tab === 'chaser'} onClick={() => setTab('chaser')}>חסר <span>{count((s) => s === 'חסר')}</span></button>
+              <button role="tab" aria-selected={tab === 'loana'} onClick={() => setTab('loana')}>לא ענה <span>{count((s) => s === 'לא ענה')}</span></button>
               <button role="tab" aria-selected={tab === 'nirsham'} onClick={() => setTab('nirsham')}>נרשם <span>{count((s) => s === 'נרשם')}</span></button>
-              <button role="tab" aria-selected={tab === 'all'} onClick={() => setTab('all')}>כל הביקורות <span>{total}</span></button>
+              <button role="tab" aria-selected={tab === 'all'} onClick={() => setTab('all')}>הכל <span>{total}</span></button>
             </div>
             <ul className="rcard-list" key={tab}>
               {list.length ? list.map((h) => (
@@ -267,7 +272,7 @@ function StudentCard({ token, id, name, onClose }: { token: string; id: string; 
                   <span className={'st' + (h.status === 'נוכח' ? ' ok' : '')}>{h.status}</span>
                   {h.note && <span className="nt">{h.note}</span>}
                 </li>
-              )) : <li className="empty-li">{tab === 'missing' ? 'לא היה חסר באף ביקורת' : tab === 'all' ? 'אין ביקורות' : 'אין ביקורות בקטגוריה הזו'}</li>}
+              )) : <li className="empty-li">{tab === 'chaser' ? 'לא היה חסר באף ביקורת' : tab === 'loana' ? 'תמיד ענה' : tab === 'all' ? 'אין ביקורות' : 'אין ביקורות בקטגוריה הזו'}</li>}
             </ul>
           </>
         )}

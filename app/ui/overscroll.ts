@@ -8,6 +8,7 @@ import { useEffect } from 'react';
  * ב-CSS (overscroll-behavior), ובמקומה:
  *   • משיכה מעבר לקצה — התוכן זז עד ~12 פיקסלים (בהתנגדות הולכת וגדלה) וחוזר כשעוזבים;
  *   • גלילה מהירה שמגיעה לקצה — "נקישה" קטנה של כמה פיקסלים.
+ * בראש הדף ההתנהגות המובנית חוזרת — כדי שמשיכה למטה תפעיל את הרענון של כרום.
  * הרכיב שזז הוא <main> בלבד; הכותרת והתפריט התחתון לא זזים.
  */
 const MAX = 12;
@@ -20,41 +21,26 @@ export function useSoftOverscroll() {
     const atBottom = () => window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 1;
     const locked = () => document.body.style.overflow === 'hidden'; // חלון פתוח
 
-    // משיכה לרענון (כמו בכרום — הרענון המובנה כבוי יחד עם הקפיצה): עיגול עם חץ שמתמלא; שחרור אחרי הסף מרענן את הדף
-    const PTR_AT = 85;
-    let ptr: HTMLDivElement | null = null;
-    const ptrEl = () => {
-      if (!ptr) {
-        ptr = document.createElement('div');
-        ptr.className = 'ptr';
-        ptr.setAttribute('aria-hidden', 'true');
-        ptr.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>';
-        document.body.appendChild(ptr);
-      }
-      return ptr;
+    // רענון במשיכה — של כרום עצמו: בראש הדף מחזירים את ההתנהגות המובנית (שגם מפעילה את הרענון),
+    // ובכל מקום אחר היא כבויה, כדי שהקפיצה החזקה בסוף הדף לא תחזור
+    const root = document.documentElement;
+    const native = () => {
+      const v = atTop() && !locked() ? 'auto' : 'none';
+      if (root.style.overscrollBehaviorY !== v) { root.style.overscrollBehaviorY = v; document.body.style.overscrollBehaviorY = v; }
     };
-    const showPtr = (amount: number) => {
-      const el = ptrEl();
-      const k = Math.min(1, amount / PTR_AT);
-      el.style.opacity = String(k);
-      el.style.transform = `translate(-50%, ${Math.round(k * 46)}px) rotate(${Math.round(k * 270)}deg)`;
-      el.classList.toggle('ready', amount >= PTR_AT);
-    };
-    const hidePtr = () => { if (ptr) { ptr.style.opacity = '0'; ptr.style.transform = 'translate(-50%, 0)'; ptr.classList.remove('ready'); } };
+    native();
 
     let lastY = 0, pull = 0, dir = 0, skip = false;
     const set = (px: number) => { if (reduce) return; const m = main(); if (m) { m.style.transition = 'none'; m.style.transform = px ? `translateY(${px}px)` : ''; } };
     const release = () => {
       const m = main();
       if (m && pull && !reduce) { m.style.transition = 'transform .28s cubic-bezier(.2,.8,.3,1)'; m.style.transform = ''; }
-      if (dir === 1 && pull >= PTR_AT && !skip) {
-        ptrEl().classList.add('spin');
-        setTimeout(() => window.location.reload(), 150);
-      } else hidePtr();
       pull = 0; dir = 0;
+      native();
     };
     const start = (e: TouchEvent) => {
       lastY = e.touches[0].clientY; pull = 0; dir = 0;
+      native();
       // לא מפס האותיות, לא מבועת הבחירה ולא מתוך חלון
       skip = !!(e.target as Element | null)?.closest?.('.alpha, .lp-pop, dialog');
     };
@@ -62,13 +48,12 @@ export function useSoftOverscroll() {
       if (skip || locked() || e.touches.length !== 1) return;
       const y = e.touches[0].clientY, dy = y - lastY;
       lastY = y;
-      // משיכה למטה כשנמצאים בראש הדף, או למעלה כשנמצאים בסוף
-      const d = dy > 0 && atTop() ? 1 : dy < 0 && atBottom() ? -1 : 0;
+      // משיכה למעלה כשנמצאים בסוף הדף (בראש הדף — הרענון של כרום)
+      const d = dy < 0 && atBottom() && !atTop() ? -1 : 0;
       if (d && (!dir || d === dir)) { dir = d; pull += Math.abs(dy); }
       else if (dir && Math.sign(dy) === -dir) pull = Math.max(0, pull - Math.abs(dy)); // חוזרים אחורה
       else if (!d) { if (pull) release(); return; }
       if (dir) set(dir * MAX * (1 - Math.exp(-pull / 90)));
-      if (dir === 1) showPtr(pull);
     };
 
     // גלילה מהירה (אחרי שעזבו את האצבע) שמגיעה לקצה
@@ -78,12 +63,13 @@ export function useSoftOverscroll() {
       const dt = now - st;
       if (dt > 0) v = (y - sy) / dt;
       sy = y; st = now;
+      native();
       if (pull || locked() || reduce) return;
-      const hitBottom = v > 0.8 && atBottom(), hitTop = v < -0.8 && atTop();
-      if (!hitBottom && !hitTop) return;
+      const hitBottom = v > 0.8 && atBottom();
+      if (!hitBottom) return;
       const m = main();
       if (!m?.animate) return;
-      const a = Math.min(8, 2 + Math.abs(v) * 2) * (hitBottom ? -1 : 1);
+      const a = Math.min(8, 2 + Math.abs(v) * 2) * -1;
       m.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${a}px)` }, { transform: 'translateY(0)' }], { duration: 320, easing: 'ease-out' });
       v = 0;
     };
@@ -100,6 +86,7 @@ export function useSoftOverscroll() {
       document.removeEventListener('touchcancel', release);
       window.removeEventListener('scroll', onScroll);
       const m = main(); if (m) { m.style.transform = ''; m.style.transition = ''; }
+      root.style.overscrollBehaviorY = ''; document.body.style.overscrollBehaviorY = '';
     };
   }, []);
 }
