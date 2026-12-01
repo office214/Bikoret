@@ -307,31 +307,26 @@ label.f .pw input, .pw input { width: 100%; padding-inline-end: 46px; }
 }
 @media (prefers-reduced-motion: reduce) { .letter .done-ic { animation: none; } }
 
-/* אחוז נוכחות — ראש חץ שנע מימין (0%) לשמאל (100%); הקצה מצביע על האחוז והמספר צמוד אליו מאחור.
-   המסלול מתחיל אחרי מקום שמור למספר, כך שגם ב-0% הקצה מדויק */
-.att { --lead: 44px; position: relative; height: 22px; margin-top: 5px; }
-.att-in { position: absolute; inset-block: 0; inset-inline: var(--lead) 0; }
+/* אחוז נוכחות — גלולה דקה עם המספר, שנעה מימין (0%) לשמאל (100%); מרכז הגלולה על האחוז */
+.att { --lead: 20px; position: relative; height: 22px; margin-top: 5px; }
+.att-in { position: absolute; inset-block: 0; inset-inline: var(--lead) var(--lead); }
 .att-track { position: absolute; inset-inline: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--line); }
 .att-track i { display: block; height: 100%; border-radius: 2px; background: #9aa4b2; transition: width .5s ease, background .4s; }
 .att-goal { position: absolute; top: 5px; inset-inline-start: 85%; width: 2px; height: 12px; border-radius: 1px; background: var(--ok); opacity: .6; }
 .att-dot {
-  position: absolute; top: 0; height: 22px; inset-inline-start: var(--p); transform: translateX(100%);
-  display: flex; flex-direction: row-reverse; align-items: center; gap: 1px;
-  transition: inset-inline-start .5s ease; transform-origin: left center;
+  position: absolute; top: 2px; inset-inline-start: var(--p); transform: translateX(50%);
+  transition: inset-inline-start .5s ease;
 }
-.att-dot svg { width: 22px; height: 20px; flex: none; overflow: visible; filter: drop-shadow(0 1px 1px rgb(0 0 0 / .25)); }
-.att-dot path { fill: #7b8696; stroke: #7b8696; stroke-width: 2.4; stroke-linejoin: round; transition: fill .4s, stroke .4s; }
 .att-dot b {
-  font-size: 11px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; line-height: 1;
-  background: var(--head); padding: 2px 3px; border-radius: 4px; transition: color .4s;
+  display: block; height: 18px; padding: 0 7px; border-radius: 9px; line-height: 18px;
+  font-size: 11px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
+  color: #fff; background: #7b8696; box-shadow: 0 1px 2px rgb(0 0 0 / .18); transition: background .4s, color .4s;
 }
-.att.pass .att-dot path { fill: var(--ok); stroke: var(--ok); }
-.att.pass .att-dot b { color: var(--ok); }
+.att.pass .att-dot b { background: var(--ok); color: var(--on-ok); animation: att-pop .5s cubic-bezier(.3, 1.6, .5, 1); }
 .att.pass .att-track i { background: var(--ok); }
-.att.pass .att-dot svg { animation: att-pop .5s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes att-pop { 0% { transform: scale(1); } 50% { transform: scale(1.35); } 100% { transform: scale(1); } }
 .confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 60; pointer-events: none; }
-@media (prefers-reduced-motion: reduce) { .att-dot, .att-track i { transition: none; } .att.pass .att-dot svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .att-dot, .att-track i { transition: none; } .att.pass .att-dot b { animation: none; } }
 
 
 /* דוחות הדפסה — טבלה צרה ונוחה לקריאה: כותרות ושמות על אפור (שמות מודגשים), סטטוסים על לבן */

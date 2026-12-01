@@ -728,15 +728,12 @@ function AttendanceTrack({ reviewId, present, total, loaded }: { reviewId: numbe
 
   return (
     <div className={'att' + (passed ? ' pass' : '')} role="img" aria-label={`אחוז נוכחות ${pct}%${passed ? ' — עובר' : ''}`}>
-      {/* הקו לכל הרוחב; האחוזים נמדדים בתוך .att-in (שמשאיר מימין מקום למספר) */}
-      <div className="att-track"><i style={{ width: `calc(var(--lead) + (100% - var(--lead)) * ${ratio})` }} /></div>
+      {/* הקו לכל הרוחב; האחוזים נמדדים בתוך .att-in (רווח קטן בשני הצדדים, כדי שהגלולה לא תיחתך ב-0% וב-100%) */}
+      <div className="att-track"><i style={{ width: `calc(var(--lead) + (100% - 2 * var(--lead)) * ${ratio})` }} /></div>
       <div className="att-in">
       <b className="att-goal" />
-      <span className="att-dot" style={{ '--p': `${ratio * 100}%` } as React.CSSProperties}>
-        {/* ראש חץ (משולש עם חריץ בבסיס) שהקצה שלו מצביע על האחוז; המספר צמוד אליו מאחור */}
-        <svg viewBox="-2 -2 26 22" aria-hidden="true"><path d="M0 9 L22 0 L16 9 L22 18 Z" /></svg>
-        <b>{pct}%</b>
-      </span>
+      {/* גלולה דקה עם האחוז, שמרכזה על הנקודה במסלול */}
+      <span className="att-dot" style={{ '--p': `${ratio * 100}%` } as React.CSSProperties}><b>{pct}%</b></span>
       </div>
       {burst > 0 && <Confetti key={burst} />}
     </div>
