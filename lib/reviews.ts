@@ -320,7 +320,9 @@ export async function sendReviewSms(reviewId: number, kind: SmsKind, force: bool
     select student_id, last_name, first_name, phone, lang from entries
     where review_id = ${reviewId} and status = ${NO_ANSWER} order by last_name, first_name`;
   // נוסח לקבוצת הוואטסאפ של הישיבה (עברית), נשלח ידנית מהטלפון
-  const groupText = smsText(kind, 'HE', review.type, review.time, false);
+  // כמה ימים עברו מאז הביקורת (שעון ישראל) — להודעת "לא ענו" שנשלחת למחרת
+  const [{ ago }] = await sql`select ((now() at time zone 'Asia/Jerusalem')::date - (${review.created_at}::timestamptz at time zone 'Asia/Jerusalem')::date)::int as ago`;
+  const groupText = smsText(kind, 'HE', review.type, review.time, false, ago, review.date_heb);
   if (!targets.length) return { target: 0, sent: 0, missing: [], errors: [], groupText };
 
   const settings = await smsSettings();
@@ -340,7 +342,7 @@ export async function sendReviewSms(reviewId: number, kind: SmsKind, force: bool
       log.push({ review_id: reviewId, kind, student_id: t.student_id, phone: t.phone, ok: false, error: 'אין מספר נייד תקין', sent_by: user });
       continue;
     }
-    const text = smsText(kind, t.lang, review.type, review.time);
+    const text = smsText(kind, t.lang, review.type, review.time, true, ago, review.date_heb);
     if (!groups.has(text)) groups.set(text, []);
     groups.get(text)!.push({ id: t.student_id, name, phone: p });
   }

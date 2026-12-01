@@ -36,8 +36,14 @@ export type SmsKind = 'start' | 'noanswer';
  * reply = true: בהודעה האישית מבקשים לענות 1 / 2 — התשובה נקלטת אוטומטית (lib/inbound.ts).
  * בהודעה לקבוצת הוואטסאפ (reply = false) אין בקשה כזו — תשובות בקבוצה לא נקלטות.
  */
-export function smsText(kind: SmsKind, lang: string, type: string, time: string, reply = true): string {
+export function smsText(kind: SmsKind, lang: string, type: string, time: string, reply = true, ago = 0, dateHeb = ''): string {
   const en = /^(EN|ENG|ENGLISH)$/i.test(lang.trim());
+  // הודעת "לא ענו" שנשלחת ביום אחר: מציינים מתי הייתה הביקורת (אתמול / התאריך), לא רק את השעה
+  if (kind === 'noanswer' && ago > 0) {
+    time = ago === 1
+      ? (en ? `yesterday at ${time}` : `אתמול ב-${time}`)
+      : (en ? `${dateHeb || `${ago} days ago`}, ${time}` : `${dateHeb ? `ב${dateHeb}` : `לפני ${ago} ימים`} ב-${time}`);
+  }
   if (type.startsWith('חיצונית')) {
     return en
       ? 'OFFICIAL ATTENDANCE CHECK!\nAn official inspection is taking place at the yeshiva now.\nEveryone must arrive immediately with an official ID.\nYeshiva Administration'
