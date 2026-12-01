@@ -837,14 +837,26 @@ nav.tabs { border-top: 0; box-shadow: 0 -8px 24px -18px rgba(30, 58, 95, .4); }
 /* חלון פתיחת ביקורת: SMS + וואטסאפ, כפתור שליחה אחד */
 .send-opts { display: grid; gap: 8px; margin: 4px 0 14px; }
 .send-opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 0; border-radius: 18px; background: var(--sand); color: var(--text); text-align: start; cursor: pointer; font: inherit; }
-.send-opt > span:not(.sdot) { display: grid; gap: 1px; flex: 1; min-width: 0; }
+.send-opt > span:not(.sdot):not(.chic) { display: grid; gap: 1px; flex: 1; min-width: 0; }
 .send-opt small { color: var(--muted); font-size: .8em; }
 .send-opt .send-check { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; box-shadow: inset 0 0 0 2px var(--line); }
 .send-opt.on { background: var(--sel-bg); box-shadow: inset 0 0 0 2px var(--sel-line); }
 .send-opt.on .send-check { background: var(--sel-line); color: #fff; box-shadow: none; }
 .send-opt:disabled { opacity: .5; cursor: default; }
-.send-opt:not(.on) .sdot { filter: grayscale(1); opacity: .6; }
+.send-opt:not(.on) .chic { filter: grayscale(1); opacity: .6; }
 .send-go { width: 100%; height: 50px; justify-content: center; font-size: 1.05em; }
 .send-dots { display: inline-flex; margin-inline-start: 6px; padding-inline-start: 10px; border-inline-start: 1px solid rgba(255, 255, 255, .35); }
 .send-dots .sdot { box-shadow: 0 0 0 2px var(--accent); }
 .send-dots .sdot + .sdot { margin-inline-start: -5px; }
+
+/* אריח ערוץ בשורות הבחירה (כמו .ic בשירותי המזכירות): אייקון צבעוני על רקע בהיר */
+.chic { width: 38px; height: 38px; border-radius: 12px; display: inline-grid; place-items: center; flex: none; }
+.chic svg { width: 21px; height: 21px; }
+.chic.wa { color: #1DA851; background: #E1F5E7; }
+.chic.sms { color: #6F4BD8; background: #EFE9FC; }
+.send-opt.on .chic.wa { background: #fff; }
+.send-opt.on .chic.sms { background: #fff; }
+
+/* חזרה — חץ בלבד, כמו בשירותי המזכירות */
+.back-arrow { width: 40px; height: 40px; margin-inline-start: -6px; border: 0; background: transparent; color: var(--text); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
+.back-arrow:hover, .back-arrow:active { background: var(--sand); }

@@ -355,7 +355,9 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
   if (cur) return (
     <>
       <div className="asec-head">
-        <button className="btn ghost asec-back" onClick={back}>→ חזרה</button>
+        <button type="button" className="back-arrow" onClick={back} aria-label="חזרה">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+        </button>
         <h2>{cur.title}</h2>
       </div>
       {section === 'review' && (r ? (

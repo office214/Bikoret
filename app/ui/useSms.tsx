@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, errMsg, useUi, Warn } from './kit';
-import { SendDot } from './replies';
+import { ChanIcon, SendDot } from './replies';
 
 /** פותח את וואטסאפ עם ההודעה מוכנה — בוחרים את הקבוצה ולוחצים שלח */
 export function openWhatsApp(text: string, phone?: string | null) {
@@ -68,10 +68,10 @@ function StartSend({ reviewId, count, test, pick, onSend }: {
       {test && <p><Warn />מצב בדיקה: ה-SMS ייצא רק למספר הבדיקה, וגם הוואטסאפ.</p>}
       <div className="send-opts" role="group" aria-label="לאן לשלוח">
         <button type="button" className={'send-opt' + (sel.sms ? ' on' : '')} aria-pressed={sel.sms} disabled={!count} onClick={() => toggle('sms')}>
-          <SendDot k="sms" /><span><b>SMS לתלמידים</b><small>{count ? `${count} שמסומנים "לא ענה"` : 'אין תלמידים שמסומנים "לא ענה"'}</small></span><i className="send-check" aria-hidden="true">{sel.sms ? '✓' : ''}</i>
+          <ChanIcon k="sms" /><span><b>SMS לתלמידים</b><small>{count ? `${count} שמסומנים "לא ענה"` : 'אין תלמידים שמסומנים "לא ענה"'}</small></span><i className="send-check" aria-hidden="true">{sel.sms ? '✓' : ''}</i>
         </button>
         <button type="button" className={'send-opt' + (sel.wa ? ' on' : '')} aria-pressed={sel.wa} onClick={() => toggle('wa')}>
-          <SendDot k="wa" /><span><b>קבוצת הוואטסאפ</b><small>{!cfg ? '…' : waDirect ? `"${cfg.group}" — נשלח ישר מהמספר של המזכירות` : 'ייפתח WhatsApp עם ההודעה מוכנה'}</small></span><i className="send-check" aria-hidden="true">{sel.wa ? '✓' : ''}</i>
+          <ChanIcon k="wa" /><span><b>קבוצת הוואטסאפ</b><small>{!cfg ? '…' : waDirect ? `"${cfg.group}" — נשלח ישר מהמספר של המזכירות` : 'ייפתח WhatsApp עם ההודעה מוכנה'}</small></span><i className="send-check" aria-hidden="true">{sel.wa ? '✓' : ''}</i>
         </button>
       </div>
       <button type="button" className="btn solid sendb send-go" disabled={!cfg || (!sel.sms && !sel.wa)} onClick={onSend}>
