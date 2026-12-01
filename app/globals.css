@@ -860,3 +860,8 @@ nav.tabs { border-top: 0; box-shadow: 0 -8px 24px -18px rgba(30, 58, 95, .4); }
 /* חזרה — חץ בלבד, כמו בשירותי המזכירות */
 .back-arrow { width: 40px; height: 40px; margin-inline-start: -6px; border: 0; background: transparent; color: var(--text); border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; flex: none; }
 .back-arrow:hover, .back-arrow:active { background: var(--sand); }
+
+/* כפתור "כניסה עם Google": רקע לבן, הלוגו בצבעים */
+.btn.gbtn { background: #fff; color: #1f1f1f; box-shadow: inset 0 0 0 1px #dadce0; gap: 10px; }
+.btn.gbtn:hover { background: #f8f9fa; }
+:root[data-theme="dark"] .btn.gbtn { background: #131314; color: #e3e3e3; box-shadow: inset 0 0 0 1px #8e918f; }
