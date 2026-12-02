@@ -61,7 +61,11 @@ export function reasonOf(raw: string): string {
   const bare = t.replace(/[\u0591-\u05C7]/g, '').replace(/[״"'׳`.,!?;:()\-–—_*]/g, ' ').replace(/יישוב/g, 'ישוב').toLowerCase().replace(/\s+/g, ' ').trim();
   if (!bare || /^(אני )?(נמצא |הייתי |הייתה )?(מחוץ ל?ה?ישוב|מחוץ|בחוץ|לא ב?ה?ישוב|לא נמצא ב?ישוב|off campus|off|outside|not on campus)( תודה)?$/.test(bare)) return '';
   if (!/[\p{L}]/u.test(t)) return '';
-  return thirdPerson(t).slice(0, 120);
+  // בלי Gemini — תמצית: עד ~40 תווים, חיתוך בסוף מילה (ההערה מגיעה לראש הישיבה)
+  const n = thirdPerson(t);
+  if (n.length <= 40) return n;
+  const cut = n.slice(0, 40);
+  return cut.slice(0, cut.lastIndexOf(' ') > 20 ? cut.lastIndexOf(' ') : 40).replace(/[\s,.\-–—]+$/, '') + '…';
 }
 
 /* ---------- ההערה מגיעה לראש הישיבה — מגוף ראשון ("אני בחתונה של אחי") לגוף שלישי ("בחתונה של אחיו") ---------- */

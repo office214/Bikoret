@@ -573,6 +573,7 @@ const StudentRow = memoRow(function StudentRow({ e, cols, call, leaving, incomin
           </span>
         )}
       </div>
+      {incoming && <WarnTri />}
       <div className="seg" role="radiogroup" aria-labelledby={labelId}>
         {cols.map((s) => {
           if (s === 'נוכח') return (
@@ -696,6 +697,19 @@ function HoldButton({ id, checked, label, aria, className, opts, atEnd, onTap, o
 }
 
 // רינדור מחדש רק של השורה שהשתנתה — חשוב לרשימה של 150 תלמידים בטלפון
+/** משולש אזהרה (חרדל, סימן קריאה שחור) — בשורה שסומנה עכשיו מתשובת SMS */
+function WarnTri() {
+  return (
+    <span className="stu-warn" role="img" aria-label="סומן עכשיו מתשובת SMS">
+      <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true">
+        <path d="M10.3 3.6a2 2 0 0 1 3.4 0l8.3 14.4A2 2 0 0 1 20.3 21H3.7A2 2 0 0 1 2 18L10.3 3.6Z" fill="#E1AD01" stroke="#111" strokeWidth="1.4" strokeLinejoin="round" />
+        <path d="M12 9v5.2" stroke="#111" strokeWidth="2.4" strokeLinecap="round" />
+        <circle cx="12" cy="17.4" r="1.4" fill="#111" />
+      </svg>
+    </span>
+  );
+}
+
 function memoRow<T extends { e: Entry; cols?: readonly Status[]; call?: HamalCall; leaving?: boolean; incoming?: boolean; sms?: boolean }>(C: React.FC<T>) {
   return memo(C, (a, b) => a.e === b.e && a.leaving === b.leaving && a.incoming === b.incoming && a.cols === b.cols && a.call === b.call && a.sms === b.sms);
 }

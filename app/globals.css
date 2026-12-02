@@ -1070,3 +1070,18 @@ section.gone > .letter { animation: letter-out .28s ease-in forwards; overflow: 
 .rep-a .seg button { font-size: 12px; }
 .rep-a .seg { margin-inline-start: auto; }
 .rep-a .rep-skip { height: 34px; padding: 0 12px; font-size: .85em; font-weight: 600; color: var(--muted); }
+
+/* סומן עכשיו מ-SMS: הבהוב בחרדל + משולש אזהרה במקום הפנוי בשורה */
+@keyframes sms-in {
+  0%, 30%, 60%, 90% { background: #F2D16B; box-shadow: inset -4px 0 0 #C99700; }
+  15%, 45%, 75%, 100% { background: var(--surface); }
+}
+@keyframes sms-in-dark {
+  0%, 30%, 60%, 90% { background: #6B5410; box-shadow: inset -4px 0 0 #E1AD01; }
+  15%, 45%, 75%, 100% { background: var(--surface); }
+}
+@media (prefers-reduced-motion: reduce) { .stu.sms-in { background: #F7E3A1; } }
+.stu-warn { flex: none; display: grid; place-items: center; margin-inline: 4px; animation: warn-in 2.6s ease-in-out forwards; }
+.stu-warn svg { display: block; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .25)); }
+@keyframes warn-in { 0% { opacity: 0; transform: scale(.6); } 8% { opacity: 1; transform: scale(1.12); } 14%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .stu-warn { animation: none; } }
