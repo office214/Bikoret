@@ -1021,3 +1021,5 @@ body:has(.hamal) .alpha { bottom: 12px; }
 .hintro .hsteps li:has(small) .hstep-n { align-self: center; }
 .hintro .hsteps li:not(:has(small)) > .hstep-n { grid-row: 1; }
 .hskip { border: 1.5px dashed color-mix(in srgb, var(--muted) 70%, transparent); color: var(--text); }
+.row2 .hamal-go { flex: none; gap: 4px; padding-inline: 12px; text-decoration: none; color: var(--text); font-weight: 700; display: inline-flex; align-items: center; }
+.row2 .hamal-go span { font-size: .85em; opacity: .6; }

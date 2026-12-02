@@ -73,6 +73,48 @@ export default function HamalView() {
   // הפס הנעוץ למעלה (אחוזים) — גובהו נכנס ל---hdr, כדי שפס האותיות ידלג לקטע הנכון
   const stickRef = useRef<HTMLDivElement>(null);
   const isIn = !!data?.in;
+
+  // "חזור" בטלפון: סוגר חלונית פתוחה (ולא יוצא). ברשימה עצמה — צריך ללחוץ פעמיים כדי לצאת מהחמ"ל.
+  const closeReport = async (saved: boolean) => {
+    const r = reportRef.current;
+    setReport(null);
+    if (!r) return;
+    if (!saved) await post({ action: 'release', id: r.id }).catch(() => {});
+    if (saved) say('עודכן — כולם רואים');
+    load();
+  };
+  const reportRef = useRef<Row | null>(null); reportRef.current = report;
+  const introRef = useRef(false); introRef.current = intro;
+  const closeRef = useRef(closeReport); closeRef.current = closeReport;
+  const ignorePop = useRef(false);
+  const lastBack = useRef(0);
+  const sheet = !!report || intro;
+  useEffect(() => {
+    if (!isIn) return;
+    try {
+      if (!history.state?.hg) history.pushState({ hg: 1 }, '');
+      if (sheet && !history.state?.hs) history.pushState({ hg: 1, hs: 1 }, '');
+      else if (!sheet && history.state?.hs) { ignorePop.current = true; history.back(); }
+    } catch {}
+  }, [sheet, isIn]);
+  useEffect(() => {
+    if (!isIn) return;
+    const onPop = () => {
+      if (ignorePop.current) { ignorePop.current = false; return; }
+      if (reportRef.current || introRef.current) {
+        if (introRef.current) { setIntro(false); try { localStorage.setItem(INTRO, '1'); } catch {} }
+        if (reportRef.current) closeRef.current(false);
+        if (!history.state?.hg) try { history.pushState({ hg: 1 }, ''); } catch {}
+        return;
+      }
+      if (Date.now() - lastBack.current < 2500) { history.back(); return; }
+      lastBack.current = Date.now();
+      try { history.pushState({ hg: 1 }, ''); } catch {}
+      setFlash('ללחוץ שוב "חזור" כדי לצאת מהחמ״ל'); setTimeout(() => setFlash(''), 2500);
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [isIn]);
   useEffect(() => {
     const el = stickRef.current;
     if (!el) return;
@@ -159,10 +201,7 @@ export default function HamalView() {
       )}
       <button className="hamal-out" onClick={async () => { await post({ action: 'logout' }).catch(() => {}); load(); }}>יציאה</button>
       {intro && <Intro onClose={closeIntro} />}
-      {report && <Report row={report} onCall={() => call(report)} onClose={async (saved) => {
-        if (!saved) await post({ action: 'release', id: report.id }).catch(() => {});
-        setReport(null); if (saved) say('עודכן — כולם רואים'); load();
-      }} />}
+      {report && <Report row={report} onCall={() => call(report)} onClose={closeReport} />}
       {flash && <div className="hamal-flash" role="status">{flash}</div>}
     </div>
   );

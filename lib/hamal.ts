@@ -78,8 +78,8 @@ export async function hamalAdminLogin(pw: string, ip: string) {
 /** מי מחובר לחמ"ל — רק לביקורת האמת שפתוחה עכשיו */
 export async function hamalUser() {
   const test = await hamalTest();
-  if (test) {
-    // מי שכבר מחובר לאפליקציית הביקורת באותו דפדפן — נכנס בלי להקליד שוב
+  {
+    // מי שכבר מחובר לאפליקציית הביקורת (מזכירות) באותו דפדפן — נכנס בלי להקליד שוב
     const r = await openReal();
     const user = r ? await getUser() : null;
     if (r && user) return { rid: r.id as number, sid: 'app:' + user.email, name: user.name.slice(0, 60), review: r };
