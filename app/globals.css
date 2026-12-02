@@ -980,3 +980,25 @@ body:has(.hamal) .alpha { bottom: 12px; }
 .hrow.s-cant .hcall { color: #A3231A; }
 .stu-hamal.s-cant { color: #A3231A; }
 :root[data-theme="dark"] .stu-hamal.s-cant { color: #F29A90; }
+
+/* חמ"ל — שורה לחיצה, כפתור חיוג בחלונית, הסבר קצר */
+.hrow { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hrow:active { transform: scale(.99); }
+.hname { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.hamal-help { display: block; margin: 6px auto 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: .9em; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.hcall-big { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border: 0; border-radius: 16px; background: #1DA851; color: #fff; font: inherit; font-size: 1.15em; font-weight: 800; cursor: pointer; box-shadow: 0 4px 14px rgb(29 168 81 / .35); }
+.hcall-big bdi { font-weight: 600; opacity: .9; font-size: .85em; }
+.hcall-big:active { transform: scale(.98); }
+.hstates-t { margin: 6px 0 -2px; color: var(--muted); font-size: .9em; font-weight: 600; }
+.hintro h2 { margin-bottom: 2px; }
+.hsteps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; text-align: start; }
+.hsteps li { display: grid; grid-template-columns: 44px 1fr; column-gap: 12px; align-items: center; padding: 10px 12px; border-radius: 16px; background: var(--bg); }
+.hsteps li > :not(.hstep-i) { grid-column: 2; }
+.hstep-i { grid-row: span 3; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-size: 1.3em; background: var(--surface); box-shadow: var(--shadow); }
+.hstep-ph { background: #1DA851; color: #fff; }
+.hsteps b { font-size: 1.05em; }
+.hsteps small { color: var(--muted); font-size: .85em; }
+.hchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.hchips i { font-style: normal; font-size: .78em; font-weight: 700; color: #fff; padding: 3px 9px; border-radius: 999px; }
+.hchips .s-coming { background: #1E8E4A; } .hchips .s-noanswer { background: #E08A00; } .hchips .s-cant { background: #C0392B; }
+.hgo { min-height: 54px; border: 0; border-radius: 16px; background: var(--accent); color: var(--on-accent); font: inherit; font-size: 1.1em; font-weight: 800; cursor: pointer; }

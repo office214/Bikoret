@@ -306,9 +306,9 @@ function Shell({ user }: { user: User }) {
                 </div>
                 <div className="seg">
                   {cols.map((s) => (
-                    <button key={s} className={s === NO_ANSWER ? 'na' : undefined} aria-pressed={filter.has(s)} onClick={() => toggleFilter(s)}
+                    <button key={s} className={s === NO_ANSWER || (cols.length === 3 && s === 'חסר') ? 'na' : undefined} aria-pressed={filter.has(s)} onClick={() => toggleFilter(s)}
                       aria-label={`${s}: ${counts[s]}`}>
-                      <span className="n">{s === NO_ANSWER && counts[s] ? <small aria-hidden="true">⚠</small> : null}{counts[s]}</span>
+                      <span className="n">{(s === NO_ANSWER || (cols.length === 3 && s === 'חסר')) && counts[s] ? <small aria-hidden="true">⚠</small> : null}{counts[s]}</span>
                       <span className="l">{s}</span>
                     </button>
                   ))}
@@ -532,7 +532,7 @@ const StudentRow = memoRow(function StudentRow({ e, cols, call, leaving, incomin
               onPick={(k) => { if (k !== e.status) onSet(e, k as Status); }} onKey={(ev) => onKey(ev, e)} />
           );
           if (s === 'חסר') return (
-            <HoldButton key={s} id={e.id} checked={col === 'חסר'} label="חסר"
+            <HoldButton key={s} id={e.id} checked={col === 'חסר'} label="חסר" className={cols.length === 3 ? 'na' : undefined}
               aria={note ? `חסר, עם הערה: ${note}` : 'חסר. לחיצה ארוכה להוספת הערה'}
               opts={CHASER_OPTS} onTap={() => onSet(e, 'חסר')}
               onPick={(k) => (k === 'note' ? onNote(e) : e.status !== 'חסר' && onSet(e, 'חסר'))} onKey={(ev) => onKey(ev, e)} />

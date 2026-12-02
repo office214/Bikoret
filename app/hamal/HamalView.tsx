@@ -10,6 +10,7 @@ type Data = { in: false; test?: boolean } | { in: true; test?: boolean; me: { id
 const STATES: [string, string][] = [['coming', 'בדרך'], ['noanswer', 'לא ענה'], ['cant', 'לא יכול להגיע']];
 const LABEL: Record<string, string> = { calling: 'מתקשר אליו עכשיו', coming: 'בדרך', noanswer: 'לא ענה', cant: 'לא יכול להגיע', other: '' };
 const PENDING = 'bk_hamal_call';
+const INTRO = 'bk_hamal_intro';
 
 const letterOf = (name: string) => name.trim().charAt(0);
 const handled = (r: Row) => !!r.call && (r.call.busy || ['coming', 'cant', 'other'].includes(r.call.state));
@@ -26,6 +27,9 @@ export default function HamalView() {
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState('');
   const [report, setReport] = useState<Row | null>(null);   // חלון "מה הוא אמר?"
+  const [intro, setIntro] = useState(false);                 // הסבר קצר — נפתח לבד בכניסה הראשונה
+  useEffect(() => { try { if (!localStorage.getItem(INTRO)) setIntro(true); } catch {} }, []);
+  const closeIntro = () => { setIntro(false); try { localStorage.setItem(INTRO, '1'); } catch {} };
   const [flash, setFlash] = useState('');
 
   const load = useCallback(async () => {
@@ -119,7 +123,7 @@ export default function HamalView() {
       </header>
       <div className={'hamal-intro' + (groups.length >= 4 ? ' has-alpha' : '')}>
         {data.test && <p className="hamal-test">מצב בדיקה — כניסה למנהלים בלבד</p>}
-        <p className="hamal-how">לוחצים על הטלפון ומתקשרים. כולם רואים שאתה מטפל בו — ואחרי השיחה מעדכנים מה הוא אמר.</p>
+        <button className="hamal-help" onClick={() => setIntro(true)}>איך זה עובד?</button>
       </div>
       {err && <p className="hamal-err">{err}</p>}
       {!data.list.length ? <p className="hamal-done">✓ כולם נמצאו. תודה!</p> : (
@@ -136,15 +140,14 @@ export default function HamalView() {
                     : c.state === 'calling' ? `${mine ? 'התקשרת' : `${c.by} התקשר`} ${ago(c.ago)}`
                     : `${LABEL[c.state] || ''}${c.note ? `${LABEL[c.state] ? ' — ' : ''}${c.note}` : ''} · ${mine ? 'עדכנת' : c.by} ${ago(c.ago)}`;
                   return (
-                    <li key={r.id} className={'hrow' + (c ? ' s-' + (c.busy ? 'busy' : c.state) : '')}>
-                      <div className="hname">
+                    <li key={r.id} className={'hrow' + (c ? ' s-' + (c.busy ? 'busy' : c.state) : '')} onClick={() => setReport(r)}>
+                      <button className="hname" aria-label={`${r.name} — פתיחה`}>
                         <b>{r.name}</b>
                         {r.note && <small className="hnote">{r.note}</small>}
                         {line && <small className="hcall">{line}</small>}
-                      </div>
-                      <button className="hupd" onClick={() => setReport(r)} aria-label={`עדכון על ${r.name}`}>עדכון</button>
+                      </button>
                       {r.phone
-                        ? <button className="hphone" onClick={() => call(r)} aria-label={`התקשרות ל${r.name}`}><PhoneIcon /></button>
+                        ? <button className="hphone" onClick={(ev) => { ev.stopPropagation(); call(r); }} aria-label={`התקשרות ל${r.name}`}><PhoneIcon /></button>
                         : <span className="hnophone">אין מספר</span>}
                     </li>
                   );
@@ -155,7 +158,8 @@ export default function HamalView() {
         </div>
       )}
       <button className="hamal-out" onClick={async () => { await post({ action: 'logout' }).catch(() => {}); load(); }}>יציאה</button>
-      {report && <Report row={report} onClose={async (saved) => {
+      {intro && <Intro onClose={closeIntro} />}
+      {report && <Report row={report} onCall={() => call(report)} onClose={async (saved) => {
         if (!saved) await post({ action: 'release', id: report.id }).catch(() => {});
         setReport(null); if (saved) say('עודכן — כולם רואים'); load();
       }} />}
@@ -165,7 +169,7 @@ export default function HamalView() {
 }
 
 /** אחרי שיחה: שלושה כפתורים גדולים — לחיצה אחת שומרת. "לא דיברתי איתו" נפרד ושקט יותר */
-function Report({ row, onClose }: { row: Row; onClose: (saved: boolean) => void }) {
+function Report({ row, onCall, onClose }: { row: Row; onCall: () => void; onClose: (saved: boolean) => void }) {
   const [note, setNote] = useState('');
   const [noteOpen, setNoteOpen] = useState(false);
   const [busy, setBusy] = useState('');
@@ -180,6 +184,12 @@ function Report({ row, onClose }: { row: Row; onClose: (saved: boolean) => void 
     <div className="hsheet-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose(false); }}>
       <section className="hsheet" role="dialog" aria-modal="true" aria-label="מה הוא אמר">
         <h2>{row.name}</h2>
+        {row.phone && (
+          <button className="hcall-big" onClick={onCall}>
+            <PhoneIcon /><span>התקשר</span><bdi dir="ltr">{row.phone}</bdi>
+          </button>
+        )}
+        <p className="hstates-t">{row.phone ? 'אחרי השיחה — מה הוא אמר?' : 'מה הוא אמר?'}</p>
         <div className="hstates">
           {STATES.map(([k, l]) => (
             <button key={k} className={'hstate s-' + k} disabled={!!busy} aria-busy={busy === k} onClick={() => save(k)}>{busy === k ? 'שומר…' : l}</button>
@@ -190,6 +200,25 @@ function Report({ row, onClose }: { row: Row; onClose: (saved: boolean) => void 
           : <button className="hnote-add" onClick={() => setNoteOpen(true)}>+ הערה</button>}
         {err && <p className="hamal-err">{err}</p>}
         <button className="hskip" onClick={() => onClose(false)}>לא דיברתי איתו</button>
+      </section>
+    </div>
+  );
+}
+
+/** הסבר קצר — 3 צעדים */
+function Intro({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="hsheet-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section className="hsheet hintro" role="dialog" aria-modal="true" aria-label="איך זה עובד">
+        <h2>איך זה עובד?</h2>
+        <ol className="hsteps">
+          <li><span className="hstep-i">👆</span><b>לוחצים על שם</b></li>
+          <li><span className="hstep-i hstep-ph"><PhoneIcon /></span><b>מתקשרים</b><small>כולם רואים שאתה עליו</small></li>
+          <li><span className="hstep-i">✓</span><b>מסמנים מה הוא אמר</b>
+            <span className="hchips"><i className="s-coming">בדרך</i><i className="s-noanswer">לא ענה</i><i className="s-cant">לא יכול להגיע</i></span>
+          </li>
+        </ol>
+        <button className="hgo" onClick={onClose}>הבנתי, יאללה</button>
       </section>
     </div>
   );
