@@ -1115,11 +1115,18 @@ body:has(.rep-jump) .alpha { bottom: 134px; }
 .stu.entering { animation: row-in .3s ease-out; overflow: hidden; }
 @keyframes row-in { from { max-height: 0; opacity: 0; padding-top: 0; padding-bottom: 0; } to { max-height: 160px; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .stu-arrive::before { animation: none; } .stu.entering { animation: none; } }
-.stu-arrive { height: 40px; animation: arr-open .2s ease-out; }
-.stu-arrive::before { top: 18px; }
-.arr-dot { top: 2px; }
-@keyframes arr-open { from { height: 0; } }
-@keyframes row-in { from { max-height: 40px; opacity: .3; } to { max-height: 160px; opacity: 1; } }
+/* הפס יושב בדיוק על קו ההפרדה הקיים — גובה 0, שום דבר לא זז; העיגול מכסה מקומית את השורות שמעל ומתחת (גם את כותרת האות) */
+.stu-arrive { z-index: 6; }
+.stu-arrive::before { inset-inline: 16px 34px; }
+.list-wrap.has-alpha .stu-arrive::before { inset-inline-end: 42px; }
+/* אות חדשה ברשימה: הכותרת שלה נפתחת יחד עם השורה */
+section.fresh > .letter { animation: letter-in .3s ease-out; overflow: hidden; }
+@keyframes letter-in { from { max-height: 0; padding-top: 0; padding-bottom: 0; opacity: 0; } to { max-height: 40px; opacity: 1; } }
+
+/* תלמיד עבר בין שני סטטוסים שלא מוצגים: משולש חרדל קטן קופץ מכפתור הסינון הישן לחדש */
+.fly-warn { position: fixed; left: 0; top: 0; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); box-shadow: 0 0 0 2px #E1AD01, 0 3px 10px rgb(0 0 0 / .25); pointer-events: none; z-index: 60; }
+.fly-warn svg { width: 18px; height: 18px; }
 
 /* כרטיסיית SMS שטופלה — כמו שורה שיוצאת מהסינון: מחליקה הצידה ונסגרת (גם הרווח שאחריה) */
 .rep-cards .reply.leaving { animation: rep-out .3s ease-in forwards; overflow: hidden; pointer-events: none; box-sizing: border-box; }

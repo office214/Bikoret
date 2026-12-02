@@ -430,8 +430,12 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
         ]);
         continue;
       }
-      // לא היה על המסך ולא עובר לסטטוס שעל המסך — לא מציגים אותו בכלל (שום שורה לא נכנסת בלי התראה מראש)
-      if (filter.size > 0 && from && !filter.has(columnOf(from)) && !(now && filter.has(columnOf(now.status)))) continue;
+      // לא היה על המסך ולא עובר לסטטוס שעל המסך — לא מציגים אותו בכלל (שום שורה לא נכנסת בלי התראה מראש);
+      // רק משולש חרדל קטן קופץ מכפתור הסינון הישן לחדש, שיהיה ברור שמשהו זז
+      if (filter.size > 0 && from && !filter.has(columnOf(from)) && !(now && filter.has(columnOf(now.status)))) {
+        if (now && columnOf(now.status) !== columnOf(from)) flyBetween(columnOf(from), columnOf(now.status));
+        continue;
+      }
       setLingerPhase(id, 'stay');
       lingerTimers.current.set(id, [
         setTimeout(() => {
@@ -554,13 +558,15 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
       {groups.map(([letter, items]) => {
         const n = left.get(letter) || 0;
         return (
-        <section key={letter} aria-label={`אות ${letter}`} data-letter={letter} className={items.every((e) => linger.get(e.id) === 'leave') ? 'gone' : undefined}>
-          <h3 className={'letter' + (n ? '' : ' done')} id={`L-${letter}`}>
+        <section key={letter} aria-label={`אות ${letter}`} data-letter={letter}
+          className={items.every((e) => linger.get(e.id) === 'leave') ? 'gone' : items.every((e) => linger.get(e.id) === 'enter') ? 'fresh' : undefined}>
+          {/* אות שכל השורות בה עוד רק "עומדות להיכנס" — בלי כותרת, כדי ששום דבר לא יזוז לפני הזמן */}
+          {!items.every((e) => linger.get(e.id) === 'arrive') && <h3 className={'letter' + (n ? '' : ' done')} id={`L-${letter}`}>
             {letter}
             {n
               ? <span className="left-n" aria-label={`${n} לא ענו`}>{n}</span>
               : <span className="done-ic" role="img" aria-label="הושלם"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9" /></svg></span>}
-          </h3>
+          </h3>}
           <ul className="list">
             {items.map((e) => linger.get(e.id) === 'arrive'
               ? <li key={e.id} className="stu-arrive" role="img" aria-label={`${e.last_name} ${e.first_name} נכנס עכשיו מתשובת SMS`}><span className="arr-dot"><WarnTri /></span></li>
@@ -724,6 +730,33 @@ function HoldButton({ id, checked, label, aria, className, opts, atEnd, onTap, o
 
 // רינדור מחדש רק של השורה שהשתנתה — חשוב לרשימה של 150 תלמידים בטלפון
 /** משולש אזהרה (חרדל, סימן קריאה שחור) — בשורה שסומנה עכשיו מתשובת SMS */
+const TRI_SVG = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 3.6a2 2 0 0 1 3.4 0l8.3 14.4A2 2 0 0 1 20.3 21H3.7A2 2 0 0 1 2 18L10.3 3.6Z" fill="#E1AD01" stroke="#111" stroke-width="1.4" stroke-linejoin="round"/><path d="M12 9v5.2" stroke="#111" stroke-width="2.4" stroke-linecap="round"/><circle cx="12" cy="17.4" r="1.4" fill="#111"/></svg>';
+
+/** משולש חרדל שקופץ בקשת מכפתור סינון אחד לאחר (תלמיד עבר בין שני סטטוסים שלא מוצגים) */
+function flyBetween(a: string, b: string) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+  const btn = (s: string) => [...document.querySelectorAll<HTMLElement>('.fbar .seg button')].find((x) => x.getAttribute('aria-label')?.startsWith(`${s}:`));
+  const A = btn(a), B = btn(b);
+  if (!A || !B) return;
+  const ra = A.getBoundingClientRect(), rb = B.getBoundingClientRect();
+  if (ra.bottom < 0 || rb.bottom < 0 || ra.top > innerHeight || rb.top > innerHeight) return;
+  const x0 = ra.left + ra.width / 2, y0 = ra.top + ra.height / 2, x1 = rb.left + rb.width / 2, y1 = rb.top + rb.height / 2;
+  const up = Math.min(y0, y1) - 34;
+  const el = document.createElement('span');
+  el.className = 'fly-warn';
+  el.innerHTML = TRI_SVG;
+  document.body.append(el);
+  const at = (x: number, y: number, sc: number) => `translate(${x}px, ${y}px) scale(${sc})`;
+  el.animate([
+    { transform: at(x0, y0, .3), opacity: 0 },
+    { transform: at(x0, y0 - 14, 1.15), opacity: 1, offset: .22 },
+    { transform: at((x0 + x1) / 2, up, 1), opacity: 1, offset: .55 },
+    { transform: at(x1, y1 - 10, 1), opacity: 1, offset: .85 },
+    { transform: at(x1, y1, .35), opacity: 0 },
+  ], { duration: 1150, easing: 'ease-in-out' }).finished.then(() => el.remove(), () => el.remove());
+  B.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)' }, { transform: 'scale(1)' }], { duration: 320, delay: 1000, easing: 'ease-out' });
+}
+
 function WarnTri() {
   return (
     <span className="stu-warn" role="img" aria-label="סומן עכשיו מתשובת SMS">
