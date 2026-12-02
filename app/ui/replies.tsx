@@ -82,14 +82,39 @@ export function RepliesBar({ rp }: { rp: RepliesState }) {
   );
 }
 
-/** כפתור אחד בתחתית: "N תשובות ממתינות לאישור" */
+/** מתחת לתלמיד האחרון: "N תשובות ממתינות לאישור" */
 export function RepliesButton({ rp, onOpen }: { rp: RepliesState; onOpen: () => void }) {
   const n = rp.waiting.length;
   if (!n) return null;
   return (
-    <button className="rep-fab" onClick={onOpen}>
-      <SendDot k="sms" />
-      <span><b>{n}</b> {n === 1 ? 'תשובה ממתינה' : 'תשובות ממתינות'} לאישור</span>
+    <div className="rep-end-wrap">
+      <button id="rep-end" className="rep-end" onClick={onOpen}>
+        <SendDot k="sms" />
+        <span><b>{n}</b> {n === 1 ? 'תשובה ממתינה' : 'תשובות ממתינות'} לאישור</span>
+      </button>
+    </div>
+  );
+}
+
+/** כמו בוואטסאפ: כשהכפתור שבסוף הרשימה לא נראה — עיגול קטן בפינה (SMS + מספר + חץ למטה) שגולל אליו */
+export function RepliesJump({ rp }: { rp: RepliesState }) {
+  const n = rp.waiting.length;
+  const [hidden, setHidden] = useState(false);
+  useEffect(() => {
+    if (!n) return;
+    const el = document.getElementById('rep-end');
+    if (!el) return;
+    const io = new IntersectionObserver(([e]) => setHidden(e.isIntersecting), { rootMargin: '0px 0px -70px 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [n]);
+  if (!n || hidden) return null;
+  return (
+    <button className="rep-jump" onClick={() => document.getElementById('rep-end')?.scrollIntoView({ block: 'center', behavior: 'smooth' })}
+      aria-label={`${n} תשובות ממתינות לאישור — מעבר לסוף הרשימה`}>
+      <SmsGlyph />
+      <span className="rep-jump-n">{n}</span>
+      <svg className="rep-jump-arrow" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
     </button>
   );
 }

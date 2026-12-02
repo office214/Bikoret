@@ -1056,7 +1056,6 @@ section.gone > .letter { animation: letter-out .28s ease-in forwards; overflow: 
 .rep-fab b { font-weight: 800; }
 .rep-fab:active { transform: scale(.97); }
 @keyframes rep-fab-in { from { opacity: 0; transform: translateY(12px); } }
-.app:has(.rep-fab) main { padding-bottom: 72px; }
 .rep-bg { position: fixed; inset: 0; z-index: 60; background: rgb(0 0 0 / .45); display: flex; align-items: flex-end; justify-content: center; }
 .rep-sheet { width: min(560px, 100%); max-height: 88dvh; display: flex; flex-direction: column; background: var(--bg); border-radius: 22px 22px 0 0;
   padding-bottom: env(safe-area-inset-bottom); animation: hsheet-in .22s ease-out; }
@@ -1085,3 +1084,20 @@ section.gone > .letter { animation: letter-out .28s ease-in forwards; overflow: 
 .stu-warn svg { display: block; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .25)); }
 @keyframes warn-in { 0% { opacity: 0; transform: scale(.6); } 8% { opacity: 1; transform: scale(1.12); } 14%, 88% { opacity: 1; transform: none; } 100% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .stu-warn { animation: none; } }
+
+/* תשובות לא ברורות: כפתור מתחת לתלמיד האחרון + עיגול "קפוץ למטה" בפינה (כמו בוואטסאפ) */
+.rep-end-wrap { display: flex; justify-content: center; padding: 14px 0 4px; }
+.rep-end { display: flex; align-items: center; gap: 8px; padding: 10px 18px 10px 14px; border: 0; border-radius: 999px;
+  background: #6F4BD8; color: #fff; font: inherit; font-size: .95em; font-weight: 600; cursor: pointer; box-shadow: 0 4px 14px rgb(111 75 216 / .3); }
+.rep-end .sdot { background: #fff; color: #6F4BD8; }
+.rep-end b { font-weight: 800; }
+.rep-end:active { transform: scale(.97); }
+main > .replies { margin-top: 12px; }
+.rep-jump { position: fixed; z-index: 25; inset-inline-end: 10px; bottom: calc(64px + env(safe-area-inset-bottom) + 12px);
+  width: 46px; height: 46px; border-radius: 50%; border: 0; padding: 0; cursor: pointer; display: grid; place-items: center;
+  background: var(--surface); color: #6F4BD8; box-shadow: 0 3px 12px rgb(0 0 0 / .22); animation: rep-fab-in .2s ease-out; }
+.rep-jump svg:first-child { width: 20px; height: 20px; margin-top: -6px; }
+.rep-jump-arrow { position: absolute; bottom: 5px; color: var(--muted); }
+.rep-jump-n { position: absolute; top: -5px; inset-inline-start: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
+  background: #6F4BD8; color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; box-sizing: border-box; }
+body:has(.rep-jump) .alpha { bottom: 134px; }

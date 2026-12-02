@@ -7,7 +7,7 @@ import { useSms } from './useSms';
 import { typeLabel } from './kit';
 import { LockGate } from './lock';
 import { useSoftOverscroll } from './overscroll';
-import { RepliesBar, RepliesButton, RepliesSheet, SendDot, useReplies } from './replies';
+import { RepliesBar, RepliesButton, RepliesJump, RepliesSheet, SendDot, useReplies } from './replies';
 import { RequestsBar } from './requests';
 import { AlphaIndex, AttendanceTrack } from './track';
 
@@ -335,10 +335,11 @@ function Shell({ user }: { user: User }) {
       <main>
         {rv.smsTest && <div className="banner no-print" role="note"><Warn />מצב בדיקת SMS פעיל — הודעות נשלחות רק למספר הבדיקה, לא לתלמידים.</div>}
         {tab === 'review' && rv.loaded && <RequestsBar showApproved={!rv.review} focus={focusReq} />}
-        {tab === 'review' && rv.review && <RepliesBar rp={rp} />}
         {tab === 'review' && rv.loaded && !rv.review && <Home rv={rv} />}
         {tab === 'review' && <ReviewList rv={rv} filter={shown} query={query} smsWait={rp.waitIds} onSms={openReplies} />}
         {tab === 'review' && rv.review && <RepliesButton rp={rp} onOpen={() => openReplies()} />}
+        {tab === 'review' && rv.review && <RepliesBar rp={rp} />}
+        {tab === 'review' && rv.review && <RepliesJump rp={rp} />}
         {repOpen && rv.review && <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies} />}
         {tab === 'history' && <HistoryView admin={user.admin} />}
         {tab === 'print' && <PrintView />}
