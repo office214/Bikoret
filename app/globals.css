@@ -1038,3 +1038,8 @@ section.gone > .letter { animation: letter-out .28s ease-in forwards; overflow: 
   100% { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; }
 }
 @media (prefers-reduced-motion: reduce) { section.gone > .letter { animation-duration: .01s; } }
+
+/* כפתור "התקשר" בחלונית — ניטרלי, רק עיגול הטלפון ירוק (שלא יתבלבל עם כפתורי הסטטוס) */
+.hcall-big { background: var(--bg); color: var(--text); border: 1.5px solid var(--line); box-shadow: none; min-height: 60px; }
+.hcall-big svg { box-sizing: content-box; width: 22px; height: 22px; padding: 9px; border-radius: 50%; background: #1DA851; color: #fff; box-shadow: 0 2px 8px rgb(29 168 81 / .35); }
+.hcall-big bdi { color: var(--muted); opacity: 1; }
