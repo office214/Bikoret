@@ -1120,3 +1120,12 @@ body:has(.rep-jump) .alpha { bottom: 134px; }
 .arr-dot { top: 2px; }
 @keyframes arr-open { from { height: 0; } }
 @keyframes row-in { from { max-height: 40px; opacity: .3; } to { max-height: 160px; opacity: 1; } }
+
+/* כרטיסיית SMS שטופלה — כמו שורה שיוצאת מהסינון: מחליקה הצידה ונסגרת (גם הרווח שאחריה) */
+.rep-cards .reply.leaving { animation: rep-out .3s ease-in forwards; overflow: hidden; pointer-events: none; box-sizing: border-box; }
+@keyframes rep-out {
+  0% { opacity: 1; transform: none; max-height: var(--h, 200px); }
+  40% { opacity: 0; transform: translateX(-24px); max-height: var(--h, 200px); margin-bottom: 0; }
+  100% { opacity: 0; transform: translateX(-24px); max-height: 0; padding-top: 0; padding-bottom: 0; border-width: 0; margin-bottom: -10px; }
+}
+@media (prefers-reduced-motion: reduce) { .rep-cards .reply.leaving { animation-duration: .01s; } }

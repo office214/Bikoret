@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, errMsg, useUi } from './kit';
 
 /*
@@ -35,7 +35,7 @@ export function useReplies(reviewId: number | undefined) {
     return () => clearInterval(t);
   }, [load, reviewId]);
   const resolve = async (r: Reply, status: string | null) => {
-    if (busy || !reviewId) return;
+    if (!reviewId) return;
     setBusy(r.id);
     // הכרטיסייה נעלמת מיד; אם השמירה נכשלה — היא חוזרת
     setList((l) => l.map((x) => (x.id === r.id ? { ...x, handled: true } : x)));
@@ -124,7 +124,25 @@ export function RepliesJump({ rp }: { rp: RepliesState }) {
 
 /** החלונית: כל הכרטיסיות אחת אחרי השנייה; כרטיסייה שטופלה נעלמת, וכשנגמרות — החלונית נסגרת */
 export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; cols: readonly string[]; focus?: string; onClose: () => void }) {
-  const { waiting, busy, resolve } = rp;
+  const { waiting, resolve } = rp;
+  // כמו בשורת התלמיד: הריבוע שנבחר נצבע מיד, ואחרי רגע הכרטיסייה מחליקה הצידה ונסגרת
+  const [picked, setPicked] = useState<Record<number, string | null>>({});
+  const [leaving, setLeaving] = useState<Record<number, true>>({});
+  const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timers.current.forEach(clearTimeout), []);
+  const pick = (r: (typeof waiting)[number], s: string | null, card: HTMLElement | null) => {
+    if (r.id in picked) return;
+    setPicked((p) => ({ ...p, [r.id]: s }));
+    timers.current.push(setTimeout(() => {
+      if (card) card.style.setProperty('--h', `${card.offsetHeight}px`);
+      setLeaving((l) => ({ ...l, [r.id]: true }));
+    }, s ? 380 : 120));
+    timers.current.push(setTimeout(() => {
+      resolve(r, s);
+      setPicked((p) => { const n = { ...p }; delete n[r.id]; return n; });
+      setLeaving((l) => { const n = { ...l }; delete n[r.id]; return n; });
+    }, (s ? 380 : 120) + 300));
+  };
   // אותם כפתורים, באותו סדר ובאותה צורה כמו בשורת התלמיד ("לא ענה" — זה בדיוק המצב שממנו יוצאים)
   const opts = cols.filter((s) => s !== 'לא ענה');
   const real = !cols.includes('לא ענה');
@@ -148,7 +166,8 @@ export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; c
         </header>
         <div className="rep-cards">
           {waiting.map((r) => (
-            <div key={r.id} data-sid={r.student_id || ''} className={'reply wait' + (focus && r.student_id === focus ? ' focus' : '')} aria-busy={busy === r.id}>
+            <div key={r.id} data-sid={r.student_id || ''} aria-busy={r.id in picked}
+              className={'reply wait' + (focus && r.student_id === focus ? ' focus' : '') + (leaving[r.id] ? ' leaving' : '')}>
               <p className="reply-t">
                 <SendDot k={r.channel === 'whatsapp' ? 'wa' : 'sms'} />
                 <b>{r.result === 'unclear' ? r.student : r.result === 'multi' ? `אחד מ: ${r.student}` : `מספר לא מוכר ${local(r.phone)}`}</b>
@@ -156,12 +175,13 @@ export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; c
               </p>
               <p className="reply-text">&quot;{r.text || '(הודעה ריקה)'}&quot;</p>
               <div className="reply-a rep-a">
-                <button className="btn ghost rep-skip" disabled={!!busy} onClick={() => resolve(r, null)}>התעלם</button>
+                <button className="btn ghost rep-skip" onClick={(ev) => pick(r, null, ev.currentTarget.closest('.reply'))}>התעלם</button>
                 {r.result === 'unclear' && (
                   <div className="seg" role="group" aria-label={`סימון ${r.student}`}>
                     {opts.map((s) => (
-                      <button key={s} role="radio" aria-checked={r.prev_status === s} className={real && s === 'חסר' ? 'na' : undefined}
-                        disabled={!!busy} onClick={() => resolve(r, s)}>{s}</button>
+                      <button key={s} role="radio" aria-checked={r.id in picked ? picked[r.id] === s : r.prev_status === s}
+                        className={real && s === 'חסר' ? 'na' : undefined}
+                        onClick={(ev) => pick(r, s, ev.currentTarget.closest('.reply'))}>{s}</button>
                     ))}
                   </div>
                 )}
