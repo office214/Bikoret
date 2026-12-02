@@ -1101,3 +1101,22 @@ main > .replies { margin-top: 12px; }
 .rep-jump-n { position: absolute; top: -5px; inset-inline-start: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
   background: #6F4BD8; color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; box-sizing: border-box; }
 body:has(.rep-jump) .alpha { bottom: 134px; }
+
+/* הפוך: תלמיד נכנס לסינון מתשובת SMS — פס חרדל מהבהב במקום שבו השורה תיכנס, עם עיגול ובו משולש אזהרה */
+.stu-arrive { position: relative; height: 0; z-index: 4; list-style: none; }
+.stu-arrive::before { content: ''; position: absolute; inset-inline: 0; top: -2px; height: 4px; border-radius: 2px; background: #E1AD01;
+  box-shadow: 0 0 0 1px rgb(201 151 0 / .35); animation: arr-blink .5s ease-in-out infinite alternate; }
+.arr-dot { position: absolute; top: -18px; inset-inline-start: 28%; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); box-shadow: 0 0 0 2.5px #E1AD01, 0 2px 8px rgb(0 0 0 / .2); animation: arr-pop .3s ease-out; }
+.arr-dot .stu-warn { margin: 0; animation: none; }
+.arr-dot .stu-warn svg { width: 22px; height: 22px; filter: none; }
+@keyframes arr-blink { from { opacity: 1; } to { opacity: .3; } }
+@keyframes arr-pop { from { transform: scale(.4); opacity: 0; } }
+.stu.entering { animation: row-in .3s ease-out; overflow: hidden; }
+@keyframes row-in { from { max-height: 0; opacity: 0; padding-top: 0; padding-bottom: 0; } to { max-height: 160px; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .stu-arrive::before { animation: none; } .stu.entering { animation: none; } }
+.stu-arrive { height: 40px; animation: arr-open .2s ease-out; }
+.stu-arrive::before { top: 18px; }
+.arr-dot { top: 2px; }
+@keyframes arr-open { from { height: 0; } }
+@keyframes row-in { from { max-height: 40px; opacity: .3; } to { max-height: 160px; opacity: 1; } }

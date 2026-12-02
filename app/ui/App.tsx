@@ -25,7 +25,10 @@ export const isReal = (r: { type: string } | null | undefined) => !!r?.type.star
 const AUTO_BY = 'תשובת SMS';
 /** כמה זמן שורה שסומנה מ-SMS מהבהבת בצהוב לפני שהיא מתנהגת כמו כל סימון (ונעלמת אם לא בסינון) */
 export const INCOMING_MS = 2600;
-const LEAVE_MS = 280; // אורך אנימציית היציאה (globals.css: row-out)
+const LEAVE_MS = 280;
+const ARRIVE_MS = 1500; // פס החרדל במקום שבו שורה עומדת להיכנס
+const ENTER_MS = 300;   // השורה נפתחת (globals.css: row-in)
+type Phase = 'stay' | 'leave' | 'arrive' | 'enter'; // אורך אנימציית היציאה (globals.css: row-out)
 type Tab = 'review' | 'history' | 'print' | 'admin';
 
 export default function App({ user }: { user: User }) {
@@ -48,6 +51,8 @@ function useReview() {
   const pending = useRef(new Map<string, Status>());
   // תלמידים שסומנו עכשיו מתשובת SMS (מזהה ← מתי) — השורה שלהם מהבהבת
   const [incoming, setIncoming] = useState<ReadonlyMap<string, number>>(new Map());
+  // ומה היה הסטטוס שלהם רגע לפני (כדי לדעת אם השורה נכנסת לסינון)
+  const incomingFrom = useRef(new Map<string, Status>());
   const since = useRef<string>('');
   const reviewId = useRef<number | null>(null);
   const inflight = useRef(false);
@@ -75,6 +80,7 @@ function useReview() {
       const old = shown.get(e.id);
       return !pending.current.has(e.id) && old && old.status !== e.status && e.updated_by === AUTO_BY;
     }).map((e) => e.id) : [];
+    arrived.forEach((id) => { const o = shown.get(id); if (o) incomingFrom.current.set(id, o.status); });
     setEntries((prev) => {
       const next = r.full ? new Map<string, Entry>() : new Map(prev);
       for (const e of r.entries) {
@@ -191,7 +197,7 @@ function useReview() {
     while (pending.current.size || inflight.current) await new Promise((r) => setTimeout(r, 200));
   }, [flush]);
 
-  return { review, entries, loaded, sync, smsTest, session, groupText, hamal, mark, markAll, setNote, reload: () => load(true), waitSaved, incoming };
+  return { review, entries, loaded, sync, smsTest, session, groupText, hamal, mark, markAll, setNote, reload: () => load(true), waitSaved, incoming, incomingFrom: incomingFrom.current };
 }
 export type ReviewState = ReturnType<typeof useReview>;
 
@@ -362,9 +368,9 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
   const listRef = useRef<HTMLDivElement>(null);
 
   // תלמיד שסומן לסטטוס שלא בסינון נשאר רגע על המסך (רואים את הלחיצה) ואז נעלם בהחלקה
-  const [linger, setLinger] = useState<ReadonlyMap<string, 'stay' | 'leave'>>(new Map());
+  const [linger, setLinger] = useState<ReadonlyMap<string, Phase>>(new Map());
   const lingerTimers = useRef(new Map<string, ReturnType<typeof setTimeout>[]>());
-  const setLingerPhase = useCallback((id: string, phase: 'stay' | 'leave' | null) => setLinger((m) => {
+  const setLingerPhase = useCallback((id: string, phase: Phase | null) => setLinger((m) => {
     const n = new Map(m);
     if (phase) n.set(id, phase); else n.delete(id);
     return n;
@@ -409,6 +415,16 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
       if (seenIncoming.current.has(key)) continue;
       seenIncoming.current.add(key);
       stopLinger(id);
+      // הפוך: התלמיד עובר לסטטוס שבסינון — שורה עומדת להיכנס. קודם מהבהב פס חרדל במקום שבו היא תיכנס, ואז היא נפתחת.
+      const now = rv.entries.get(id), from = rv.incomingFrom.get(id);
+      if (now && from && filter.size > 0 && filter.has(columnOf(now.status)) && !filter.has(columnOf(from))) {
+        setLingerPhase(id, 'arrive');
+        lingerTimers.current.set(id, [
+          setTimeout(() => setLingerPhase(id, 'enter'), ARRIVE_MS),
+          setTimeout(() => { lingerTimers.current.delete(id); setLingerPhase(id, null); }, ARRIVE_MS + ENTER_MS + 40),
+        ]);
+        continue;
+      }
       setLingerPhase(id, 'stay');
       lingerTimers.current.set(id, [
         setTimeout(() => {
@@ -539,7 +555,9 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
               : <span className="done-ic" role="img" aria-label="הושלם"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9" /></svg></span>}
           </h3>
           <ul className="list">
-            {items.map((e) => <StudentRow key={e.id} e={e} cols={cols} call={rv.hamal.get(e.id)} leaving={linger.get(e.id) === 'leave'} incoming={rv.incoming.has(e.id)} sms={smsWait.has(e.id)} onSms={onSms} onSet={onSetRow} onNote={onNoteRow} onKey={onKey} />)}
+            {items.map((e) => linger.get(e.id) === 'arrive'
+              ? <li key={e.id} className="stu-arrive" role="img" aria-label={`${e.last_name} ${e.first_name} נכנס עכשיו מתשובת SMS`}><span className="arr-dot"><WarnTri /></span></li>
+              : <StudentRow key={e.id} e={e} cols={cols} call={rv.hamal.get(e.id)} leaving={linger.get(e.id) === 'leave'} entering={linger.get(e.id) === 'enter'} incoming={rv.incoming.has(e.id)} sms={smsWait.has(e.id)} onSms={onSms} onSet={onSetRow} onNote={onNoteRow} onKey={onKey} />)}
           </ul>
         </section>
         );
@@ -552,8 +570,8 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
   );
 }
 
-const StudentRow = memoRow(function StudentRow({ e, cols, call, leaving, incoming, sms, onSms, onSet, onNote, onKey }: {
-  e: Entry; cols: readonly Status[]; call?: HamalCall; leaving?: boolean; incoming?: boolean; sms?: boolean; onSms: (id: string) => void; onSet: (e: Entry, s: Status) => void; onNote: (e: Entry) => void;
+const StudentRow = memoRow(function StudentRow({ e, cols, call, leaving, entering, incoming, sms, onSms, onSet, onNote, onKey }: {
+  e: Entry; cols: readonly Status[]; call?: HamalCall; leaving?: boolean; entering?: boolean; incoming?: boolean; sms?: boolean; onSms: (id: string) => void; onSet: (e: Entry, s: Status) => void; onNote: (e: Entry) => void;
   onKey: (ev: React.KeyboardEvent, e: Entry) => void;
 }) {
   // בביקורת אמת: "חסר" בלי הערה = עוד לא נמצא (מודגש כמו "לא ענה")
@@ -562,7 +580,7 @@ const StudentRow = memoRow(function StudentRow({ e, cols, call, leaving, incomin
   const col = columnOf(e.status);
   const note = e.status === 'חסר' ? e.note : '';
   return (
-    <li className={'stu' + (na ? ' noans' : '') + (leaving ? ' leaving' : '') + (incoming ? ' sms-in' : '')}
+    <li className={'stu' + (na ? ' noans' : '') + (leaving ? ' leaving' : '') + (entering ? ' entering' : '') + (incoming ? ' sms-in' : '')}
       title={incoming ? 'סומן עכשיו מתשובת SMS' : undefined}>
       <div className="stu-name" id={labelId}>
         {e.last_name} {e.first_name}
@@ -711,8 +729,8 @@ function WarnTri() {
   );
 }
 
-function memoRow<T extends { e: Entry; cols?: readonly Status[]; call?: HamalCall; leaving?: boolean; incoming?: boolean; sms?: boolean }>(C: React.FC<T>) {
-  return memo(C, (a, b) => a.e === b.e && a.leaving === b.leaving && a.incoming === b.incoming && a.cols === b.cols && a.call === b.call && a.sms === b.sms);
+function memoRow<T extends { e: Entry; cols?: readonly Status[]; call?: HamalCall; leaving?: boolean; entering?: boolean; incoming?: boolean; sms?: boolean }>(C: React.FC<T>) {
+  return memo(C, (a, b) => a.e === b.e && a.leaving === b.leaving && a.entering === b.entering && a.incoming === b.incoming && a.cols === b.cols && a.call === b.call && a.sms === b.sms);
 }
 
 function NoAnswerButton({ rv, count }: { rv: ReviewState; count: number }) {
