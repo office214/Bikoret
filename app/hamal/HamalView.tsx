@@ -208,15 +208,13 @@ function Report({ row, onCall, onClose }: { row: Row; onCall: () => void; onClos
 /** הסבר קצר — 3 צעדים */
 function Intro({ onClose }: { onClose: () => void }) {
   return (
-    <div className="hsheet-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className="hsheet-bg hcenter" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <section className="hsheet hintro" role="dialog" aria-modal="true" aria-label="איך זה עובד">
         <h2>איך זה עובד?</h2>
         <ol className="hsteps">
-          <li><span className="hstep-i">👆</span><b>לוחצים על שם</b></li>
-          <li><span className="hstep-i hstep-ph"><PhoneIcon /></span><b>מתקשרים</b><small>כולם רואים שאתה עליו</small></li>
-          <li><span className="hstep-i">✓</span><b>מסמנים מה הוא אמר</b>
-            <span className="hchips"><i className="s-coming">בדרך</i><i className="s-noanswer">לא ענה</i><i className="s-cant">לא יכול להגיע</i></span>
-          </li>
+          <li><span className="hstep-n">1</span><b>לוחצים על שם</b></li>
+          <li><span className="hstep-n">2</span><b>מתקשרים</b><small>כולם רואים שאתה עליו</small></li>
+          <li><span className="hstep-n">3</span><b>מסמנים מה הוא אמר</b></li>
         </ol>
         <button className="hgo" onClick={onClose}>הבנתי, יאללה</button>
       </section>
