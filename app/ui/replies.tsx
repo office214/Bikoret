@@ -37,12 +37,15 @@ export function useReplies(reviewId: number | undefined) {
   const resolve = async (r: Reply, status: string | null) => {
     if (busy || !reviewId) return;
     setBusy(r.id);
+    // הכרטיסייה נעלמת מיד; אם השמירה נכשלה — היא חוזרת
+    setList((l) => l.map((x) => (x.id === r.id ? { ...x, handled: true } : x)));
     try {
       await api(`/api/review/${reviewId}/replies`, { body: { id: r.id, status } });
-      setList((l) => l.map((x) => (x.id === r.id ? { ...x, handled: true } : x)));
       if (status) toast(`${r.student} סומן ${status}`);
-      load();
-    } catch (e) { toast(errMsg(e)); } finally { setBusy(0); }
+    } catch (e) {
+      setList((l) => l.map((x) => (x.id === r.id ? { ...x, handled: false } : x)));
+      toast(errMsg(e));
+    } finally { setBusy(0); load(); }
   };
   // ממספר לא מוכר מוצג רק מה שנראה כמו תשובה לביקורת (שאר ההודעות — קודים, בנק וכו' — לא נשמרות בכלל)
   const waiting = list.filter((r) => !r.handled && (r.result === 'unclear' || r.result === 'multi' || (r.result === 'unknown' && !!r.text)));
