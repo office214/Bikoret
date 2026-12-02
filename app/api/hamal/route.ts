@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { HttpError } from '@/lib/http';
-import { HAMAL_COOKIE, hamalAct, hamalList, hamalLogin, hamalTest, hamalUser } from '@/lib/hamal';
+import { HAMAL_COOKIE, hamalAct, hamalList, hamalAdminLogin, hamalLogin, hamalTest, hamalUser } from '@/lib/hamal';
 
 export const dynamic = 'force-dynamic';
 
@@ -23,10 +23,10 @@ export async function GET() {
 /** כניסה (login) / יציאה (logout) / אני מתקשר (claim) / מה הוא אמר (report) / ביטול (release) */
 export async function POST(req: Request) {
   try {
-    const b = (await req.json().catch(() => ({}))) as { action?: string; id?: string; state?: string; note?: string };
-    if (b.action === 'login') {
+    const b = (await req.json().catch(() => ({}))) as { action?: string; id?: string; pw?: string; state?: string; note?: string };
+    if (b.action === 'login' || b.action === 'admin') {
       const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
-      const { token, name } = await hamalLogin(String(b.id || ''), ip);
+      const { token, name } = b.action === 'admin' ? await hamalAdminLogin(String(b.pw || ''), ip) : await hamalLogin(String(b.id || ''), ip);
       const res = json({ ok: true, name });
       res.cookies.set(HAMAL_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 8 * 3600 });
       return res;

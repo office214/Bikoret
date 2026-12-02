@@ -4,7 +4,7 @@ import { config } from './config';
 import { audit, db } from './db';
 import { HttpError } from './http';
 import { normId, normText } from './students';
-import { getUser } from './auth';
+import { getUser, recordAttempt, tooManyAttempts, verifyLogin } from './auth';
 import { getSetting } from './secure';
 
 /** מצב בדיקה (מספר בדיקת SMS מוגדר): החמ"ל פתוח רק למי שמחובר לאפליקציית הביקורת — לא עם ת"ז */
@@ -49,7 +49,7 @@ export async function hamalLogin(idRaw: string, ip: string) {
   if (n >= 8) throw new HttpError(429, 'יותר מדי ניסיונות. נסו שוב בעוד רבע שעה.');
   const r = await openReal();
   if (!r) throw new HttpError(409, 'אין כרגע ביקורת אמת פתוחה');
-  if (await hamalTest()) throw new HttpError(403, 'מצב בדיקה: החמ"ל פתוח רק למי שמחובר לאפליקציית הביקורת');
+  if (await hamalTest()) throw new HttpError(403, 'מצב בדיקה — כניסה למנהלים בלבד');
   const id = normId(idRaw);
   const [me] = id ? await sql`select student_id, last_name, first_name from entries where review_id = ${r.id} and student_id = ${id}` : [];
   await sql`insert into hamal_tries (ip, ok) values (${ip}, ${!!me})`;
@@ -62,12 +62,28 @@ export async function hamalLogin(idRaw: string, ip: string) {
   return { token, name };
 }
 
+/** מצב בדיקה: כניסה עם הסיסמה של אפליקציית הביקורת (מנהלים בלבד) */
+export async function hamalAdminLogin(pw: string, ip: string) {
+  if (await tooManyAttempts(ip)) throw new HttpError(429, 'יותר מדי ניסיונות. נסו שוב בעוד רבע שעה.');
+  const r = await openReal();
+  if (!r) throw new HttpError(409, 'אין כרגע ביקורת אמת פתוחה');
+  const role = pw ? await verifyLogin(pw) : null;
+  await recordAttempt(ip, !!role);
+  if (!role) throw new HttpError(403, 'מצב בדיקה — כניסה למנהלים בלבד. הסיסמה שגויה.');
+  await audit('hamal:admin', 'hamal-login', { reviewId: r.id, test: true });
+  const token = await new SignJWT({ rid: r.id, sid: 'app:' + role, name: 'מזכירות', test: true })
+    .setProtectedHeader({ alg: 'HS256' }).setIssuedAt().setExpirationTime('8h').sign(secret());
+  return { token, name: 'מזכירות' };
+}
+
 /** מי מחובר לחמ"ל — רק לביקורת האמת שפתוחה עכשיו */
 export async function hamalUser() {
-  if (await hamalTest()) {
+  const test = await hamalTest();
+  if (test) {
+    // מי שכבר מחובר לאפליקציית הביקורת באותו דפדפן — נכנס בלי להקליד שוב
     const r = await openReal();
     const user = r ? await getUser() : null;
-    return r && user ? { rid: r.id as number, sid: 'app:' + user.email, name: user.name.slice(0, 60), review: r } : null;
+    if (r && user) return { rid: r.id as number, sid: 'app:' + user.email, name: user.name.slice(0, 60), review: r };
   }
   const t = (await cookies()).get(HAMAL_COOKIE)?.value;
   if (!t) return null;
@@ -75,6 +91,7 @@ export async function hamalUser() {
     const { payload } = await jwtVerify(t, secret());
     const r = await openReal();
     if (!r || r.id !== payload.rid) return null;
+    if (test && !payload.test) return null; // במצב בדיקה — רק כניסת מנהלים
     return { rid: r.id as number, sid: String(payload.sid), name: String(payload.name || '').slice(0, 60), review: r };
   } catch { return null; }
 }

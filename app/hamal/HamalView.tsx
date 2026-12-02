@@ -66,16 +66,7 @@ export default function HamalView() {
   const say = (m: string) => { setFlash(m); setTimeout(() => setFlash(''), 2600); };
 
   if (!data) return <div className="hamal"><p className="loading">{err || 'טוען…'}</p></div>;
-  if (!data.in && data.test) return (
-    <div className="login">
-      <div className="card hamal-login">
-        <h1>חמ״ל ביקורת אמת</h1>
-        <p className="sub">מצב בדיקה: החמ״ל פתוח רק למי שמחובר לאפליקציית הביקורת (בסיסמה או בחשבון Google של הישיבה). אחרי הכניסה חוזרים לכאן.</p>
-        <a className="btn solid" href="/">כניסה לאפליקציה</a>
-        <button className="btn ghost" onClick={load}>כבר נכנסתי — רענון</button>
-      </div>
-    </div>
-  );
+  if (!data.in && data.test) return <AdminLogin onIn={load} />;
   if (!data.in) return <Login onIn={load} />;
 
   const me = data.me;
@@ -93,7 +84,7 @@ export default function HamalView() {
       <header className="hamal-top">
         <h1>חמ״ל ביקורת אמת</h1>
         <p className="hamal-sub">{data.review.date} · {data.review.time} · שלום {me.name}</p>
-        {data.test && <p className="hamal-test">מצב בדיקה — רק מי שמחובר לאפליקציה רואה את החמ״ל</p>}
+        {data.test && <p className="hamal-test">מצב בדיקה — כניסה למנהלים בלבד</p>}
         <div className="hamal-count">
           <b>{data.list.length}</b><span>עוד לא הגיעו</span>
           {coming > 0 && <em>{coming} בדרך</em>}
@@ -125,7 +116,7 @@ export default function HamalView() {
           })}
         </ul>
       )}
-      {!data.test && <button className="hamal-out" onClick={async () => { await post({ action: 'logout' }).catch(() => {}); load(); }}>יציאה</button>}
+      <button className="hamal-out" onClick={async () => { await post({ action: 'logout' }).catch(() => {}); load(); }}>יציאה</button>
       {report && <Report row={report} onClose={async (saved) => {
         if (!saved) await post({ action: 'release', id: report.id }).catch(() => {});
         setReport(null); if (saved) say('עודכן — כולם רואים'); load();
@@ -182,6 +173,29 @@ function Login({ onIn }: { onIn: () => void }) {
         <input className="hnote-in" inputMode="numeric" autoComplete="off" value={id} onChange={(e) => setId(e.target.value)} placeholder="מספר זהות" aria-label="מספר זהות" autoFocus />
         {err && <p className="hamal-err">{err}</p>}
         <button className="btn solid" disabled={busy || id.replace(/\D/g, '').length < 5}>{busy ? 'בודק…' : 'כניסה'}</button>
+      </form>
+    </div>
+  );
+}
+
+/** מצב בדיקה: כניסה עם הסיסמה של אפליקציית הביקורת */
+function AdminLogin({ onIn }: { onIn: () => void }) {
+  const [pw, setPw] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const go = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr('');
+    try { await post({ action: 'admin', pw }); onIn(); } catch (x) { setErr(x instanceof Error ? x.message : String(x)); setBusy(false); }
+  };
+  return (
+    <div className="login">
+      <form className="card hamal-login" onSubmit={go}>
+        <h1>חמ״ל ביקורת אמת</h1>
+        <p className="hamal-test">מצב בדיקה — כניסה למנהלים בלבד</p>
+        <p className="sub">הסיסמה של אפליקציית הביקורת</p>
+        <input className="hnote-in" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} placeholder="סיסמה" aria-label="סיסמה" autoFocus />
+        {err && <p className="hamal-err">{err}</p>}
+        <button className="btn solid" disabled={busy || !pw}>{busy ? 'בודק…' : 'כניסה'}</button>
       </form>
     </div>
   );
