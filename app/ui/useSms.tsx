@@ -92,7 +92,7 @@ function StartSend({ reviewId, count, test, pick, onSend }: {
       {test && <p><Warn />מצב בדיקה: ה-SMS ייצא רק למספר הבדיקה, וגם הוואטסאפ.</p>}
       <div className="checklist" role="group" aria-label="לאן לשלוח">
         <CheckRow on={sel.sms} disabled={!count} onToggle={() => toggle('sms')} icon={<WayIcon k="sms" />}
-          label="SMS" sub={count ? `${count} שלא ענו` : 'אין מי שלא ענה'} />
+          label={`סמס לכולם (${count})`} />
         <CheckRow on={sel.wa} onToggle={() => toggle('wa')} icon={<WayIcon k="wa" />}
           label="וואטסאפ" sub={!cfg ? '…' : waDirect ? cfg.group! : 'לקבוצה'} />
       </div>
