@@ -142,6 +142,15 @@ create index if not exists sms_inbox_review on sms_inbox (review_id, at desc);
 alter table sms_inbox add column if not exists via text; -- ai / rules: מי זיהה את התשובה
 alter table sms_inbox add column if not exists note text;
 alter table sms_inbox add column if not exists channel text not null default 'sms'; -- sms / whatsapp
+-- תור ל-Gemini: תשובה שלא נבדקה כי Gemini היה עמוס / במכסה — נבדקת שוב לפי הקצב ש-Google מאפשר
+alter table sms_inbox add column if not exists ai_wait boolean not null default false;
+alter table sms_inbox add column if not exists ai_tries int not null default 0;
+alter table sms_inbox add column if not exists ai_lease timestamptz;
+create index if not exists sms_inbox_ai_wait on sms_inbox (at) where ai_wait;
+-- מד קצב: כל קריאה ל-Gemini, וחסימה זמנית של דגם (כש-Google אומר "לחכות X שניות")
+create table if not exists ai_calls (at timestamptz not null default now(), model text not null);
+create index if not exists ai_calls_at on ai_calls (model, at);
+create table if not exists ai_block (model text primary key, until timestamptz not null);
 
 -- חמ"ל ביקורת אמת: מי מתקשר לאיזה תלמיד ומה הוא אמר (שורה אחת לכל תלמיד — העדכון האחרון)
 create table if not exists hamal_calls (

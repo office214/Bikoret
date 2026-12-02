@@ -1,6 +1,6 @@
 import { body, handler, HttpError } from '@/lib/http';
 import { after } from 'next/server';
-import { refineNote, resolveReply, reviewReplies } from '@/lib/inbound';
+import { aiQueued, drainAi, refineNote, resolveReply, reviewReplies } from '@/lib/inbound';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -9,7 +9,12 @@ type Ctx = { params: Promise<{ id: string }> };
 const ALLOWED = ['נוכח', 'בישוב', 'חסר', 'נרשם'];
 
 /** תשובות ה-SMS שהגיעו בביקורת הזו */
-export const GET = handler<Ctx>(async (_req, _user, { params }) => ({ replies: await reviewReplies(Number((await params).id)) }));
+export const GET = handler<Ctx>(async (_req, _user, { params }) => {
+  const id = Number((await params).id);
+  // מסך הביקורת פתוח ויש תשובות בתור ל-Gemini — ממשיכים לרוקן אותו (רק מנקה אחד בכל פעם; ראו drainAi)
+  if (await aiQueued(id).catch(() => false)) after(() => drainAi(25_000).catch((e) => console.warn('[ai-queue]', e)));
+  return { replies: await reviewReplies(id) };
+});
 
 /** תשובה לא ברורה: מה לסמן (status) או להתעלם (status ריק) */
 export const POST = handler<Ctx>(async (req, user) => {

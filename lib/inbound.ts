@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto';
 import { db, audit } from './db';
 import { getSetting, setSetting } from './secure';
-import { aiReply, geminiKey } from './ai';
+import { aiFreeIn, aiReply, geminiKey, type AiReply } from './ai';
 
 /*
  * קליטת תשובות SMS של תלמידים.
@@ -143,7 +143,7 @@ const words = (s: string) => String(s || '').replace(/[^\u05D0-\u05EAa-zA-Z0-9\s
  * הודעה נכנסת אחת (SMS, או וואטסאפ מתוך ההתראות בטלפון): נשמרת, ואם אפשר — מסמנת את התלמיד.
  * בוואטסאפ, כשהשולח שמור באנשי הקשר, מגיע לפעמים רק השם — אז מזהים לפי שם התלמיד בביקורת הפתוחה.
  */
-export async function handleInbound(fromRaw: string, text: string, opts: { channel?: string; name?: string } = {}): Promise<{ result: Result; student?: string; status?: string; retryId?: number }> {
+export async function handleInbound(fromRaw: string, text: string, opts: { channel?: string; name?: string } = {}): Promise<{ result: Result; student?: string; status?: string; queued?: boolean }> {
   const channel = opts.channel === 'whatsapp' ? 'whatsapp' : 'sms';
   const byName = String(opts.name || '').trim().slice(0, 60);
   const sql = await db();
@@ -160,10 +160,9 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   // האפליקציה בטלפון מעבירה כל SMS שמגיע למזכירות (גם קודי אימות, הודעות מהבנק וכו').
   // מהודעה שלא מתלמיד בביקורת הפתוחה שומרים את הטקסט רק אם הוא נראה כמו תשובה לביקורת.
   const keepText = (result: Result) => (result === 'unknown' ? (parsed ? body : '') : body);
-  const save = (result: Result, extra: { student_id?: string; student?: string; prev?: string } = {}) => sql`
-    insert into sms_inbox (phone, text, review_id, student_id, student, parsed, result, prev_status, via, note, channel)
-    values (${from}, ${keepText(result)}, ${review.id}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null}, ${channel})
-    returning id`;
+  const save = (result: Result, extra: { student_id?: string; student?: string; prev?: string; aiWait?: boolean } = {}) => sql`
+    insert into sms_inbox (phone, text, review_id, student_id, student, parsed, result, prev_status, via, note, channel, ai_wait)
+    values (${from}, ${keepText(result)}, ${review.id}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null}, ${channel}, ${!!extra.aiWait})`;
   const t9 = tail9(fromRaw);
   type M = { student_id: string; first_name: string; last_name: string; status: string; updated_by: string | null };
   let matches: M[] = t9.length === 9 ? await sql<M[]>`
@@ -195,12 +194,12 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   if (changeable && !simple) {
     const ai = await aiReply(body).catch(() => null);
     if (ai) { parsed = ai.status; note = ai.status === 'חסר' ? ai.note : ''; via = 'ai'; }
-    else aiFailed = true;
+    else aiFailed = !!(await geminiKey().catch(() => ''));   // בלי מפתח אין מה לחכות לו
   }
   if (!parsed) {
-    const [row] = await save('unclear', { student_id: e.student_id, student: name, prev: e.status });
-    // Gemini עמוס / חרג מהמכסה (למשל 20 תשובות בבת אחת) — מנסים שוב ברקע, אחרי שהטלפון כבר קיבל תשובה
-    return { result: 'unclear', student: name, retryId: aiFailed && row ? Number(row.id) : undefined };
+    // Gemini עמוס / חרג מהמכסה (למשל 20 תשובות בבת אחת) — נכנס לתור, ונבדק כש-Google מאפשר (drainAi)
+    await save('unclear', { student_id: e.student_id, student: name, prev: e.status, aiWait: aiFailed });
+    return { result: 'unclear', student: name, queued: aiFailed };
   }
   // מסמנים רק מי שעוד "לא ענה", או מי שסומן קודם מ-SMS (התלמיד תיקן את עצמו)
   const [u] = await sql`
@@ -218,41 +217,82 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
 }
 
 /**
- * תשובה שנשמרה "לא ברורה" רק כי Gemini לא ענה בזמן (עומס / מכסה): עוד כמה ניסיונות ברקע.
- * אם Gemini מבין — מסמנים את התלמיד (באותם תנאים כמו תמיד) והכרטיסייה יוצאת מ"ממתינות לאישור".
- * אם המזכירות כבר טיפלה בכרטיסייה בינתיים — לא נוגעים.
+ * התור ל-Gemini: תשובות שנשמרו "לא ברורות" רק כי Gemini היה עמוס / במכסה.
+ * עובר אחת-אחת, מהישנה לחדשה, ופונה ל-Gemini רק כשמד הקצב אומר שיש מקום (או כש-Google אמר שאפשר שוב).
+ * רק "מנקה" אחד בכל פעם (נעילה קצרה ב-ai_block), כדי ששני תהליכים לא יתחרו על אותה מכסה.
+ * אם Gemini מבין — מסמנים את התלמיד באותם תנאים כמו תמיד; אם המזכירות כבר טיפלה בכרטיסייה — לא נוגעים.
  */
-export async function retryAi(id: number) {
-  if (!(await geminiKey().catch(() => ''))) return;   // אין מפתח — אין למה לחכות
+export async function drainAi(budgetMs = 50_000) {
+  if (!(await geminiKey().catch(() => ''))) return;
   const sql = await db();
-  for (const wait of [5000, 12000, 25000]) {
-    await new Promise((r) => setTimeout(r, wait));
-    const [m] = await sql`select review_id, student_id, student, text, handled, result from sms_inbox where id = ${id}`;
-    if (!m || m.handled || m.result !== 'unclear' || !m.student_id) return;
-    const ai = await aiReply(String(m.text || '')).catch(() => null);
-    if (!ai) continue;                      // עדיין עמוס — ניסיון נוסף
-    if (!ai.status) return;                 // Gemini ענה: באמת לא ברור — נשאר למזכירות
-    const note = ai.status === 'חסר' ? ai.note : '';
-    const [u] = await sql`
-      update entries set status = ${ai.status}, note = ${note}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
-      where review_id = ${m.review_id} and student_id = ${m.student_id}
-        and (status = 'לא ענה' or (starts_with(coalesce(updated_by, ''), ${AUTO_BY}) and status in ('בישוב', 'חסר')))
-      returning status`;
-    await sql`update sms_inbox set result = ${u ? 'applied' : 'kept'}, parsed = ${ai.status}, via = 'ai', note = ${note || null}
-      where id = ${id} and not handled and result = 'unclear'`;
-    if (u) {
-      await audit(AUTO_BY, 'sms-reply-mark', { reviewId: m.review_id, student: m.student_id, status: ai.status, retry: true });
-      await sql`update sms_inbox set handled = true where review_id = ${m.review_id} and student_id = ${m.student_id} and id <> ${id} and result in ('unclear', 'multi') and not handled`;
+  const end = Date.now() + budgetMs;
+  const lock = (secs = 20) => sql`insert into ai_block (model, until) values ('_drain', now() + make_interval(secs => ${secs}))
+    on conflict (model) do update set until = excluded.until where ai_block.until < now() or ${owner} returning 1`;
+  let owner = false;
+  if (!(await lock()).length) return;          // מנקה אחר כבר עובד
+  owner = true;
+  try {
+    while (Date.now() < end - 4000) {
+      const [has] = await sql`select 1 from sms_inbox where ai_wait and not handled and result = 'unclear' limit 1`;
+      if (!has) return;
+      const wait = await aiFreeIn();
+      if (wait > 0) {
+        if (Date.now() + wait > end - 4000) return;   // הבא יתחיל את זה (הטלפון / מסך הביקורת)
+        await lock(Math.ceil(wait / 1000) + 20);
+        await new Promise((r) => setTimeout(r, wait));
+      }
+      await lock();
+      const [m] = await sql`
+        update sms_inbox set ai_lease = now(), ai_tries = ai_tries + 1
+        where id = (select id from sms_inbox where ai_wait and not handled and result = 'unclear'
+                    and (ai_lease is null or ai_lease < now() - interval '40 seconds') order by at limit 1 for update skip locked)
+        returning id, review_id, student_id, text, ai_tries`;
+      if (!m) return;
+      const ai = await aiReply(String(m.text || '')).catch(() => null);
+      if (!ai) {                                         // עדיין עמוס — חוזר לתור (עד 8 ניסיונות; אחר כך נשאר למזכירות)
+        await sql`update sms_inbox set ai_lease = null, ai_wait = ${Number(m.ai_tries) < 8} where id = ${m.id}`;
+        continue;
+      }
+      await sql`update sms_inbox set ai_wait = false, ai_lease = null where id = ${m.id}`;
+      if (ai.status) await applyAi(m as unknown as { id: number; review_id: number; student_id: string | null }, ai);
     }
-    return;
+  } finally {
+    await sql`delete from ai_block where model = '_drain'`.catch(() => {});
   }
+}
+
+/** Gemini הבין תשובה מהתור — מסמנים (רק אם עדיין "לא ענה" או סומן קודם מ-SMS, ורק בביקורת פתוחה) */
+async function applyAi(m: { id: number; review_id: number; student_id: string | null }, ai: AiReply) {
+  if (!m.student_id || !ai.status) return;
+  const sql = await db();
+  const note = ai.status === 'חסר' ? ai.note : '';
+  const [u] = await sql`
+    update entries e set status = ${ai.status}, note = ${note}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
+    from reviews r
+    where e.review_id = ${m.review_id} and e.student_id = ${m.student_id} and r.id = e.review_id and r.status = 'open'
+      and (e.status = 'לא ענה' or (starts_with(coalesce(e.updated_by, ''), ${AUTO_BY}) and e.status in ('בישוב', 'חסר')))
+      and exists (select 1 from sms_inbox where id = ${m.id} and not handled)
+    returning e.status`;
+  await sql`update sms_inbox set result = ${u ? 'applied' : 'kept'}, parsed = ${ai.status}, via = 'ai', note = ${note || null}
+    where id = ${m.id} and not handled and result = 'unclear'`;
+  if (u) {
+    await audit(AUTO_BY, 'sms-reply-mark', { reviewId: m.review_id, student: m.student_id, status: ai.status, queued: true });
+    await sql`update sms_inbox set handled = true where review_id = ${m.review_id} and student_id = ${m.student_id} and id <> ${m.id} and result in ('unclear', 'multi') and not handled`;
+  }
+}
+
+/** יש תשובות שמחכות ל-Gemini? (מסך הביקורת מפעיל את התור כשיש) */
+export async function aiQueued(reviewId: number) {
+  const sql = await db();
+  const [r] = await sql`select 1 from sms_inbox where review_id = ${reviewId} and ai_wait and not handled and result = 'unclear' limit 1`;
+  return !!r;
 }
 
 /** התשובות של הביקורת הפתוחה — לפס במסך הביקורת */
 export async function reviewReplies(reviewId: number) {
   const sql = await db();
   return sql`
-    select id, at, phone, text, student_id, student, parsed, result, prev_status, handled, via, note, channel from sms_inbox
+    select id, at, phone, text, student_id, student, parsed, result, prev_status, handled, via, note, channel, ai_wait from sms_inbox
     where review_id = ${reviewId} order by at desc limit 100`;
 }
 

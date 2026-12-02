@@ -1,3 +1,4 @@
+import { db } from './db';
 import { getSetting, setSetting } from './secure';
 
 /*
@@ -20,6 +21,37 @@ const MODELS: { model: string; think: Think; cap?: number }[] = [
   { model: 'gemini-2.5-flash', think: { thinkingBudget: 0 } },
   { model: 'gemini-2.5-flash-lite', think: { thinkingBudget: 0 } },
 ];
+/**
+ * מד קצב: כמה קריאות לדקה לכל דגם (קצת מתחת למכסה החינמית של Google, ליתר ביטחון).
+ * אם Google בכל זאת מחזיר 429 — הוא גם אומר כמה לחכות (retryDelay), והדגם נחסם בדיוק לזמן הזה.
+ */
+const RPM: Record<string, number> = { 'gemini-flash-latest': 8, 'gemini-flash-lite-latest': 13, 'gemini-2.5-flash': 8, 'gemini-2.5-flash-lite': 13 };
+
+/** בעוד כמה מילישניות הדגם פנוי (0 = עכשיו) */
+async function freeIn(model: string): Promise<number> {
+  const sql = await db();
+  const [b] = await sql`select extract(epoch from (until - now())) * 1000 as ms from ai_block where model = ${model} and until > now()`;
+  if (b) return Math.ceil(Number(b.ms));
+  const calls = await sql`select at from ai_calls where model = ${model} and at > now() - interval '60 seconds' order by at`;
+  if (calls.length < (RPM[model] ?? 8)) return 0;
+  return Math.max(0, new Date(calls[calls.length - (RPM[model] ?? 8)].at).getTime() + 60_000 - Date.now()) + 200;
+}
+async function noteCall(model: string) {
+  const sql = await db();
+  await sql`insert into ai_calls (model) values (${model})`;
+  if (Math.random() < 0.05) await sql`delete from ai_calls where at < now() - interval '1 hour'`;
+}
+async function blockFor(model: string, ms: number) {
+  const sql = await db();
+  await sql`insert into ai_block (model, until) values (${model}, now() + make_interval(secs => ${ms / 1000}))
+    on conflict (model) do update set until = greatest(ai_block.until, excluded.until)`;
+}
+/** בעוד כמה זמן אפשר לפנות ל-Gemini בכלל (הדגם הראשון שמתפנה) */
+export async function aiFreeIn(): Promise<number> {
+  const all = await Promise.all(MODELS.map((m) => freeIn(m.model).catch(() => 0)));
+  return Math.min(...all);
+}
+
 /** כל הניסיונות יחד — כדי שהשרת יענה לטלפון בזמן (האפליקציה מחכה 12 שניות) */
 const BUDGET_MS = 8000;
 /** דגם אחד לא מקבל יותר מזה — שיישאר זמן לדגם הבא אם הוא תקוע */
@@ -162,11 +194,13 @@ export async function aiReply(text: string, keyOverride?: string): Promise<AiRep
   const end = Date.now() + BUDGET_MS;
   const withThink = (t: Think) => (t ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: t } } : body);
   for (const { model, think, cap } of MODELS) {
+    if ((await freeIn(model).catch(() => 0)) > 0) continue;   // הדגם במכסה כרגע — לא "שורפים" עליו ניסיון
     let t: Think = think;
     for (let tries = 0; tries < 2; tries++) {
       const left = end - Date.now();
       if (left < 1500) return null;                         // נגמר הזמן — ממשיכים בלי Gemini (לפי הכללים / לאישור המזכירות)
       try {
+        await noteCall(model).catch(() => {});
         const r = await gfetch(model, key, withThink(t), Math.min(left, cap ?? PER_MODEL_MS));
         if (r.ok) {
           const j = await r.json();
@@ -175,8 +209,15 @@ export async function aiReply(text: string, keyOverride?: string): Promise<AiRep
           console.info('[gemini] ok', model, `${Date.now() - (end - BUDGET_MS)}ms`, status ?? 'לא ברור');
           return { status, note: status === 'חסר' ? String(out.note || '').trim().slice(0, 60) : '' };
         }
-        const msg = (await r.text()).slice(0, 200);
+        const full = await r.text();
+        const msg = full.slice(0, 200);
         console.warn('[gemini]', model, r.status, msg);
+        // Google אומר כמה לחכות — חוסמים את הדגם בדיוק לזמן הזה (ובלי זה: דקה). עומס רגעי (503) — 10 שניות.
+        if (r.status === 429) {
+          const d = full.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/);
+          await blockFor(model, d ? Number(d[1]) * 1000 + 500 : 60_000).catch(() => {});
+        } else if (r.status === 503) await blockFor(model, 10_000).catch(() => {});
+        else if (r.status === 404) await blockFor(model, 3_600_000).catch(() => {});   // הדגם לא קיים (הוצא משימוש) — לא מנסים שעה
         // הדגם לא מכיר את הגדרת החשיבה — אותו דגם שוב, בלי ההגדרה
         if (r.status === 400 && t && /think/i.test(msg)) { t = 'thinkingLevel' in t && t.thinkingLevel === 'minimal' ? { thinkingLevel: 'low' } : null; continue; }
         if (BUSY.includes(r.status) || r.status === 400) break;   // עמוס / לא זמין — הדגם הבא

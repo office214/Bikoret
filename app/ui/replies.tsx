@@ -11,7 +11,7 @@ import { api, errMsg, useUi } from './kit';
 
 type Reply = {
   id: number; at: string; phone: string; text: string; student_id: string | null; student: string | null;
-  parsed: string | null; via?: string | null; note?: string | null; channel?: string; result: 'applied' | 'kept' | 'unclear' | 'unknown' | 'no_review' | 'multi'; prev_status: string | null; handled: boolean;
+  parsed: string | null; via?: string | null; note?: string | null; channel?: string; result: 'applied' | 'kept' | 'unclear' | 'unknown' | 'no_review' | 'multi'; prev_status: string | null; handled: boolean; ai_wait?: boolean;
 };
 
 const hhmm = (at: string) => new Date(at).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
@@ -202,6 +202,7 @@ export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; c
                 <span className="reply-at">{hhmm(r.at)}</span>
               </p>
               <p className="reply-text">&quot;{r.text || '(הודעה ריקה)'}&quot;</p>
+              {r.ai_wait && <p className="reply-ai"><span className="reply-ai-dot" aria-hidden="true" />Gemini עמוס כרגע — נבדק שוב אוטומטית. אפשר גם לסמן ידנית.</p>}
               <div className="reply-a rep-a">
                 <button className="btn ghost rep-skip" onClick={(ev) => pick(r, null, ev.currentTarget.closest('.reply'))}>התעלם</button>
                 {r.result === 'unclear' && (
