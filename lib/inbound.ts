@@ -164,14 +164,15 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
     insert into sms_inbox (phone, text, review_id, student_id, student, parsed, result, prev_status, via, note, channel, ai_wait)
     values (${from}, ${keepText(result)}, ${review.id}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null}, ${channel}, ${!!extra.aiWait})`;
   const t9 = tail9(fromRaw);
-  type M = { student_id: string; first_name: string; last_name: string; status: string; updated_by: string | null };
+  // untouched: השורה לא השתנתה מאז שהביקורת נפתחה — בביקורת אמת כולם מתחילים "חסר" כברירת מחדל, וזה לא סימון של המזכירות
+  type M = { student_id: string; first_name: string; last_name: string; status: string; updated_by: string | null; untouched: boolean };
   let matches: M[] = t9.length === 9 ? await sql<M[]>`
-    select student_id, first_name, last_name, status, updated_by from entries
+    select student_id, first_name, last_name, status, updated_by, e.updated_at <= (select created_at from reviews where id = e.review_id) + interval '2 seconds' as untouched from entries e
     where review_id = ${review.id} and right(regexp_replace(phone, '\\D', '', 'g'), 9) = ${t9}` : [];
   // בלי מספר (איש קשר שמור בשם): התלמיד שגם שם המשפחה וגם השם הפרטי שלו מופיעים בשם שבהתראה
   if (!matches.length && t9.length !== 9 && byName) {
     const w = new Set(words(byName));
-    const all = await sql<M[]>`select student_id, first_name, last_name, status, updated_by from entries where review_id = ${review.id}`;
+    const all = await sql<M[]>`select student_id, first_name, last_name, status, updated_by, e.updated_at <= (select created_at from reviews where id = e.review_id) + interval '2 seconds' as untouched from entries e where review_id = ${review.id}`;
     matches = all.filter((e) => words(e.last_name).every((x) => w.has(x)) && words(e.first_name).some((x) => w.has(x)));
   }
   if (!matches.length) { await save('unknown'); return { result: 'unknown' }; }
@@ -185,7 +186,7 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   // תלמיד יכול לתקן את עצמו ב-SMS נוסף ("קפיצת הדרך") — כל עוד הסטטוס שלו בא מ-SMS (גם תשובה לא ברורה שהמזכירות אישרה).
   // מה שהמזכירות סימנה בעצמה (נוכח / חסר בלחיצה וכו') — לא משתנה מ-SMS.
   const fromSms = (e.updated_by || '').startsWith(AUTO_BY);
-  const changeable = e.status === 'לא ענה' || (fromSms && (e.status === 'בישוב' || e.status === 'חסר'));
+  const changeable = e.status === 'לא ענה' || (e.status === 'חסר' && e.untouched) || (fromSms && (e.status === 'בישוב' || e.status === 'חסר'));
   // תשובה קצרה וחד-משמעית ("1", "2", "בישוב", "מחוץ לישוב") — לפי הכללים, בלי לחכות ל-Gemini.
   // כל השאר — Gemini מכריע (הכללים מחפשים מילים, ו"באוטובוס בדרך לישוב, עוד שעה" נראה להם "בישוב");
   // הכללים נשארים רק לגיבוי, אם Gemini לא ענה בזמן.
@@ -203,9 +204,10 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   }
   // מסמנים רק מי שעוד "לא ענה", או מי שסומן קודם מ-SMS (התלמיד תיקן את עצמו)
   const [u] = await sql`
-    update entries set status = ${parsed}, note = ${parsed === 'חסר' ? note : ''}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
+    update entries e set status = ${parsed}, note = ${parsed === 'חסר' ? note : ''}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
     where review_id = ${review.id} and student_id = ${e.student_id}
-      and (status = 'לא ענה' or (starts_with(coalesce(updated_by, ''), ${AUTO_BY}) and status in ('בישוב', 'חסר')))
+      and (status = 'לא ענה' or (status = 'חסר' and e.updated_at <= (select created_at from reviews where id = e.review_id) + interval '2 seconds')
+           or (starts_with(coalesce(updated_by, ''), ${AUTO_BY}) and status in ('בישוב', 'חסר')))
     returning status`;
   await save(u ? 'applied' : 'kept', { student_id: e.student_id, student: name, prev: e.status });
   if (u) {
@@ -270,7 +272,8 @@ async function applyAi(m: { id: number; review_id: number; student_id: string | 
     update entries e set status = ${ai.status}, note = ${note}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
     from reviews r
     where e.review_id = ${m.review_id} and e.student_id = ${m.student_id} and r.id = e.review_id and r.status = 'open'
-      and (e.status = 'לא ענה' or (starts_with(coalesce(e.updated_by, ''), ${AUTO_BY}) and e.status in ('בישוב', 'חסר')))
+      and (e.status = 'לא ענה' or (e.status = 'חסר' and e.updated_at <= r.created_at + interval '2 seconds')
+           or (starts_with(coalesce(e.updated_by, ''), ${AUTO_BY}) and e.status in ('בישוב', 'חסר')))
       and exists (select 1 from sms_inbox where id = ${m.id} and not handled)
     returning e.status`;
   await sql`update sms_inbox set result = ${u ? 'applied' : 'kept'}, parsed = ${ai.status}, via = 'ai', note = ${note || null}
