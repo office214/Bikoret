@@ -1044,3 +1044,5 @@ section.gone > .letter { animation: letter-out .28s ease-in forwards; overflow: 
 .hcall-big svg { box-sizing: content-box; width: 22px; height: 22px; padding: 9px; border-radius: 50%; background: #1DA851; color: #fff; box-shadow: 0 2px 8px rgb(29 168 81 / .35); }
 .hcall-big bdi { color: var(--muted); opacity: 1; }
 .hcall-big svg { width: 24px; height: 24px; padding: 10px; fill: currentColor; stroke-width: 1.5; overflow: visible; }
+/* שורה שמחליקה החוצה לא חורגת מרוחב המסך (אחרת הדף מתרחב לרגע, הטלפון "מקטין" והתפריט התחתון יורד) */
+.list-wrap { overflow-x: clip; }

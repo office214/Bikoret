@@ -364,25 +364,24 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
   // סינון שהשתנה — אין סיבה להשאיר שורות "בדרך החוצה"
   useEffect(() => { lingerTimers.current.forEach((ts) => ts.forEach(clearTimeout)); lingerTimers.current.clear(); setLinger(new Map()); }, [filter]);
 
-  const spacerRef = useRef<HTMLDivElement>(null);
-  const pad = useRef(0);
-  const setPad = (v: number) => { pad.current = Math.max(0, v); if (spacerRef.current) spacerRef.current.style.height = `${pad.current}px`; };
-  // לפני שהשורה מתחילה להיסגר — שומרים את מקומה בסוף הרשימה (כך הגובה הכולל לא משתנה בכלל)
-  const reserve = useCallback((id: string) => {
-    const li = listRef.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.closest('li');
-    if (!li) return;
-    let h = li.offsetHeight;
-    const sec = li.closest('section');
-    if (sec && sec.querySelectorAll('li.stu:not(.leaving)').length === 1) h += (sec.querySelector('.letter') as HTMLElement | null)?.offsetHeight || 0;
-    setPad(pad.current + h);
+  // הרשימה לא מתקצרת מתחת לאצבע: לפני כל סימון "נועלים" את הגובה הנוכחי שלה (min-height),
+  // ומשחררים רק את מה שכבר מחוץ למסך כשגוללים. בלי זה — בסוף הרשימה הדף מתקצר, הדפדפן מקפיץ את הגלילה,
+  // ובכרום בטלפון שורת הכתובת מופיעה לרגע והתפריט התחתון "יורד".
+  const contentRef = useRef<HTMLDivElement>(null);
+  const hold = useCallback(() => {
+    const w = listRef.current;
+    if (!w) return;
+    const h = Math.ceil(w.getBoundingClientRect().height);
+    if (h > (parseFloat(w.style.minHeight) || 0)) w.style.minHeight = `${h}px`;
   }, []);
-  useEffect(() => { setPad(0); }, [filter, query]);
+  useEffect(() => { if (listRef.current) listRef.current.style.minHeight = ''; }, [filter, query]);
   useEffect(() => {
-    // מה שכבר מתחת למסך — אפשר להוריד (זה לא מזיז שום דבר שרואים)
     const trim = () => {
-      const sp = spacerRef.current;
-      if (!sp || !pad.current) return;
-      setPad(Math.min(pad.current, Math.ceil(window.innerHeight - sp.getBoundingClientRect().top)));
+      const w = listRef.current, c = contentRef.current;
+      const min = w ? parseFloat(w.style.minHeight) || 0 : 0;
+      if (!w || !c || !min) return;
+      const need = Math.ceil(Math.max(c.getBoundingClientRect().height, window.innerHeight - w.getBoundingClientRect().top));
+      if (need < min) w.style.minHeight = need <= c.getBoundingClientRect().height ? '' : `${need}px`;
     };
     window.addEventListener('scroll', trim, { passive: true });
     return () => window.removeEventListener('scroll', trim);
@@ -402,12 +401,12 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
         setTimeout(() => {
           const e = rv.entries.get(id);
           const out = !!e && filter.size > 0 && !filter.has(columnOf(e.status));
-          if (out) { reserve(id); setLingerPhase(id, 'leave'); } else { lingerTimers.current.delete(id); setLingerPhase(id, null); }
+          if (out) { hold(); setLingerPhase(id, 'leave'); } else { lingerTimers.current.delete(id); setLingerPhase(id, null); }
         }, INCOMING_MS),
         setTimeout(() => { lingerTimers.current.delete(id); setLingerPhase(id, null); }, INCOMING_MS + LEAVE_MS + 40),
       ]);
     }
-  }, [rv.incoming, rv.entries, filter, setLingerPhase, stopLinger, reserve]);
+  }, [rv.incoming, rv.entries, filter, setLingerPhase, stopLinger, hold]);
 
   // שורה (או כותרת אות) שיוצאת: האנימציה מתחילה מהגובה האמיתי שלה — בלי "קפיצה" בסוף
   useLayoutEffect(() => {
@@ -450,12 +449,13 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
   // בלי הודעה קופצת על כל סימון — טעות מתקנים בלחיצה על הכפתור הנכון
   const setStatus = (e: Entry, s: Status, _silent = false) => {
     if (e.status === s) return;
+    hold();
     rv.mark(e.id, s);
     stopLinger(e.id);
     if (filter.size && !filter.has(columnOf(s))) {
       setLingerPhase(e.id, 'stay');
       lingerTimers.current.set(e.id, [
-        setTimeout(() => { reserve(e.id); setLingerPhase(e.id, 'leave'); }, 380),
+        setTimeout(() => { hold(); setLingerPhase(e.id, 'leave'); }, 380),
         setTimeout(() => { lingerTimers.current.delete(e.id); setLingerPhase(e.id, null); }, 380 + LEAVE_MS + 40),
       ]);
     } else if (linger.has(e.id)) {
@@ -514,6 +514,7 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
   return (
     <div ref={listRef} className={'list-wrap' + (groups.length >= 4 ? ' has-alpha' : '')}>
       <AlphaIndex letters={groups.map((g) => g[0])} left={left} />
+      <div ref={contentRef}>
       {groups.map(([letter, items]) => {
         const n = left.get(letter) || 0;
         return (
@@ -533,7 +534,7 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
       {!real && noAnswer.length > 0 && filter.size === 0 && !query && (
         <div className="bulk"><button className="btn ghost" onClick={bulk}>סמן את כל מי שלא ענה כנוכח ({noAnswer.length})</button></div>
       )}
-      <div ref={spacerRef} aria-hidden="true" />
+      </div>
     </div>
   );
 }
