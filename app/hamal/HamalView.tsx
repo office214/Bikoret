@@ -106,19 +106,20 @@ export default function HamalView() {
 
   return (
     <div className="hamal">
-      <header className="hamal-top">
+      {/* כותרת + אחוזים — פס אחד שנעוץ למעלה מההתחלה, ופס האותיות מתחיל תמיד מתחתיו */}
+      <header className="hamal-top hamal-stick" ref={stickRef}>
         <h1>חמ״ל ביקורת אמת</h1>
         <p className="hamal-sub">{data.review.date} · {data.review.time} · שלום {me.name}</p>
-        {data.test && <p className="hamal-test">מצב בדיקה — כניסה למנהלים בלבד</p>}
-        <p className="hamal-how">לוחצים על הטלפון ומתקשרים. כולם רואים שאתה מטפל בו — ואחרי השיחה מעדכנים מה הוא אמר.</p>
-      </header>
-      <div className="hamal-stick" ref={stickRef}>
         <div className="hamal-count">
           <b>{data.list.length}</b><span>עוד לא הגיעו</span>
           {coming > 0 && <em>{coming} בדרך</em>}
         </div>
         <AttendanceTrack reviewId={data.review.id} present={present} total={total} loaded />
         {passed && <p className="hamal-pass">🎉 עברנו את ה-85%! ממשיכים עד האחרון</p>}
+      </header>
+      <div className={'hamal-intro' + (groups.length >= 4 ? ' has-alpha' : '')}>
+        {data.test && <p className="hamal-test">מצב בדיקה — כניסה למנהלים בלבד</p>}
+        <p className="hamal-how">לוחצים על הטלפון ומתקשרים. כולם רואים שאתה מטפל בו — ואחרי השיחה מעדכנים מה הוא אמר.</p>
       </div>
       {err && <p className="hamal-err">{err}</p>}
       {!data.list.length ? <p className="hamal-done">✓ כולם נמצאו. תודה!</p> : (
