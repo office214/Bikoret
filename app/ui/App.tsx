@@ -339,7 +339,7 @@ function Shell({ user }: { user: User }) {
         {tab === 'review' && rv.loaded && !rv.review && <Home rv={rv} />}
         {tab === 'review' && <ReviewList rv={rv} filter={shown} query={query} smsWait={rp.waitIds} onSms={openReplies} />}
         {tab === 'review' && rv.review && <RepliesButton rp={rp} onOpen={() => openReplies()} />}
-        {repOpen && rv.review && <RepliesSheet rp={rp} real={isReal(rv.review)} focus={repOpen.focus} onClose={closeReplies} />}
+        {repOpen && rv.review && <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies} />}
         {tab === 'history' && <HistoryView admin={user.admin} />}
         {tab === 'print' && <PrintView />}
         {tab === 'admin' && <AdminView user={user} rv={rv} counts={counts} goReview={() => go('review')} />}

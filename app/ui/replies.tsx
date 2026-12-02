@@ -95,9 +95,11 @@ export function RepliesButton({ rp, onOpen }: { rp: RepliesState; onOpen: () => 
 }
 
 /** החלונית: כל הכרטיסיות אחת אחרי השנייה; כרטיסייה שטופלה נעלמת, וכשנגמרות — החלונית נסגרת */
-export function RepliesSheet({ rp, real, focus, onClose }: { rp: RepliesState; real: boolean; focus?: string; onClose: () => void }) {
+export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; cols: readonly string[]; focus?: string; onClose: () => void }) {
   const { waiting, busy, resolve } = rp;
-  const opts = real ? ['נוכח', 'חסר'] : ['בישוב', 'חסר', 'נוכח'];
+  // אותם כפתורים, באותו סדר ובאותה צורה כמו בשורת התלמיד ("לא ענה" — זה בדיוק המצב שממנו יוצאים)
+  const opts = cols.filter((s) => s !== 'לא ענה');
+  const real = !cols.includes('לא ענה');
   const [seen] = useState(() => waiting.length);
   useEffect(() => { if (seen && !waiting.length) onClose(); }, [waiting.length, seen, onClose]);
   useEffect(() => {
@@ -125,11 +127,16 @@ export function RepliesSheet({ rp, real, focus, onClose }: { rp: RepliesState; r
                 <span className="reply-at">{hhmm(r.at)}</span>
               </p>
               <p className="reply-text">&quot;{r.text || '(הודעה ריקה)'}&quot;</p>
-              <div className="reply-a">
-                {r.result === 'unclear' && opts.map((s) => (
-                  <button key={s} className="btn" disabled={!!busy} onClick={() => resolve(r, s)}>{s}</button>
-                ))}
-                <button className="btn ghost" disabled={!!busy} onClick={() => resolve(r, null)}>התעלם</button>
+              <div className="reply-a rep-a">
+                <button className="btn ghost rep-skip" disabled={!!busy} onClick={() => resolve(r, null)}>התעלם</button>
+                {r.result === 'unclear' && (
+                  <div className="seg" role="group" aria-label={`סימון ${r.student}`}>
+                    {opts.map((s) => (
+                      <button key={s} role="radio" aria-checked={r.prev_status === s} className={real && s === 'חסר' ? 'na' : undefined}
+                        disabled={!!busy} onClick={() => resolve(r, s)}>{s}</button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           ))}
