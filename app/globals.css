@@ -857,3 +857,38 @@ nav.tabs { border-top: 0; box-shadow: 0 -8px 24px -18px rgba(30, 58, 95, .4); }
 .ic { width: 26px; height: 26px; display: inline-flex; align-items: center; justify-content: center; flex: none; border-radius: 10px; }
 .ic.wa { color: #1DA851; background: #E1F5E7; }
 .ic.sms { color: #6F4BD8; background: #EFE9FC; }
+
+/* מסך ראש הישיבה: מעבר בין טבלת הביקורות לרצפים */
+.rosh-mode { display: inline-flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--sand); margin: 4px 0 10px; }
+.rosh-mode button { border: 0; background: none; font: inherit; font-weight: 700; color: var(--muted); padding: 6px 18px; border-radius: 999px; cursor: pointer; }
+.rosh-mode button[aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 4px rgb(0 0 0 / .12); }
+
+/* רצפים */
+.streak { max-width: 760px; margin: 0 auto; padding: 4px 0 24px; }
+.streak .rcard-tabs { padding: 8px 12px 10px; }
+.streak-list { list-style: none; margin: 0; padding: 0 12px; display: grid; gap: 6px; }
+.streak-list li { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-radius: 14px; background: var(--surface); box-shadow: var(--shadow); }
+.streak-list li.empty-li { justify-content: center; color: var(--muted); box-shadow: none; background: none; padding: 24px; }
+.sname-wrap { display: grid; flex: 1; min-width: 0; }
+.sname-wrap .sname { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: inherit; cursor: pointer; text-align: start; }
+.sname-wrap .sname:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+.sname-wrap small { font-size: .78em; }
+.sbadge { flex: none; width: 46px; height: 46px; border-radius: 12px; display: grid; place-content: center; text-align: center; line-height: 1; background: var(--sand); color: var(--text); }
+.sbadge b { font-size: 1.2em; }
+.sbadge small { font-size: .62em; font-weight: 600; opacity: .8; }
+.sbadge.b2 { background: #FFF3C4; color: #7A5B00; }
+.sbadge.b3 { background: #FFDDB8; color: #8A4100; }
+.sbadge.b4 { background: #FAD2CD; color: #A3231A; }
+.sbadge.g2 { background: #E3F4E6; color: #2B6B3A; }
+.sbadge.g3 { background: #C9ECD0; color: #1F5A2E; }
+.sbadge.g4 { background: #1E9E4A; color: #fff; }
+.sdots { display: inline-flex; gap: 3px; flex: none; }
+.sdots i, .sdots-key i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; background: #CBD3DC; }
+.sdots-key { padding: 10px 14px 0; line-height: 1.9; }
+.sdots-key i { margin: 0 6px 0 2px; vertical-align: -1px; }
+.sdots i.p, .sdots-key i.p { background: #2FA55A; }
+.sdots i.b, .sdots-key i.b { background: #3B82D6; }
+.sdots i.c, .sdots-key i.c { background: #D93025; }
+.sdots i.l, .sdots-key i.l { background: #F29900; }
+.sdots i.n, .sdots-key i.n { background: #8E6CCF; }
+@media (max-width: 420px) { .sdots i { width: 7px; height: 7px; } .sdots { gap: 2px; } }

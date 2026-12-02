@@ -13,7 +13,7 @@ export async function GET(req: Request, { params }: Ctx) {
     // המסך של ראש הישיבה מתרענן כל שתי דקות — הזדמנות לשלוח תזכורות שהגיע זמנן
     await sendDueReminders().catch(() => 0);
     const n = new URL(req.url).searchParams.get('n') || '3';
-    const data = await roshData(n === 'zman' ? 'zman' : Number(n) || 3);
+    const data = await roshData(n === 'zman' || n === 'streak' ? n : Number(n) || 3);
     return NextResponse.json(data, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     console.error(e);

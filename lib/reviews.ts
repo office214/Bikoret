@@ -504,12 +504,15 @@ async function zmanReviews() {
 }
 
 /** מסך ראש הישיבה: N הביקורות האחרונות, או כל הביקורות מתחילת הזמן הנוכחי (בבין הזמנים — הזמן האחרון) */
-export async function roshData(sel: number | 'zman') {
+export async function roshData(sel: number | 'zman' | 'streak') {
   await ensureSequential();
   const sql = await db();
   let reviews;
   let zman = '';
-  if (sel === 'zman') {
+  if (sel === 'streak') {
+    // רצפים: 30 הביקורות האחרונות, בלי ביקורות שנסגרו במצב בדיקה
+    reviews = await sql`select ${sql.unsafe(REVIEW_COLS)} from reviews where status = 'closed' and not coalesce(test, false) order by number desc limit 30`;
+  } else if (sel === 'zman') {
     ({ reviews, zman } = await zmanReviews());
   } else {
     reviews = await sql`select ${sql.unsafe(REVIEW_COLS)} from reviews where status = 'closed' order by number desc limit ${Math.min(Math.max(sel, 1), 10)}`;
