@@ -7,8 +7,14 @@ import { getSetting, setSetting } from './secure';
  */
 
 const KEY = 'gemini_key';
-/** לפי הסדר; אם דגם עמוס (503/429) או לא קיים (404) — עוברים לבא */
-const MODELS = ['gemini-flash-latest', 'gemini-2.5-flash', 'gemini-flash-lite-latest', 'gemini-2.5-flash-lite'];
+/**
+ * לפי הסדר; אם דגם עמוס (503/429) או לא קיים (404) — עוברים לבא.
+ * קודם דגמי 2.5 בלי "חשיבה" (תשובה תוך שנייה-שתיים): הכינוי gemini-flash-latest עבר לדגם חושב
+ * שלפעמים לוקח יותר מ-9 שניות — ואז אפליקציית הטלפון מוותרת לפני שהשרת עונה, וההודעה לא נקלטת.
+ */
+const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
+/** כל הניסיונות יחד — כדי שהשרת יענה לטלפון בזמן (האפליקציה מחכה 12 שניות) */
+const BUDGET_MS = 7000;
 const BUSY = [404, 429, 500, 503];
 
 export async function geminiKey(): Promise<string> {
@@ -89,10 +95,15 @@ export async function aiReply(text: string, keyOverride?: string): Promise<AiRep
       },
     },
   };
+  const end = Date.now() + BUDGET_MS;
   for (const model of MODELS) {
+    const left = end - Date.now();
+    if (left < 1500) break;                                   // נגמר הזמן — ממשיכים בלי Gemini (לפי הכללים / לאישור המזכירות)
+    const noThink = model.startsWith('gemini-2.5');
+    const b = noThink ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingBudget: 0 } } } : body;
     try {
-      const r = await gfetch(model, key, body);
-      if (BUSY.includes(r.status)) continue;                // הדגם עמוס / לא זמין — מנסים את הבא
+      const r = await gfetch(model, key, b, left);
+      if (BUSY.includes(r.status) || (noThink && r.status === 400)) continue;   // הדגם עמוס / לא זמין — מנסים את הבא
       if (!r.ok) { console.warn('[gemini]', model, r.status, (await r.text()).slice(0, 200)); return null; }
       const j = await r.json();
       const out = JSON.parse(j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');

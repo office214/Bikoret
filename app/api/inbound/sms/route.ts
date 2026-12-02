@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { handleInbound, inboundKey, openWindow } from '@/lib/inbound';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 30;
 
 /*
  * כאן אפליקציית ההעברה בטלפון של המזכירות שולחת כל SMS נכנס.
