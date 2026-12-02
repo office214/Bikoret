@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { HttpError } from '@/lib/http';
-import { HAMAL_COOKIE, hamalAct, hamalList, hamalAdminLogin, hamalLogin, hamalTest, hamalUser } from '@/lib/hamal';
+import { HAMAL_COOKIE, hamalAct, hamalList, hamalAdminLogin, hamalLogin, hamalStats, hamalTest, hamalUser } from '@/lib/hamal';
 
 export const dynamic = 'force-dynamic';
 
@@ -16,7 +16,7 @@ export async function GET() {
   try {
     const u = await hamalUser();
     if (!u) return json({ in: false, test: await hamalTest() });
-    return json({ in: true, test: await hamalTest(), me: { id: u.sid, name: u.name }, review: { time: u.review.time, date: u.review.date_heb }, list: await hamalList(u.rid) });
+    return json({ in: true, test: await hamalTest(), me: { id: u.sid, name: u.name }, review: { id: u.rid, time: u.review.time, date: u.review.date_heb }, stats: await hamalStats(u.rid), list: await hamalList(u.rid) });
   } catch (e) { return fail(e); }
 }
 

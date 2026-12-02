@@ -121,6 +121,16 @@ export async function hamalList(reviewId: number) {
   }));
 }
 
+/** כמה נוכחים מתוך כולם — לאחוז הנוכחות בחמ"ל (נוכח / בישוב / מילואים / אשפוז / חתונה, כמו באפליקציה) */
+export async function hamalStats(reviewId: number) {
+  const sql = await db();
+  const [r] = await sql`
+    select count(*)::int as total,
+      count(*) filter (where status in ('נוכח', 'בישוב', 'מילואים', 'אשפוז', 'חתונה'))::int as present
+    from entries where review_id = ${reviewId}`;
+  return { total: r.total as number, present: r.present as number };
+}
+
 /** עדכוני החמ"ל לביקורת (לאפליקציה של המזכירות) */
 export async function hamalCalls(reviewId: number) {
   const sql = await db();

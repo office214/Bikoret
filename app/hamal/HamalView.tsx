@@ -1,18 +1,19 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AlphaIndex, AttendanceTrack } from '../ui/track';
 
 type Call = { by: string; byId: string; state: string; note: string; busy: boolean; ago: number };
 type Row = { id: string; name: string; phone: string; note: string; call: Call | null };
-type Data = { in: false; test?: boolean } | { in: true; test?: boolean; me: { id: string; name: string }; review: { time: string; date: string }; list: Row[] };
+type Data = { in: false; test?: boolean } | { in: true; test?: boolean; me: { id: string; name: string }; review: { id: number; time: string; date: string }; stats: { total: number; present: number }; list: Row[] };
 
 const STATES: [string, string][] = [['coming', 'בדרך / תכף מגיע'], ['noanswer', 'לא ענה לטלפון'], ['bishuv', 'בישוב, לא מגיע'], ['away', 'מחוץ לישוב']];
 const LABEL: Record<string, string> = { calling: 'מתקשר אליו עכשיו', coming: 'בדרך / תכף מגיע', noanswer: 'לא ענה לטלפון', bishuv: 'בישוב, לא מגיע', away: 'מחוץ לישוב', other: '' };
 const PENDING = 'bk_hamal_call';
 
+const letterOf = (name: string) => name.trim().charAt(0);
+const handled = (r: Row) => !!r.call && (r.call.busy || ['coming', 'bishuv', 'away', 'other'].includes(r.call.state));
 const ago = (s: number) => (s < 60 ? 'עכשיו' : s < 3600 ? `לפני ${Math.round(s / 60)} דק׳` : `לפני ${Math.round(s / 3600)} שע׳`);
-// סדר: קודם מי שעוד אף אחד לא טיפל בו, אחר כך מי שלא ענה לטלפון, מי שמתקשרים אליו עכשיו, ובסוף מי שבדרך / עודכן
-const rank = (r: Row) => !r.call || (r.call.state === 'calling' && !r.call.busy) ? 0 : r.call.state === 'noanswer' ? 1 : r.call.busy ? 2 : r.call.state === 'coming' ? 4 : 3;
 
 async function post(body: object) {
   const r = await fetch('/api/hamal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -65,6 +66,19 @@ export default function HamalView() {
 
   const say = (m: string) => { setFlash(m); setTimeout(() => setFlash(''), 2600); };
 
+  // הפס הנעוץ למעלה (אחוזים) — גובהו נכנס ל---hdr, כדי שפס האותיות ידלג לקטע הנכון
+  const stickRef = useRef<HTMLDivElement>(null);
+  const isIn = !!data?.in;
+  useEffect(() => {
+    const el = stickRef.current;
+    if (!el) return;
+    const set = () => document.documentElement.style.setProperty('--hdr', `${el.offsetHeight}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [isIn]);
+
   if (!data) return <div className="hamal"><p className="loading">{err || 'טוען…'}</p></div>;
   if (!data.in && data.test) return <AdminLogin onIn={load} />;
   if (!data.in) return <Login onIn={load} />;
@@ -76,8 +90,19 @@ export default function HamalView() {
     try { sessionStorage.setItem(PENDING, JSON.stringify({ id: r.id, name: r.name, at: Date.now() })); } catch {}
     window.location.href = `tel:${r.phone}`;
   };
-  const list = [...data.list].sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'he'));
   const coming = data.list.filter((r) => r.call?.state === 'coming').length;
+  const { total, present } = data.stats;
+  const passed = total > 0 && present / total >= 0.85;
+  // לפי א-ב, בקבוצות לפי האות (כמו בביקורת) — עם פס אותיות בצד
+  const sorted = [...data.list].sort((a, b) => a.name.localeCompare(b.name, 'he'));
+  const groups: [string, Row[]][] = [];
+  for (const r of sorted) {
+    const l = letterOf(r.name);
+    if (!groups.length || groups[groups.length - 1][0] !== l) groups.push([l, []]);
+    groups[groups.length - 1][1].push(r);
+  }
+  const left = new Map<string, number>();
+  for (const r of data.list) left.set(letterOf(r.name), (left.get(letterOf(r.name)) || 0) + (handled(r) ? 0 : 1));
 
   return (
     <div className="hamal">
@@ -85,36 +110,48 @@ export default function HamalView() {
         <h1>חמ״ל ביקורת אמת</h1>
         <p className="hamal-sub">{data.review.date} · {data.review.time} · שלום {me.name}</p>
         {data.test && <p className="hamal-test">מצב בדיקה — כניסה למנהלים בלבד</p>}
+        <p className="hamal-how">לוחצים על הטלפון ומתקשרים. כולם רואים שאתה מטפל בו — ואחרי השיחה מעדכנים מה הוא אמר.</p>
+      </header>
+      <div className="hamal-stick" ref={stickRef}>
         <div className="hamal-count">
           <b>{data.list.length}</b><span>עוד לא הגיעו</span>
           {coming > 0 && <em>{coming} בדרך</em>}
         </div>
-        <p className="hamal-how">לוחצים על הטלפון ומתקשרים. כולם רואים שאתה מטפל בו — ואחרי השיחה מעדכנים מה הוא אמר.</p>
-      </header>
+        <AttendanceTrack reviewId={data.review.id} present={present} total={total} loaded />
+        {passed && <p className="hamal-pass">🎉 עברנו את ה-85%! ממשיכים עד האחרון</p>}
+      </div>
       {err && <p className="hamal-err">{err}</p>}
-      {!list.length ? <p className="hamal-done">✓ כולם נמצאו. תודה!</p> : (
-        <ul className="hamal-list">
-          {list.map((r) => {
-            const c = r.call;
-            const mine = c?.byId === me.id;
-            const line = !c ? '' : c.busy ? `${mine ? 'אתה' : c.by} מתקשר אליו עכשיו`
-              : c.state === 'calling' ? `${mine ? 'התקשרת' : `${c.by} התקשר`} ${ago(c.ago)}`
-              : `${LABEL[c.state] || ''}${c.note ? `${LABEL[c.state] ? ' — ' : ''}${c.note}` : ''} · ${mine ? 'עדכנת' : c.by} ${ago(c.ago)}`;
-            return (
-              <li key={r.id} className={'hrow' + (c ? ' s-' + (c.busy ? 'busy' : c.state) : '')}>
-                <div className="hname">
-                  <b>{r.name}</b>
-                  {r.note && <small className="hnote">{r.note}</small>}
-                  {line && <small className="hcall">{line}</small>}
-                </div>
-                <button className="hupd" onClick={() => setReport(r)} aria-label={`עדכון על ${r.name}`}>עדכון</button>
-                {r.phone
-                  ? <button className="hphone" onClick={() => call(r)} aria-label={`התקשרות ל${r.name}`}><PhoneIcon /></button>
-                  : <span className="hnophone">אין מספר</span>}
-              </li>
-            );
-          })}
-        </ul>
+      {!data.list.length ? <p className="hamal-done">✓ כולם נמצאו. תודה!</p> : (
+        <div className={'hamal-groups' + (groups.length >= 4 ? ' has-alpha' : '')}>
+          <AlphaIndex letters={groups.map((g) => g[0])} left={left} />
+          {groups.map(([letter, items]) => (
+            <section key={letter} data-letter={letter} aria-label={`אות ${letter}`}>
+              <h3 className="hletter">{letter}</h3>
+              <ul className="hamal-list">
+                {items.map((r) => {
+                  const c = r.call;
+                  const mine = c?.byId === me.id;
+                  const line = !c ? '' : c.busy ? `${mine ? 'אתה' : c.by} מתקשר אליו עכשיו`
+                    : c.state === 'calling' ? `${mine ? 'התקשרת' : `${c.by} התקשר`} ${ago(c.ago)}`
+                    : `${LABEL[c.state] || ''}${c.note ? `${LABEL[c.state] ? ' — ' : ''}${c.note}` : ''} · ${mine ? 'עדכנת' : c.by} ${ago(c.ago)}`;
+                  return (
+                    <li key={r.id} className={'hrow' + (c ? ' s-' + (c.busy ? 'busy' : c.state) : '')}>
+                      <div className="hname">
+                        <b>{r.name}</b>
+                        {r.note && <small className="hnote">{r.note}</small>}
+                        {line && <small className="hcall">{line}</small>}
+                      </div>
+                      <button className="hupd" onClick={() => setReport(r)} aria-label={`עדכון על ${r.name}`}>עדכון</button>
+                      {r.phone
+                        ? <button className="hphone" onClick={() => call(r)} aria-label={`התקשרות ל${r.name}`}><PhoneIcon /></button>
+                        : <span className="hnophone">אין מספר</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          ))}
+        </div>
       )}
       <button className="hamal-out" onClick={async () => { await post({ action: 'logout' }).catch(() => {}); load(); }}>יציאה</button>
       {report && <Report row={report} onClose={async (saved) => {
