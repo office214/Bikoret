@@ -41,8 +41,8 @@ export function parseReply(raw: string): 'בישוב' | 'חסר' | null {
   if (!t) return null;
   if (/^[1١]$/.test(t)) return 'בישוב';
   if (/^[2٢]$/.test(t)) return 'חסר';
-  const out = /(מחוץ ל?ה?ישוב|מחוץ|בחוץ|לא ב?ה?ישוב|אינני ב?ישוב|אני לא בישוב|off campus|off|outside|not on campus|out of (the )?(campus|yishuv|town))/.test(t);
-  const inn = /(ב?ה?ישוב|on campus|in (the )?(campus|yishuv|town))/.test(t);
+  const out = /(מחוץ ל?ה?ישוב|מחוץ|בחוץ|לא ב?ה?ישוב|לא בה?ישיבה|אינני ב?ישוב|אני לא בישוב|off campus|off|outside|not on campus|out of (the )?(campus|yishuv|town))/.test(t);
+  const inn = /(ב?ה?ישוב|בה?ישיבה|on campus|in (the )?(campus|yishuv|town))/.test(t);
   if (out) return 'חסר';
   if (inn) return 'בישוב';
   // רק ספרה אחת בתחילת ההודעה ("1 תודה", "2.")
