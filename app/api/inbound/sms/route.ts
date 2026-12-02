@@ -1,9 +1,9 @@
 import { timingSafeEqual } from 'crypto';
-import { NextResponse } from 'next/server';
-import { handleInbound, inboundKey, openWindow } from '@/lib/inbound';
+import { after, NextResponse } from 'next/server';
+import { handleInbound, inboundKey, openWindow, retryAi } from '@/lib/inbound';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 30;
+export const maxDuration = 60; // כולל ניסיונות חוזרים ל-Gemini ברקע (after), אחרי שהטלפון כבר קיבל תשובה
 
 /*
  * כאן אפליקציית ההעברה בטלפון של המזכירות שולחת כל SMS נכנס.
@@ -38,6 +38,7 @@ export async function POST(req: Request) {
   if (!from && !name) return NextResponse.json({ ok: false, error: 'חסר שולח' }, { status: 400 });
   try {
     const r = await handleInbound(from, text, { channel, name });
+    if (r.retryId) { const id = r.retryId; after(() => retryAi(id).catch((e) => console.warn('[inbound-retry]', e))); }
     return NextResponse.json({ ok: true, result: r.result });
   } catch (e) {
     console.error('[inbound-sms]', e);

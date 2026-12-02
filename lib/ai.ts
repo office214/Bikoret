@@ -14,8 +14,8 @@ const KEY = 'gemini_key';
  * דגמי 3 ומעלה: thinkingLevel; דגמי 2.5: thinkingBudget. הכינויים ‎-latest‏ — מנסים thinkingLevel, ואם נדחה — בלי.
  */
 type Think = { thinkingLevel: string } | { thinkingBudget: number } | null;
-const MODELS: { model: string; think: Think }[] = [
-  { model: 'gemini-flash-latest', think: { thinkingLevel: 'low' } },   // הדגם הזה לא מקבל minimal
+const MODELS: { model: string; think: Think; cap?: number }[] = [
+  { model: 'gemini-flash-latest', think: { thinkingLevel: 'low' }, cap: 3500 },   // הדגם הזה לא מקבל minimal; לפעמים איטי — לא מחכים לו יותר מדי
   { model: 'gemini-flash-lite-latest', think: { thinkingLevel: 'minimal' } },
   { model: 'gemini-2.5-flash', think: { thinkingBudget: 0 } },
   { model: 'gemini-2.5-flash-lite', think: { thinkingBudget: 0 } },
@@ -60,6 +60,11 @@ const PROMPT = `אתה עוזר למזכירות של ישיבה גבוהה שנ
 - התשובה נקבעת לפי ה*מקום* שבו התלמיד היה, לא לפי האם הוא "צדק" או קיבל אישור. אין לך תפקיד לשפוט.
 - התשובות מגיעות לראש הישיבה, לכן ההערה צריכה להיות עניינית ומכובדת.
 - תלמיד יכול לשלוח כמה הודעות; כל הודעה נבחנת לבד, וההודעה האחרונה קובעת. אם בהודעה עצמה הוא מתקן את עצמו ("טעות, אני בחוץ") — הקובע הוא מה שכתב בסוף.
+
+## המקום
+- הישיבה נמצאת ביישוב מצפה יריחו (ליד ירושלים). "היישוב" = מצפה יריחו.
+- כל עיר או יישוב אחר בארץ (ירושלים, בני ברק, טבריה, צפת, בית שמש, מעלה אדומים, כפר אדומים, קיבוץ כלשהו וכו') ובחו"ל — מחוץ ליישוב, כלומר "חסר". יוצא מן הכלל רק כלל 15 הדקות למטה, כשהוא כתוב במפורש.
+- גם אם אינך מכיר את שם המקום — אם ברור שזה מקום אחר ולא מצפה יריחו, זה "חסר".
 
 ## הסטטוסים
 ### "בישוב" — לא בבית המדרש, אבל בתוך היישוב או ממש קרוב
@@ -124,6 +129,10 @@ const PROMPT = `אתה עוזר למזכירות של ישיבה גבוהה שנ
 "הלכתי לרופא שיניים כואב לי נורא" ← חסר, note: "סיבה רפואית"
 "יצאתי באישור של המשגיח לסידורים" ← חסר, note: "יצא באישור המשגיח"
 "במילואים" ← חסר, note: "במילואים"
+"תקשיב אני בברית פה בטבריה וזה מזה מרגש." ← חסר, note: "בברית בטבריה"
+"אני בירושלים" ← חסר, note: "בירושלים"
+"בכפר אדומים אצל דודה" ← חסר, note: "אצל קרובי משפחה"
+"נתקעתי במעלה אדומים, אין טרמפים" ← חסר, note: "נתקע במעלה אדומים"
 "וואי בסוף יש לי יציאת חירום ולא אוכל להגיע" ← חסר, note: "יציאת חירום"
 "לא אספיק להגיע, סליחה" ← חסר, note: ""
 "הייתי בדרך אבל הטרמפ נתקע, לא אגיע" ← חסר, note: "נתקע בדרך"
@@ -152,13 +161,13 @@ export async function aiReply(text: string, keyOverride?: string): Promise<AiRep
   };
   const end = Date.now() + BUDGET_MS;
   const withThink = (t: Think) => (t ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: t } } : body);
-  for (const { model, think } of MODELS) {
+  for (const { model, think, cap } of MODELS) {
     let t: Think = think;
     for (let tries = 0; tries < 2; tries++) {
       const left = end - Date.now();
       if (left < 1500) return null;                         // נגמר הזמן — ממשיכים בלי Gemini (לפי הכללים / לאישור המזכירות)
       try {
-        const r = await gfetch(model, key, withThink(t), Math.min(left, PER_MODEL_MS));
+        const r = await gfetch(model, key, withThink(t), Math.min(left, cap ?? PER_MODEL_MS));
         if (r.ok) {
           const j = await r.json();
           const out = JSON.parse(j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');

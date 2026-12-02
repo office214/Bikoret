@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto';
 import { db, audit } from './db';
 import { getSetting, setSetting } from './secure';
-import { aiReply } from './ai';
+import { aiReply, geminiKey } from './ai';
 
 /*
  * קליטת תשובות SMS של תלמידים.
@@ -41,7 +41,7 @@ export function parseReply(raw: string): 'בישוב' | 'חסר' | null {
   if (!t) return null;
   if (/^[1١]$/.test(t)) return 'בישוב';
   if (/^[2٢]$/.test(t)) return 'חסר';
-  const out = /(לא (אוכל|יכול|יוכל|אצליח|מצליח|אספיק|מספיק) להגיע|לא אגיע|לא מגיע|לא אבוא|לא בא|מחוץ ל?ה?ישוב|מחוץ|בחוץ|לא ב?ה?ישוב|לא בה?ישיבה|אינני ב?ישוב|אני לא בישוב|off campus|off|outside|not on campus|out of (the )?(campus|yishuv|town))/.test(t);
+  const out = /(לא (אוכל|יכול|יוכל|אצליח|מצליח|אספיק|מספיק) להגיע|ב ?(ירושלים|בני ברק|טבריה|צפת|חיפה|תל אביב|בית שמש|מודיעין|פתח תקו?וה|אשדוד|נתניה|רמת גן|ביתר|אלעד|חברון|באר שבע|רחובות|ראשון|הרצליה|כפר סבא|רעננה|עפולה|אילת|קרית|מעלה אדומים|חו ל)|ב ?(ברית|חתונה|בר מצו?וה|הלו?ויה|שבע ברכות|בית חולים|קופת חולים|מילואים|צבא|טסט)|אצל ה?הורים|נסעתי|הביתה|באוטובוס|ברכבת|לא אגיע|לא מגיע|לא אבוא|לא בא|מחוץ ל?ה?ישוב|מחוץ|בחוץ|לא ב?ה?ישוב|לא בה?ישיבה|אינני ב?ישוב|אני לא בישוב|off campus|off|outside|not on campus|out of (the )?(campus|yishuv|town))/.test(t);
   const inn = /(ב?ה?ישוב|בה?ישיבה|on campus|in (the )?(campus|yishuv|town))/.test(t);
   // קרוב ובדרך ("עוד רגע מגיע", "תכף בביהמ\"ד", "הגעתי") — בישוב. בכוונה בלי "בדרך לישיבה": זה יכול להיות גם מעיר אחרת.
   const near = /((עוד )?רגע|תכף|כבר|מיד|עכשיו) ?(מגיע|אגיע|בא|שם|נכנס|ב ?ביהמ|ב ?בית ה?מדרש)|הגעתי|בדרך ל ?(ביהמ|בית ה?מדרש)|ליד ה?(ישיבה|ביהמ|בית ה?מדרש)/.test(t);
@@ -143,7 +143,7 @@ const words = (s: string) => String(s || '').replace(/[^\u05D0-\u05EAa-zA-Z0-9\s
  * הודעה נכנסת אחת (SMS, או וואטסאפ מתוך ההתראות בטלפון): נשמרת, ואם אפשר — מסמנת את התלמיד.
  * בוואטסאפ, כשהשולח שמור באנשי הקשר, מגיע לפעמים רק השם — אז מזהים לפי שם התלמיד בביקורת הפתוחה.
  */
-export async function handleInbound(fromRaw: string, text: string, opts: { channel?: string; name?: string } = {}): Promise<{ result: Result; student?: string; status?: string }> {
+export async function handleInbound(fromRaw: string, text: string, opts: { channel?: string; name?: string } = {}): Promise<{ result: Result; student?: string; status?: string; retryId?: number }> {
   const channel = opts.channel === 'whatsapp' ? 'whatsapp' : 'sms';
   const byName = String(opts.name || '').trim().slice(0, 60);
   const sql = await db();
@@ -162,7 +162,8 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   const keepText = (result: Result) => (result === 'unknown' ? (parsed ? body : '') : body);
   const save = (result: Result, extra: { student_id?: string; student?: string; prev?: string } = {}) => sql`
     insert into sms_inbox (phone, text, review_id, student_id, student, parsed, result, prev_status, via, note, channel)
-    values (${from}, ${keepText(result)}, ${review.id}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null}, ${channel})`;
+    values (${from}, ${keepText(result)}, ${review.id}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null}, ${channel})
+    returning id`;
   const t9 = tail9(fromRaw);
   type M = { student_id: string; first_name: string; last_name: string; status: string; updated_by: string | null };
   let matches: M[] = t9.length === 9 ? await sql<M[]>`
@@ -190,11 +191,17 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   // כל השאר — Gemini מכריע (הכללים מחפשים מילים, ו"באוטובוס בדרך לישוב, עוד שעה" נראה להם "בישוב");
   // הכללים נשארים רק לגיבוי, אם Gemini לא ענה בזמן.
   const simple = /^\s*[12١٢]\s*[.!]?\s*$/.test(body) || (!!parsed && !note && body.replace(/\s+/g, ' ').trim().split(' ').length <= 3);
+  let aiFailed = false;
   if (changeable && !simple) {
     const ai = await aiReply(body).catch(() => null);
     if (ai) { parsed = ai.status; note = ai.status === 'חסר' ? ai.note : ''; via = 'ai'; }
+    else aiFailed = true;
   }
-  if (!parsed) { await save('unclear', { student_id: e.student_id, student: name, prev: e.status }); return { result: 'unclear', student: name }; }
+  if (!parsed) {
+    const [row] = await save('unclear', { student_id: e.student_id, student: name, prev: e.status });
+    // Gemini עמוס / חרג מהמכסה (למשל 20 תשובות בבת אחת) — מנסים שוב ברקע, אחרי שהטלפון כבר קיבל תשובה
+    return { result: 'unclear', student: name, retryId: aiFailed && row ? Number(row.id) : undefined };
+  }
   // מסמנים רק מי שעוד "לא ענה", או מי שסומן קודם מ-SMS (התלמיד תיקן את עצמו)
   const [u] = await sql`
     update entries set status = ${parsed}, note = ${parsed === 'חסר' ? note : ''}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
@@ -208,6 +215,37 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
     await sql`update sms_inbox set handled = true where review_id = ${review.id} and student_id = ${e.student_id} and result in ('unclear', 'multi') and not handled`;
   }
   return { result: u ? 'applied' : 'kept', student: name, status: parsed };
+}
+
+/**
+ * תשובה שנשמרה "לא ברורה" רק כי Gemini לא ענה בזמן (עומס / מכסה): עוד כמה ניסיונות ברקע.
+ * אם Gemini מבין — מסמנים את התלמיד (באותם תנאים כמו תמיד) והכרטיסייה יוצאת מ"ממתינות לאישור".
+ * אם המזכירות כבר טיפלה בכרטיסייה בינתיים — לא נוגעים.
+ */
+export async function retryAi(id: number) {
+  if (!(await geminiKey().catch(() => ''))) return;   // אין מפתח — אין למה לחכות
+  const sql = await db();
+  for (const wait of [5000, 12000, 25000]) {
+    await new Promise((r) => setTimeout(r, wait));
+    const [m] = await sql`select review_id, student_id, student, text, handled, result from sms_inbox where id = ${id}`;
+    if (!m || m.handled || m.result !== 'unclear' || !m.student_id) return;
+    const ai = await aiReply(String(m.text || '')).catch(() => null);
+    if (!ai) continue;                      // עדיין עמוס — ניסיון נוסף
+    if (!ai.status) return;                 // Gemini ענה: באמת לא ברור — נשאר למזכירות
+    const note = ai.status === 'חסר' ? ai.note : '';
+    const [u] = await sql`
+      update entries set status = ${ai.status}, note = ${note}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
+      where review_id = ${m.review_id} and student_id = ${m.student_id}
+        and (status = 'לא ענה' or (starts_with(coalesce(updated_by, ''), ${AUTO_BY}) and status in ('בישוב', 'חסר')))
+      returning status`;
+    await sql`update sms_inbox set result = ${u ? 'applied' : 'kept'}, parsed = ${ai.status}, via = 'ai', note = ${note || null}
+      where id = ${id} and not handled and result = 'unclear'`;
+    if (u) {
+      await audit(AUTO_BY, 'sms-reply-mark', { reviewId: m.review_id, student: m.student_id, status: ai.status, retry: true });
+      await sql`update sms_inbox set handled = true where review_id = ${m.review_id} and student_id = ${m.student_id} and id <> ${id} and result in ('unclear', 'multi') and not handled`;
+    }
+    return;
+  }
 }
 
 /** התשובות של הביקורת הפתוחה — לפס במסך הביקורת */
