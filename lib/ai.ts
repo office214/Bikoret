@@ -8,13 +8,22 @@ import { getSetting, setSetting } from './secure';
 
 const KEY = 'gemini_key';
 /**
- * לפי הסדר; אם דגם עמוס (503/429) או לא קיים (404) — עוברים לבא.
- * קודם דגמי 2.5 בלי "חשיבה" (תשובה תוך שנייה-שתיים): הכינוי gemini-flash-latest עבר לדגם חושב
- * שלפעמים לוקח יותר מ-9 שניות — ואז אפליקציית הטלפון מוותרת לפני שהשרת עונה, וההודעה לא נקלטת.
+ * לפי הסדר; אם דגם עמוס (503/429), לא קיים (404) או לא עונה בזמן — עוברים לבא.
+ * "חשיבה" כבויה / מינימלית: לשאלה כזו היא לא נחוצה, ובלעדיה התשובה מגיעה תוך שנייה-שתיים
+ * (עם חשיבה מלאה הדגם לפעמים לוקח יותר מ-9 שניות — ואז אפליקציית הטלפון מוותרת לפני שהשרת עונה).
+ * דגמי 3 ומעלה: thinkingLevel; דגמי 2.5: thinkingBudget. הכינויים ‎-latest‏ — מנסים thinkingLevel, ואם נדחה — בלי.
  */
-const MODELS = ['gemini-2.5-flash', 'gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-flash-lite-latest'];
+type Think = { thinkingLevel: string } | { thinkingBudget: number } | null;
+const MODELS: { model: string; think: Think }[] = [
+  { model: 'gemini-flash-latest', think: { thinkingLevel: 'minimal' } },
+  { model: 'gemini-flash-lite-latest', think: { thinkingLevel: 'minimal' } },
+  { model: 'gemini-2.5-flash', think: { thinkingBudget: 0 } },
+  { model: 'gemini-2.5-flash-lite', think: { thinkingBudget: 0 } },
+];
 /** כל הניסיונות יחד — כדי שהשרת יענה לטלפון בזמן (האפליקציה מחכה 12 שניות) */
-const BUDGET_MS = 7000;
+const BUDGET_MS = 8000;
+/** דגם אחד לא מקבל יותר מזה — שיישאר זמן לדגם הבא אם הוא תקוע */
+const PER_MODEL_MS = 4500;
 const BUSY = [404, 429, 500, 503];
 
 export async function geminiKey(): Promise<string> {
@@ -57,7 +66,8 @@ const PROMPT = `אתה עוזר למזכירות של ישיבה גבוהה שנ
 - כל מקום בשטח הישיבה שאינו בית המדרש: חדר, פנימייה, דירה, חדר אוכל, מטבח, חדר קפה, ספרייה, כיתה, שיעור, חברותא בחדר אחר, משרד, מקלחת, כביסה, חצר, מגרש, חדר כושר, מקווה.
 - כל מקום ביישוב: בית כנסת אחר / מניין ביישוב, מכולת, מרפאה ביישוב, אצל משפחה או רב ביישוב, עבודה או התנדבות ביישוב, ברחוב, בטרמפיאדה של היישוב, בשער / בכניסה.
 - ישן, נח, חולה בחדר, מתקלח, אוכל, עושה כביסה, מדבר בטלפון — כשהוא ביישוב/בישיבה (גם אם לא כתב "ביישוב" במפורש, "בחדר" או "ישנתי" מספיקים).
-- בדרך לבית המדרש / "עוד רגע מגיע" / "כבר מגיע" / "הגעתי עכשיו" / "אני ליד" — היה קרוב, לכן "בישוב".
+- בדרך לבית המדרש / "עוד רגע מגיע" / "כבר מגיע" / "תכף בביהמ\"ד" / "הגעתי עכשיו" / "אני ליד" — היה קרוב, לכן "בישוב". שים לב: "מגיע לבית המדרש" או "בדרך לבית המדרש" זה *לא* "אני בבית המדרש" — זה "בישוב".
+- פתיחה של נימוס או שאלה ("מה נשמע?", "שלום", "סליחה על האיחור") לא משנה את התשובה — מתייחסים לשאר ההודעה.
 - כלל 15 הדקות: אם מובן במפורש שהוא יכול להגיע לישיבה תוך 15 דקות לכל היותר ("10 דקות מהישיבה", "תוך רבע שעה אני שם", "בטרמפ, 5 דק'") — "בישוב", גם אם כרגע מחוץ ליישוב.
 - תשובה "1" (גם "אחת", "אחד", "1️⃣", "one", "ראשון", "ביישוב", "בישוב תודה").
 - בספק בין "בישוב" ל"לא ברור" כשהוא מציין מקום ביישוב או קרוב — "בישוב".
@@ -72,7 +82,7 @@ const PROMPT = `אתה עוזר למזכירות של ישיבה גבוהה שנ
 - אם כתוב "ביישוב" אבל המקום שהוא מתאר הוא בבירור מחוץ ליישוב (עיר אחרת, בית ההורים בעיר אחרת) — "חסר".
 
 ### "לא ברור" — רק במקרים האלה
-- הוא כותב שהוא בבית המדרש עצמו או שהיה בו כל הזמן ("אני בבית מדרש", "הייתי בביהמ\"ד", "אני יושב פה ליד העמוד") — את זה המזכירות בודקת בעצמה.
+- הוא כותב שהוא *נמצא* בבית המדרש עצמו או שהיה בו כל הזמן ("אני בבית מדרש", "הייתי בביהמ\"ד", "אני יושב פה ליד העמוד") — את זה המזכירות בודקת בעצמה.
 - אין בהודעה שום מידע על מקום או על הגעה: שאלה ("מה?", "מי זה?", "למה שלחתם?"), "אוקיי", "קיבלתי", "תודה", אימוג'י בלבד, הודעה ריקה או מקוטעת.
 - הודעה שסותרת את עצמה בלי תיקון ברור, או שנשלחה בבירור בטעות (הודעה שמיועדת למישהו אחר).
 - הורה או חבר עונה במקום התלמיד — לפי התוכן כרגיל; "לא ברור" רק אם אין בה מקום.
@@ -99,6 +109,9 @@ const PROMPT = `אתה עוזר למזכירות של ישיבה גבוהה שנ
 "בבית כנסת של היישוב" ← בישוב
 "אצל הרב בבית" ← בישוב
 "הגעתי עכשיו" ← בישוב
+"מה נשמע? עוד רגע מגיע לבית מדרש." ← בישוב
+"תכף בביהמ״ד" ← בישוב
+"בדרך לבית המדרש" ← בישוב
 "בטרמפ, 10 דקות מהישיבה" ← בישוב
 "מגיע תוך רבע שעה" ← בישוב
 "ani bayishuv" ← בישוב
@@ -138,20 +151,29 @@ export async function aiReply(text: string, keyOverride?: string): Promise<AiRep
     },
   };
   const end = Date.now() + BUDGET_MS;
-  for (const model of MODELS) {
-    const left = end - Date.now();
-    if (left < 1500) break;                                   // נגמר הזמן — ממשיכים בלי Gemini (לפי הכללים / לאישור המזכירות)
-    const noThink = model.startsWith('gemini-2.5');
-    const b = noThink ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: { thinkingBudget: 0 } } } : body;
-    try {
-      const r = await gfetch(model, key, b, left);
-      if (BUSY.includes(r.status) || (noThink && r.status === 400)) continue;   // הדגם עמוס / לא זמין — מנסים את הבא
-      if (!r.ok) { console.warn('[gemini]', model, r.status, (await r.text()).slice(0, 200)); return null; }
-      const j = await r.json();
-      const out = JSON.parse(j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
-      const status = out.status === 'בישוב' || out.status === 'חסר' ? out.status : null;
-      return { status, note: status === 'חסר' ? String(out.note || '').trim().slice(0, 60) : '' };
-    } catch (e) { console.warn('[gemini]', model, e instanceof Error ? e.message : e); }
+  const withThink = (t: Think) => (t ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: t } } : body);
+  for (const { model, think } of MODELS) {
+    let t: Think = think;
+    for (let tries = 0; tries < 2; tries++) {
+      const left = end - Date.now();
+      if (left < 1500) return null;                         // נגמר הזמן — ממשיכים בלי Gemini (לפי הכללים / לאישור המזכירות)
+      try {
+        const r = await gfetch(model, key, withThink(t), Math.min(left, PER_MODEL_MS));
+        if (r.ok) {
+          const j = await r.json();
+          const out = JSON.parse(j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+          const status = out.status === 'בישוב' || out.status === 'חסר' ? out.status : null;
+          console.info('[gemini] ok', model, `${Date.now() - (end - BUDGET_MS)}ms`, status ?? 'לא ברור');
+          return { status, note: status === 'חסר' ? String(out.note || '').trim().slice(0, 60) : '' };
+        }
+        const msg = (await r.text()).slice(0, 200);
+        console.warn('[gemini]', model, r.status, msg);
+        // הדגם לא מכיר את הגדרת החשיבה — אותו דגם שוב, בלי ההגדרה
+        if (r.status === 400 && t && /think/i.test(msg)) { t = null; continue; }
+        if (BUSY.includes(r.status) || r.status === 400) break;   // עמוס / לא זמין — הדגם הבא
+        return null;                                               // מפתח לא תקין וכו' — אין טעם לנסות עוד
+      } catch (e) { console.warn('[gemini]', model, e instanceof Error ? e.message : e); break; }
+    }
   }
   return null;
 }
@@ -167,7 +189,7 @@ export async function testGemini(key: string): Promise<KeyTest> {
   const k = key || (await geminiKey());
   if (!k) return { ok: false, saveKey: false, error: 'לא הוגדר מפתח' };
   let r: Response | null = null;
-  for (const model of MODELS) {
+  for (const { model } of MODELS) {
     r = await gfetch(model, k, { contents: [{ parts: [{ text: 'ok' }] }] }).catch(() => null);
     if (r && !BUSY.includes(r.status)) break;
   }
