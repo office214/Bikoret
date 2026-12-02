@@ -61,6 +61,14 @@ export function RepliesBar({ rp }: { rp: RepliesState }) {
   const [open, setOpen] = useState(false);
   const { applied, kept } = rp;
   if (!applied.length && !kept.length) return null;
+  // לפי תלמיד: כל ההודעות שלו יחד, מהראשונה לאחרונה — רואים את ההיסטוריה (למשל "בדרך" ואחר כך "לא אגיע")
+  const by = new Map<string, Reply[]>();
+  for (const r of [...applied, ...kept].sort((a, b) => a.at.localeCompare(b.at))) {
+    const k = r.student_id || r.student || r.phone;
+    by.set(k, [...(by.get(k) || []), r]);
+  }
+  const groups = [...by.entries()].map(([key, items]) => ({ key, items, name: items[items.length - 1].student || local(items[0].phone) }))
+    .sort((a, b) => b.items[b.items.length - 1].at.localeCompare(a.items[a.items.length - 1].at));
   return (
     <div className="replies">
       <div className="reply done">
@@ -71,13 +79,36 @@ export function RepliesBar({ rp }: { rp: RepliesState }) {
           <span className="chev" aria-hidden="true">{open ? '▴' : '▾'}</span>
         </button>
         {open && (
-          <ul className="reply-list">
-            {[...applied, ...kept].sort((a, b) => b.at.localeCompare(a.at)).map((r) => (
-              <li key={r.id}>
-                <span className="reply-at">{hhmm(r.at)}</span> {r.channel === 'whatsapp' ? <SendDot k="wa" /> : null} <b>{r.student}</b>: &quot;{r.text}&quot; →{' '}
-                {r.result === 'applied' ? <><b>{r.parsed}</b>{r.note && <span className="sub"> (הערה: {r.note})</span>}</> : <span className="sub">נשאר {r.prev_status}</span>}
-              </li>
-            ))}
+          <ul className="sms-cards">
+            {groups.map((g) => {
+              const last = g.items[g.items.length - 1];
+              const final = g.items.filter((r) => r.result === 'applied').pop();
+              return (
+                <li key={g.key} className="sms-card">
+                  <div className="sc-top">
+                    <b className="sc-name">{g.name}</b>
+                    {final
+                      ? <span className="sc-pill">{final.parsed}</span>
+                      : <span className="sc-pill quiet">נשאר {last.prev_status}</span>}
+                  </div>
+                  <ol className="sc-msgs">
+                    {g.items.map((r) => (
+                      <li key={r.id} className={'sc-msg' + (r.result === 'applied' ? '' : ' kept')}>
+                        <span className="sc-bubble">{r.text || '(הודעה ריקה)'}</span>
+                        <span className="sc-res">
+                          {r.result === 'applied' ? <><b>{r.parsed}</b>{r.note ? <span className="muted"> · {r.note}</span> : null}</> : <span className="muted">לא שונה (היה {r.prev_status})</span>}
+                          <span className="sc-at">{hhmm(r.at)}</span>
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
+                  <div className="sc-bottom">
+                    <span className="sc-ch"><SendDot k={last.channel === 'whatsapp' ? 'wa' : 'sms'} />{last.channel === 'whatsapp' ? 'וואטסאפ' : 'SMS'}{g.items.length > 1 ? ` · ${g.items.length} הודעות` : ''}</span>
+                    <span className="muted">{g.items.length > 1 ? 'אחרונה ' : ''}{hhmm(last.at)}</span>
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>

@@ -1136,3 +1136,22 @@ body:has(.rep-jump) .alpha { bottom: 134px; }
 .rep-a .seg button.picked { animation: pick-pop .32s ease-out; }
 @keyframes pick-pop { 0% { transform: scale(.9); } 55% { transform: scale(1.08); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .rep-a .seg button.picked { animation: none; } }
+
+/* "סומנו לבד": כרטיסייה לכל תלמיד, כמו כרטיסיות הבקשות באפליקציית שירותי המזכירות */
+.sms-cards { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sms-card { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.sc-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.sc-name { font-weight: 700; min-width: 0; overflow-wrap: anywhere; }
+.sc-pill { flex: none; display: inline-flex; align-items: center; font-size: .78rem; font-weight: 600; border-radius: 999px; padding: 2px 10px; background: var(--surface-2); border: 1px solid var(--line); }
+.sc-pill.quiet { font-weight: 500; color: var(--muted); }
+.sc-msgs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sc-msg { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.sc-bubble { max-width: 78%; background: var(--surface-2); border-radius: 14px; border-start-start-radius: 4px; padding: 6px 10px; font-size: .92em; line-height: 1.35; overflow-wrap: anywhere; white-space: pre-wrap; }
+.sc-res { font-size: .8em; display: inline-flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.sc-res b { font-weight: 700; }
+.sc-at { color: var(--muted); font-size: .92em; font-variant-numeric: tabular-nums; }
+.sc-msg.kept .sc-bubble { opacity: .75; }
+.sc-msgs > .sc-msg + .sc-msg { position: relative; }
+.sc-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--line); font-size: .8em; }
+.sc-ch { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.sc-ch .sdot { width: 18px; height: 18px; }
