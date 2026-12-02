@@ -7,12 +7,12 @@ type Call = { by: string; byId: string; state: string; note: string; busy: boole
 type Row = { id: string; name: string; phone: string; note: string; call: Call | null };
 type Data = { in: false; test?: boolean } | { in: true; test?: boolean; me: { id: string; name: string }; review: { id: number; time: string; date: string }; stats: { total: number; present: number }; list: Row[] };
 
-const STATES: [string, string][] = [['coming', 'בדרך / תכף מגיע'], ['noanswer', 'לא ענה לטלפון'], ['bishuv', 'בישוב, לא מגיע'], ['away', 'מחוץ לישוב']];
-const LABEL: Record<string, string> = { calling: 'מתקשר אליו עכשיו', coming: 'בדרך / תכף מגיע', noanswer: 'לא ענה לטלפון', bishuv: 'בישוב, לא מגיע', away: 'מחוץ לישוב', other: '' };
+const STATES: [string, string][] = [['coming', 'בדרך'], ['noanswer', 'לא ענה'], ['cant', 'לא יכול להגיע']];
+const LABEL: Record<string, string> = { calling: 'מתקשר אליו עכשיו', coming: 'בדרך', noanswer: 'לא ענה', cant: 'לא יכול להגיע', bishuv: 'בישוב, לא מגיע', away: 'מחוץ לישוב', other: '' };
 const PENDING = 'bk_hamal_call';
 
 const letterOf = (name: string) => name.trim().charAt(0);
-const handled = (r: Row) => !!r.call && (r.call.busy || ['coming', 'bishuv', 'away', 'other'].includes(r.call.state));
+const handled = (r: Row) => !!r.call && (r.call.busy || ['coming', 'cant', 'bishuv', 'away', 'other'].includes(r.call.state));
 const ago = (s: number) => (s < 60 ? 'עכשיו' : s < 3600 ? `לפני ${Math.round(s / 60)} דק׳` : `לפני ${Math.round(s / 3600)} שע׳`);
 
 async function post(body: object) {
@@ -164,32 +164,32 @@ export default function HamalView() {
   );
 }
 
+/** אחרי שיחה: שלושה כפתורים גדולים — לחיצה אחת שומרת. "לא דיברתי איתו" נפרד ושקט יותר */
 function Report({ row, onClose }: { row: Row; onClose: (saved: boolean) => void }) {
-  const [state, setState] = useState('');
   const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [noteOpen, setNoteOpen] = useState(false);
+  const [busy, setBusy] = useState('');
   const [err, setErr] = useState('');
-  const save = async () => {
-    setBusy(true); setErr('');
-    try { await post({ action: 'report', id: row.id, state: state || 'other', note }); onClose(true); }
-    catch (e) { setErr(e instanceof Error ? e.message : String(e)); setBusy(false); }
+  const save = async (state: string) => {
+    if (busy) return;
+    setBusy(state); setErr('');
+    try { await post({ action: 'report', id: row.id, state, note }); onClose(true); }
+    catch (e) { setErr(e instanceof Error ? e.message : String(e)); setBusy(''); }
   };
   return (
     <div className="hsheet-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose(false); }}>
       <section className="hsheet" role="dialog" aria-modal="true" aria-label="מה הוא אמר">
-        <h2>דיברת עכשיו עם {row.name}?</h2>
-        <p className="hamal-sub">מה הוא אמר? כולם יראו את זה — ולא יתקשרו אליו שוב סתם.</p>
+        <h2>{row.name}</h2>
         <div className="hstates">
           {STATES.map(([k, l]) => (
-            <button key={k} className={'hstate s-' + k} aria-pressed={state === k} onClick={() => setState(state === k ? '' : k)}>{l}</button>
+            <button key={k} className={'hstate s-' + k} disabled={!!busy} aria-busy={busy === k} onClick={() => save(k)}>{busy === k ? 'שומר…' : l}</button>
           ))}
         </div>
-        <input className="hnote-in" value={note} maxLength={100} onChange={(e) => setNote(e.target.value)} placeholder="עוד משהו? (לא חובה)" enterKeyHint="done" />
+        {noteOpen
+          ? <input className="hnote-in" value={note} maxLength={100} onChange={(e) => setNote(e.target.value)} placeholder="הערה קצרה — ואז בוחרים כפתור" autoFocus enterKeyHint="done" />
+          : <button className="hnote-add" onClick={() => setNoteOpen(true)}>+ הערה</button>}
         {err && <p className="hamal-err">{err}</p>}
-        <div className="hsheet-a">
-          <button className="btn solid" disabled={busy || (!state && !note.trim())} onClick={save}>שמירה</button>
-          <button className="btn ghost" onClick={() => onClose(false)}>לא דיברתי איתו</button>
-        </div>
+        <button className="hskip" onClick={() => onClose(false)}>לא דיברתי איתו</button>
       </section>
     </div>
   );

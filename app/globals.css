@@ -964,3 +964,19 @@ nav.tabs { border-top: 0; box-shadow: 0 -8px 24px -18px rgba(30, 58, 95, .4); }
 .hamal-intro.has-alpha { padding-inline-end: 44px; }
 .hamal-intro .hamal-how { margin-top: 6px; }
 body:has(.hamal) .alpha { bottom: 12px; }
+/* אחרי שיחה: שלושה כפתורים גדולים במרכז, "לא דיברתי איתו" — קישור שקט בתחתית */
+.hsheet { text-align: center; }
+.hsheet h2 { font-size: 1.25em; margin-bottom: 4px; }
+.hstates { grid-template-columns: 1fr; gap: 10px; }
+.hstate { min-height: 64px; border: 0; border-radius: 18px; font-size: 1.25em; font-weight: 800; color: #fff; box-shadow: 0 3px 10px rgb(0 0 0 / .12); }
+.hstate:active:not(:disabled) { transform: scale(.97); }
+.hstate:disabled:not([aria-busy="true"]) { opacity: .45; }
+.hstate.s-coming { background: #1E8E4A; }
+.hstate.s-noanswer { background: #E08A00; }
+.hstate.s-cant { background: #C0392B; }
+.hnote-add { justify-self: center; border: 0; background: none; color: var(--muted); font: inherit; font-size: .9em; font-weight: 600; cursor: pointer; padding: 4px 10px; }
+.hskip { justify-self: center; margin-top: 4px; border: 1px dashed var(--line); background: none; color: var(--muted); font: inherit; font-weight: 600; padding: 10px 22px; border-radius: 999px; cursor: pointer; }
+.hrow.s-cant { border-inline-start-color: #C0392B; }
+.hrow.s-cant .hcall { color: #A3231A; }
+.stu-hamal.s-cant { color: #A3231A; }
+:root[data-theme="dark"] .stu-hamal.s-cant { color: #F29A90; }

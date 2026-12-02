@@ -16,7 +16,7 @@ export type Review = { id: number; number: number | null; session: string; type:
 export type Entry = { id: string; last_name: string; first_name: string; status: Status; note?: string; updated_by?: string };
 /** עדכון מהחמ"ל של ביקורת אמת: מי מתקשר / מה התלמיד אמר */
 export type HamalCall = { id: string; by: string; state: string; note: string; ago: number; busy: boolean };
-const HAMAL_LABEL: Record<string, string> = { calling: 'התקשר אליו', coming: 'בדרך / תכף מגיע', noanswer: 'לא ענה לטלפון', bishuv: 'בישוב, לא מגיע', away: 'מחוץ לישוב', other: '' };
+const HAMAL_LABEL: Record<string, string> = { calling: 'התקשר אליו', coming: 'בדרך', noanswer: 'לא ענה', cant: 'לא יכול להגיע', bishuv: 'בישוב, לא מגיע', away: 'מחוץ לישוב', other: '' };
 /** ביקורת אמת: רק נוכח / חסר / נרשם */
 const REAL_COLS: readonly Status[] = ['נוכח', 'חסר', 'נרשם'];
 export const isReal = (r: { type: string } | null | undefined) => !!r?.type.startsWith('חיצונית');

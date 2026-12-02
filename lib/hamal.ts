@@ -21,9 +21,10 @@ export async function hamalTest() {
 export const HAMAL_COOKIE = 'bk_hamal';
 export const HAMAL_STATES: Record<string, string> = {
   calling: 'מתקשר אליו עכשיו',
-  coming: 'בדרך / תכף מגיע',
-  noanswer: 'לא ענה לטלפון',
-  bishuv: 'בישוב, לא מגיע',
+  coming: 'בדרך',
+  noanswer: 'לא ענה',
+  cant: 'לא יכול להגיע',
+  bishuv: 'בישוב, לא מגיע',   // ישנים — נשארים לתצוגה
   away: 'מחוץ לישוב',
   other: 'עדכון',
 };
