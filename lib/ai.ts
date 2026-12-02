@@ -15,7 +15,7 @@ const KEY = 'gemini_key';
  */
 type Think = { thinkingLevel: string } | { thinkingBudget: number } | null;
 const MODELS: { model: string; think: Think }[] = [
-  { model: 'gemini-flash-latest', think: { thinkingLevel: 'minimal' } },
+  { model: 'gemini-flash-latest', think: { thinkingLevel: 'low' } },   // הדגם הזה לא מקבל minimal
   { model: 'gemini-flash-lite-latest', think: { thinkingLevel: 'minimal' } },
   { model: 'gemini-2.5-flash', think: { thinkingBudget: 0 } },
   { model: 'gemini-2.5-flash-lite', think: { thinkingBudget: 0 } },
@@ -169,7 +169,7 @@ export async function aiReply(text: string, keyOverride?: string): Promise<AiRep
         const msg = (await r.text()).slice(0, 200);
         console.warn('[gemini]', model, r.status, msg);
         // הדגם לא מכיר את הגדרת החשיבה — אותו דגם שוב, בלי ההגדרה
-        if (r.status === 400 && t && /think/i.test(msg)) { t = null; continue; }
+        if (r.status === 400 && t && /think/i.test(msg)) { t = 'thinkingLevel' in t && t.thinkingLevel === 'minimal' ? { thinkingLevel: 'low' } : null; continue; }
         if (BUSY.includes(r.status) || r.status === 400) break;   // עמוס / לא זמין — הדגם הבא
         return null;                                               // מפתח לא תקין וכו' — אין טעם לנסות עוד
       } catch (e) { console.warn('[gemini]', model, e instanceof Error ? e.message : e); break; }

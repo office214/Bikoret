@@ -425,6 +425,8 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
         ]);
         continue;
       }
+      // לא היה על המסך ולא עובר לסטטוס שעל המסך — לא מציגים אותו בכלל (שום שורה לא נכנסת בלי התראה מראש)
+      if (filter.size > 0 && from && !filter.has(columnOf(from)) && !(now && filter.has(columnOf(now.status)))) continue;
       setLingerPhase(id, 'stay');
       lingerTimers.current.set(id, [
         setTimeout(() => {
