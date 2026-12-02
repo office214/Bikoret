@@ -24,8 +24,6 @@ export const HAMAL_STATES: Record<string, string> = {
   coming: 'בדרך',
   noanswer: 'לא ענה',
   cant: 'לא יכול להגיע',
-  bishuv: 'בישוב, לא מגיע',   // ישנים — נשארים לתצוגה
-  away: 'מחוץ לישוב',
   other: 'עדכון',
 };
 /** "מתקשר עכשיו" שלא עודכן — אחרי 3 דקות כבר לא נחשב תפוס */

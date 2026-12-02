@@ -149,11 +149,12 @@ create table if not exists hamal_calls (
   student_id text not null,
   caller_id  text not null,
   caller     text not null,
-  state      text not null default 'calling',   -- calling / coming / noanswer / bishuv / away / other
+  state      text not null default 'calling',   -- calling / coming / noanswer / cant / other
   note       text not null default '',
   at         timestamptz not null default now(),
   primary key (review_id, student_id)
 );
+update hamal_calls set state = 'cant' where state in ('bishuv', 'away');
 create table if not exists hamal_tries (ip text not null, at timestamptz not null default now(), ok boolean not null);
 
 create table if not exists audit_log (

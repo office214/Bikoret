@@ -8,11 +8,11 @@ type Row = { id: string; name: string; phone: string; note: string; call: Call |
 type Data = { in: false; test?: boolean } | { in: true; test?: boolean; me: { id: string; name: string }; review: { id: number; time: string; date: string }; stats: { total: number; present: number }; list: Row[] };
 
 const STATES: [string, string][] = [['coming', 'בדרך'], ['noanswer', 'לא ענה'], ['cant', 'לא יכול להגיע']];
-const LABEL: Record<string, string> = { calling: 'מתקשר אליו עכשיו', coming: 'בדרך', noanswer: 'לא ענה', cant: 'לא יכול להגיע', bishuv: 'בישוב, לא מגיע', away: 'מחוץ לישוב', other: '' };
+const LABEL: Record<string, string> = { calling: 'מתקשר אליו עכשיו', coming: 'בדרך', noanswer: 'לא ענה', cant: 'לא יכול להגיע', other: '' };
 const PENDING = 'bk_hamal_call';
 
 const letterOf = (name: string) => name.trim().charAt(0);
-const handled = (r: Row) => !!r.call && (r.call.busy || ['coming', 'cant', 'bishuv', 'away', 'other'].includes(r.call.state));
+const handled = (r: Row) => !!r.call && (r.call.busy || ['coming', 'cant', 'other'].includes(r.call.state));
 const ago = (s: number) => (s < 60 ? 'עכשיו' : s < 3600 ? `לפני ${Math.round(s / 60)} דק׳` : `לפני ${Math.round(s / 3600)} שע׳`);
 
 async function post(body: object) {
