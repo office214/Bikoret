@@ -1155,3 +1155,12 @@ body:has(.rep-jump) .alpha { bottom: 134px; }
 .sc-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding-top: 8px; border-top: 1px solid var(--line); font-size: .8em; }
 .sc-ch { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
 .sc-ch .sdot { width: 18px; height: 18px; }
+
+/* כותרת "סומנו לבד" — כמו שורת כותרת בשירותי המזכירות: אייקון, כותרת מודגשת, מספר שקט, חץ */
+.reply-sum { gap: 10px; min-height: 34px; }
+.reply-sum .rs-ic { width: 30px; height: 30px; }
+.reply-sum .rs-ic svg { width: 16px; height: 16px; }
+.rs-title { font-size: 1.05em; font-weight: 700; }
+.rs-n { color: var(--muted); font-size: .9em; }
+.reply-sum .chev { transition: transform .18s; }
+.sc-now { font-weight: 600; color: var(--muted); }

@@ -57,7 +57,7 @@ export function useReplies(reviewId: number | undefined) {
 }
 
 /** סיכום קטן למעלה: מי סומן לבד מתשובות */
-export function RepliesBar({ rp }: { rp: RepliesState }) {
+export function RepliesBar({ rp, statusOf }: { rp: RepliesState; statusOf: (studentId: string) => string | undefined }) {
   const [open, setOpen] = useState(false);
   const { applied, kept } = rp;
   if (!applied.length && !kept.length) return null;
@@ -73,23 +73,20 @@ export function RepliesBar({ rp }: { rp: RepliesState }) {
     <div className="replies">
       <div className="reply done">
         <button className="reply-sum" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-          <span className="sdot sms" aria-hidden="true"><SmsGlyph /></span>
-          {applied.length > 0 && <span>✓ {applied.length} סומנו לבד מתשובות (SMS / וואטסאפ)</span>}
-          {kept.length > 0 && <span className="sub"> · {kept.length} כבר היו מסומנים</span>}
-          <span className="chev" aria-hidden="true">{open ? '▴' : '▾'}</span>
+          <span className="sdot sms rs-ic" aria-hidden="true"><SmsGlyph /></span>
+          <b className="rs-title">סומנו לבד</b>
+          <span className="rs-n">{groups.length} {groups.length === 1 ? 'תלמיד' : 'תלמידים'}</span>
+          <svg className="chev" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : undefined }}><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
         {open && (
           <ul className="sms-cards">
             {groups.map((g) => {
               const last = g.items[g.items.length - 1];
-              const final = g.items.filter((r) => r.result === 'applied').pop();
+              const now = (g.items[0].student_id && statusOf(g.items[0].student_id)) || last.parsed || last.prev_status;
               return (
                 <li key={g.key} className="sms-card">
                   <div className="sc-top">
-                    <b className="sc-name">{g.name}</b>
-                    {final
-                      ? <span className="sc-pill">{final.parsed}</span>
-                      : <span className="sc-pill quiet">נשאר {last.prev_status}</span>}
+                    <b className="sc-name">{g.name}{now ? <span className="sc-now"> • {now}</span> : null}</b>
                   </div>
                   <ol className="sc-msgs">
                     {g.items.map((r) => (
