@@ -17,71 +17,124 @@ type Reply = {
 const hhmm = (at: string) => new Date(at).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
 const local = (p: string) => { const d = p.replace(/\D/g, ''); return d.startsWith('972') ? '0' + d.slice(3) : d; };
 
-export function RepliesBar({ reviewId }: { reviewId: number }) {
+export type RepliesState = ReturnType<typeof useReplies>;
+
+/** התשובות של הביקורת הפתוחה — משותף לכפתור בתחתית, לחלונית, לסיכום ולאייקון בשורת התלמיד */
+export function useReplies(reviewId: number | undefined) {
   const { toast } = useUi();
   const [list, setList] = useState<Reply[]>([]);
-  const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(0);
   const load = useCallback(async () => {
+    if (!reviewId) { setList([]); return; }
     try { setList((await api<{ replies: Reply[] }>(`/api/review/${reviewId}/replies`)).replies); } catch {}
   }, [reviewId]);
   useEffect(() => {
     load();
+    if (!reviewId) return;
     const t = setInterval(() => { if (!document.hidden) load(); }, 8000);
     return () => clearInterval(t);
-  }, [load]);
-
+  }, [load, reviewId]);
   const resolve = async (r: Reply, status: string | null) => {
-    if (busy) return;
+    if (busy || !reviewId) return;
     setBusy(r.id);
-    try { await api(`/api/review/${reviewId}/replies`, { body: { id: r.id, status } }); if (status) toast(`${r.student} סומן ${status}`); await load(); }
-    catch (e) { toast(errMsg(e)); } finally { setBusy(0); }
+    try {
+      await api(`/api/review/${reviewId}/replies`, { body: { id: r.id, status } });
+      setList((l) => l.map((x) => (x.id === r.id ? { ...x, handled: true } : x)));
+      if (status) toast(`${r.student} סומן ${status}`);
+      load();
+    } catch (e) { toast(errMsg(e)); } finally { setBusy(0); }
   };
-
   // ממספר לא מוכר מוצג רק מה שנראה כמו תשובה לביקורת (שאר ההודעות — קודים, בנק וכו' — לא נשמרות בכלל)
   const waiting = list.filter((r) => !r.handled && (r.result === 'unclear' || r.result === 'multi' || (r.result === 'unknown' && !!r.text)));
   const applied = list.filter((r) => r.result === 'applied');
   const kept = list.filter((r) => r.result === 'kept');
-  if (!waiting.length && !applied.length && !kept.length) return null;
+  // תלמידים שיש להם תשובה לא ברורה שמחכה — אייקון SMS בשורה שלהם
+  const waitIds = new Set(waiting.filter((r) => r.result === 'unclear' && r.student_id).map((r) => r.student_id as string));
+  return { list, waiting, applied, kept, waitIds, busy, resolve, load };
+}
 
+/** סיכום קטן למעלה: מי סומן לבד מתשובות */
+export function RepliesBar({ rp }: { rp: RepliesState }) {
+  const [open, setOpen] = useState(false);
+  const { applied, kept } = rp;
+  if (!applied.length && !kept.length) return null;
   return (
     <div className="replies">
-      {waiting.map((r) => (
-        <div key={r.id} className="reply wait" aria-busy={busy === r.id}>
-          <p className="reply-t">
-            <SendDot k={r.channel === 'whatsapp' ? 'wa' : 'sms'} />
-            <b>{r.result === 'unclear' ? r.student : r.result === 'multi' ? `אחד מ: ${r.student}` : `מספר לא מוכר ${local(r.phone)}`}</b>
-            <span className="reply-at">{hhmm(r.at)}</span>
-          </p>
-          <p className="reply-text">&quot;{r.text || '(הודעה ריקה)'}&quot;</p>
-          <div className="reply-a">
-            {r.result === 'unclear' && ['בישוב', 'חסר', 'נוכח'].map((s) => (
-              <button key={s} className="btn" disabled={!!busy} onClick={() => resolve(r, s)}>{s}</button>
+      <div className="reply done">
+        <button className="reply-sum" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+          <span className="sdot sms" aria-hidden="true"><SmsGlyph /></span>
+          {applied.length > 0 && <span>✓ {applied.length} סומנו לבד מתשובות (SMS / וואטסאפ)</span>}
+          {kept.length > 0 && <span className="sub"> · {kept.length} כבר היו מסומנים</span>}
+          <span className="chev" aria-hidden="true">{open ? '▴' : '▾'}</span>
+        </button>
+        {open && (
+          <ul className="reply-list">
+            {[...applied, ...kept].sort((a, b) => b.at.localeCompare(a.at)).map((r) => (
+              <li key={r.id}>
+                <span className="reply-at">{hhmm(r.at)}</span> {r.channel === 'whatsapp' ? <SendDot k="wa" /> : null} <b>{r.student}</b>: &quot;{r.text}&quot; →{' '}
+                {r.result === 'applied' ? <><b>{r.parsed}</b>{r.note && <span className="sub"> (הערה: {r.note})</span>}</> : <span className="sub">נשאר {r.prev_status}</span>}
+              </li>
             ))}
-            <button className="btn ghost" disabled={!!busy} onClick={() => resolve(r, null)}>התעלם</button>
-          </div>
+          </ul>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** כפתור אחד בתחתית: "N תשובות ממתינות לאישור" */
+export function RepliesButton({ rp, onOpen }: { rp: RepliesState; onOpen: () => void }) {
+  const n = rp.waiting.length;
+  if (!n) return null;
+  return (
+    <button className="rep-fab" onClick={onOpen}>
+      <SendDot k="sms" />
+      <span><b>{n}</b> {n === 1 ? 'תשובה ממתינה' : 'תשובות ממתינות'} לאישור</span>
+    </button>
+  );
+}
+
+/** החלונית: כל הכרטיסיות אחת אחרי השנייה; כרטיסייה שטופלה נעלמת, וכשנגמרות — החלונית נסגרת */
+export function RepliesSheet({ rp, real, focus, onClose }: { rp: RepliesState; real: boolean; focus?: string; onClose: () => void }) {
+  const { waiting, busy, resolve } = rp;
+  const opts = real ? ['נוכח', 'חסר'] : ['בישוב', 'חסר', 'נוכח'];
+  const [seen] = useState(() => waiting.length);
+  useEffect(() => { if (seen && !waiting.length) onClose(); }, [waiting.length, seen, onClose]);
+  useEffect(() => {
+    if (!focus) return;
+    requestAnimationFrame(() => document.querySelector(`.rep-sheet [data-sid="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: 'center' }));
+  }, [focus]);
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = prev; };
+  }, []);
+  return (
+    <div className="rep-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <section className="rep-sheet" role="dialog" aria-modal="true" aria-label="תשובות ממתינות לאישור">
+        <header className="rep-h">
+          <h2>{waiting.length} ממתינות לאישור</h2>
+          <button className="ibtn" onClick={onClose} aria-label="סגירה">✕</button>
+        </header>
+        <div className="rep-cards">
+          {waiting.map((r) => (
+            <div key={r.id} data-sid={r.student_id || ''} className={'reply wait' + (focus && r.student_id === focus ? ' focus' : '')} aria-busy={busy === r.id}>
+              <p className="reply-t">
+                <SendDot k={r.channel === 'whatsapp' ? 'wa' : 'sms'} />
+                <b>{r.result === 'unclear' ? r.student : r.result === 'multi' ? `אחד מ: ${r.student}` : `מספר לא מוכר ${local(r.phone)}`}</b>
+                <span className="reply-at">{hhmm(r.at)}</span>
+              </p>
+              <p className="reply-text">&quot;{r.text || '(הודעה ריקה)'}&quot;</p>
+              <div className="reply-a">
+                {r.result === 'unclear' && opts.map((s) => (
+                  <button key={s} className="btn" disabled={!!busy} onClick={() => resolve(r, s)}>{s}</button>
+                ))}
+                <button className="btn ghost" disabled={!!busy} onClick={() => resolve(r, null)}>התעלם</button>
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
-      {(applied.length > 0 || kept.length > 0) && (
-        <div className="reply done">
-          <button className="reply-sum" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            <span className="sdot sms" aria-hidden="true"><SmsGlyph /></span>
-            {applied.length > 0 && <span>✓ {applied.length} סומנו לבד מתשובות (SMS / וואטסאפ)</span>}
-            {kept.length > 0 && <span className="sub"> · {kept.length} כבר היו מסומנים</span>}
-            <span className="chev" aria-hidden="true">{open ? '▴' : '▾'}</span>
-          </button>
-          {open && (
-            <ul className="reply-list">
-              {[...applied, ...kept].sort((a, b) => b.at.localeCompare(a.at)).map((r) => (
-                <li key={r.id}>
-                  <span className="reply-at">{hhmm(r.at)}</span> {r.channel === 'whatsapp' ? <SendDot k="wa" /> : null} <b>{r.student}</b>: &quot;{r.text}&quot; →{' '}
-                  {r.result === 'applied' ? <><b>{r.parsed}</b>{r.note && <span className="sub"> (הערה: {r.note})</span>}</> : <span className="sub">נשאר {r.prev_status}</span>}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      )}
+      </section>
     </div>
   );
 }

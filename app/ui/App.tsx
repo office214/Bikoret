@@ -7,7 +7,7 @@ import { useSms } from './useSms';
 import { typeLabel } from './kit';
 import { LockGate } from './lock';
 import { useSoftOverscroll } from './overscroll';
-import { RepliesBar, SendDot } from './replies';
+import { RepliesBar, RepliesButton, RepliesSheet, SendDot, useReplies } from './replies';
 import { RequestsBar } from './requests';
 import { AlphaIndex, AttendanceTrack } from './track';
 
@@ -222,6 +222,16 @@ function Shell({ user }: { user: User }) {
   const { toast } = useUi();
 
   const [focusReq, setFocusReq] = useState<number | undefined>();
+  // תשובות SMS לא ברורות: כפתור אחד בתחתית → חלונית עם כל הכרטיסיות. "חזור" בטלפון סוגר אותה.
+  const rp = useReplies(rv.review?.id);
+  const [repOpen, setRepOpen] = useState<{ focus?: string } | null>(null);
+  const openReplies = useCallback((focus?: string) => { setRepOpen({ focus }); try { if (!history.state?.rep) history.pushState({ rep: 1 }, ''); } catch {} }, []);
+  const closeReplies = useCallback(() => { if (history.state?.rep) history.back(); else setRepOpen(null); }, []);
+  useEffect(() => {
+    const onPop = () => setRepOpen(null);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
   useEffect(() => {
     const p = new URLSearchParams(window.location.search);
     if (p.get('tab') === 'admin') setTab('admin');
@@ -325,9 +335,11 @@ function Shell({ user }: { user: User }) {
       <main>
         {rv.smsTest && <div className="banner no-print" role="note"><Warn />מצב בדיקת SMS פעיל — הודעות נשלחות רק למספר הבדיקה, לא לתלמידים.</div>}
         {tab === 'review' && rv.loaded && <RequestsBar showApproved={!rv.review} focus={focusReq} />}
-        {tab === 'review' && rv.review && <RepliesBar reviewId={rv.review.id} />}
+        {tab === 'review' && rv.review && <RepliesBar rp={rp} />}
         {tab === 'review' && rv.loaded && !rv.review && <Home rv={rv} />}
-        {tab === 'review' && <ReviewList rv={rv} filter={shown} query={query} />}
+        {tab === 'review' && <ReviewList rv={rv} filter={shown} query={query} smsWait={rp.waitIds} onSms={openReplies} />}
+        {tab === 'review' && rv.review && <RepliesButton rp={rp} onOpen={() => openReplies()} />}
+        {repOpen && rv.review && <RepliesSheet rp={rp} real={isReal(rv.review)} focus={repOpen.focus} onClose={closeReplies} />}
         {tab === 'history' && <HistoryView admin={user.admin} />}
         {tab === 'print' && <PrintView />}
         {tab === 'admin' && <AdminView user={user} rv={rv} counts={counts} goReview={() => go('review')} />}
@@ -344,7 +356,7 @@ function Shell({ user }: { user: User }) {
 
 /* ---------- רשימת התלמידים ---------- */
 
-function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySet<Status>; query: string }) {
+function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; filter: ReadonlySet<Status>; query: string; smsWait: ReadonlySet<string>; onSms: (studentId: string) => void }) {
   const { toast, dialog } = useUi();
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -526,7 +538,7 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
               : <span className="done-ic" role="img" aria-label="הושלם"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9" /></svg></span>}
           </h3>
           <ul className="list">
-            {items.map((e) => <StudentRow key={e.id} e={e} cols={cols} call={rv.hamal.get(e.id)} leaving={linger.get(e.id) === 'leave'} incoming={rv.incoming.has(e.id)} onSet={onSetRow} onNote={onNoteRow} onKey={onKey} />)}
+            {items.map((e) => <StudentRow key={e.id} e={e} cols={cols} call={rv.hamal.get(e.id)} leaving={linger.get(e.id) === 'leave'} incoming={rv.incoming.has(e.id)} sms={smsWait.has(e.id)} onSms={onSms} onSet={onSetRow} onNote={onNoteRow} onKey={onKey} />)}
           </ul>
         </section>
         );
@@ -539,8 +551,8 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
   );
 }
 
-const StudentRow = memoRow(function StudentRow({ e, cols, call, leaving, incoming, onSet, onNote, onKey }: {
-  e: Entry; cols: readonly Status[]; call?: HamalCall; leaving?: boolean; incoming?: boolean; onSet: (e: Entry, s: Status) => void; onNote: (e: Entry) => void;
+const StudentRow = memoRow(function StudentRow({ e, cols, call, leaving, incoming, sms, onSms, onSet, onNote, onKey }: {
+  e: Entry; cols: readonly Status[]; call?: HamalCall; leaving?: boolean; incoming?: boolean; sms?: boolean; onSms: (id: string) => void; onSet: (e: Entry, s: Status) => void; onNote: (e: Entry) => void;
   onKey: (ev: React.KeyboardEvent, e: Entry) => void;
 }) {
   // בביקורת אמת: "חסר" בלי הערה = עוד לא נמצא (מודגש כמו "לא ענה")
@@ -553,6 +565,7 @@ const StudentRow = memoRow(function StudentRow({ e, cols, call, leaving, incomin
       title={incoming ? 'סומן עכשיו מתשובת SMS' : undefined}>
       <div className="stu-name" id={labelId}>
         {e.last_name} {e.first_name}
+        {sms && <button className="stu-sms" onClick={() => onSms(e.id)} aria-label="יש תשובת SMS לא ברורה — לחיצה לאישור"><SendDot k="sms" /></button>}
         {note && <button className="stu-note" onClick={() => onNote(e)} aria-label={`הערה: ${note}. לחיצה לעריכה`}>{note}</button>}
         {call && e.status === 'חסר' && (
           <span className={'stu-hamal s-' + (call.busy ? 'busy' : call.state)} title='מהחמ"ל'>
@@ -683,8 +696,8 @@ function HoldButton({ id, checked, label, aria, className, opts, atEnd, onTap, o
 }
 
 // רינדור מחדש רק של השורה שהשתנתה — חשוב לרשימה של 150 תלמידים בטלפון
-function memoRow<T extends { e: Entry; cols?: readonly Status[]; call?: HamalCall; leaving?: boolean; incoming?: boolean }>(C: React.FC<T>) {
-  return memo(C, (a, b) => a.e === b.e && a.leaving === b.leaving && a.incoming === b.incoming && a.cols === b.cols && a.call === b.call);
+function memoRow<T extends { e: Entry; cols?: readonly Status[]; call?: HamalCall; leaving?: boolean; incoming?: boolean; sms?: boolean }>(C: React.FC<T>) {
+  return memo(C, (a, b) => a.e === b.e && a.leaving === b.leaving && a.incoming === b.incoming && a.cols === b.cols && a.call === b.call && a.sms === b.sms);
 }
 
 function NoAnswerButton({ rv, count }: { rv: ReviewState; count: number }) {
