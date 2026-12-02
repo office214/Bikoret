@@ -91,14 +91,9 @@ export function RepliesBar({ reviewId }: { reviewId: number }) {
 export function SmsGlyph() {
   return <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" /><path d="M8 9.5h8M8 12.5h5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>;
 }
-export function WaGlyph() {
-  return <svg viewBox="7 7 18 18" width="13" height="13" aria-hidden="true"><path fill="currentColor" d="M16 7.2a8.7 8.7 0 0 0-7.5 13.2L7.3 25l4.7-1.2A8.7 8.7 0 1 0 16 7.2Zm0 15.9a7.2 7.2 0 0 1-3.7-1l-.3-.2-2.8.7.8-2.7-.2-.3a7.2 7.2 0 1 1 6.2 3.5Zm4-5.4c-.2-.1-1.3-.6-1.5-.7-.2-.1-.3-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a5.9 5.9 0 0 1-2.9-2.6c-.2-.4.2-.3.6-1.1.1-.1 0-.3 0-.4l-.7-1.6c-.2-.4-.4-.4-.5-.4h-.4a.8.8 0 0 0-.6.3 2.5 2.5 0 0 0-.8 1.9 4.4 4.4 0 0 0 .9 2.3 10 10 0 0 0 3.8 3.4c1.4.6 2 .6 2.7.5.4-.1 1.3-.5 1.5-1s.2-1 .1-1.1c-.1-.1-.2-.2-.4-.3Z" /></svg>;
+export function WaGlyph({ size = 13 }: { size?: number }) {
+  return <svg viewBox="7 7 18 18" width={size} height={size} aria-hidden="true"><path fill="currentColor" d="M16 7.2a8.7 8.7 0 0 0-7.5 13.2L7.3 25l4.7-1.2A8.7 8.7 0 1 0 16 7.2Zm0 15.9a7.2 7.2 0 0 1-3.7-1l-.3-.2-2.8.7.8-2.7-.2-.3a7.2 7.2 0 1 1 6.2 3.5Zm4-5.4c-.2-.1-1.3-.6-1.5-.7-.2-.1-.3-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a5.9 5.9 0 0 1-2.9-2.6c-.2-.4.2-.3.6-1.1.1-.1 0-.3 0-.4l-.7-1.6c-.2-.4-.4-.4-.5-.4h-.4a.8.8 0 0 0-.6.3 2.5 2.5 0 0 0-.8 1.9 4.4 4.4 0 0 0 .9 2.3 10 10 0 0 0 3.8 3.4c1.4.6 2 .6 2.7.5.4-.1 1.3-.5 1.5-1s.2-1 .1-1.1c-.1-.1-.2-.2-.4-.3Z" /></svg>;
 }
-/** אריח מעוגל עם רקע בהיר (כמו בשורות הבחירה בשירותי המזכירות) — לבחירת ערוץ */
-export function ChanIcon({ k }: { k: 'wa' | 'sms' }) {
-  return <span className={'chic ' + k} aria-hidden="true">{k === 'wa' ? <WaGlyph /> : <SmsGlyph />}</span>;
-}
-
 /** עיגול צבעוני עם האייקון — ירוק לוואטסאפ, סגול ל-SMS (בתוך כפתור השליחה ובהודעות) */
 export function SendDot({ k }: { k: 'wa' | 'sms' }) {
   return <span className={'sdot ' + k} aria-hidden="true">{k === 'wa' ? <WaGlyph /> : <SmsGlyph />}</span>;

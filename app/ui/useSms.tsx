@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, errMsg, useUi, Warn } from './kit';
-import { ChanIcon, SendDot } from './replies';
+import { SendDot, WaGlyph } from './replies';
 
 /** פותח את וואטסאפ עם ההודעה מוכנה — בוחרים את הקבוצה ולוחצים שלח */
 export function openWhatsApp(text: string, phone?: string | null) {
@@ -46,6 +46,30 @@ export function GroupWa({ reviewId, text, close, className = 'btn sendb wa', lab
 
 import type { ReviewState } from './App';
 
+/* ---------- בורר "לאן לשלוח" — כמו בשירותי המזכירות: עיגול סימון, אריח אייקון, שם ---------- */
+
+/** אריח האייקון (26px) — וואטסאפ ירוק, SMS סגול */
+function WayIcon({ k }: { k: 'wa' | 'sms' }) {
+  return (
+    <span className={'ic ' + k} aria-hidden="true">
+      {k === 'wa' ? <WaGlyph size={16} /> : (
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /><path d="M7 11h10" /><path d="M7 15h6" /><path d="M7 7h8" />
+        </svg>
+      )}
+    </span>
+  );
+}
+function CheckRow({ on, disabled, onToggle, icon, label, sub }: { on: boolean; disabled?: boolean; onToggle: () => void; icon: React.ReactNode; label: string; sub?: string }) {
+  return (
+    <button type="button" className={'check-row' + (on ? ' on' : '')} aria-pressed={on} disabled={disabled} onClick={onToggle}>
+      <span className="round">{on && <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}</span>
+      {icon}
+      <span className="grow">{label}{sub && <span className="sub"> {sub}</span>}</span>
+    </button>
+  );
+}
+
 /* ---------- SMS ---------- */
 
 /**
@@ -66,13 +90,11 @@ function StartSend({ reviewId, count, test, pick, onSend }: {
   return (
     <>
       {test && <p><Warn />מצב בדיקה: ה-SMS ייצא רק למספר הבדיקה, וגם הוואטסאפ.</p>}
-      <div className="send-opts" role="group" aria-label="לאן לשלוח">
-        <button type="button" className={'send-opt' + (sel.sms ? ' on' : '')} aria-pressed={sel.sms} disabled={!count} onClick={() => toggle('sms')}>
-          <ChanIcon k="sms" /><span><b>SMS לתלמידים</b><small>{count ? `${count} שמסומנים "לא ענה"` : 'אין תלמידים שמסומנים "לא ענה"'}</small></span><i className="send-check" aria-hidden="true">{sel.sms ? '✓' : ''}</i>
-        </button>
-        <button type="button" className={'send-opt' + (sel.wa ? ' on' : '')} aria-pressed={sel.wa} onClick={() => toggle('wa')}>
-          <ChanIcon k="wa" /><span><b>קבוצת הוואטסאפ</b><small>{!cfg ? '…' : waDirect ? `"${cfg.group}" — נשלח ישר מהמספר של המזכירות` : 'ייפתח WhatsApp עם ההודעה מוכנה'}</small></span><i className="send-check" aria-hidden="true">{sel.wa ? '✓' : ''}</i>
-        </button>
+      <div className="checklist" role="group" aria-label="לאן לשלוח">
+        <CheckRow on={sel.sms} disabled={!count} onToggle={() => toggle('sms')} icon={<WayIcon k="sms" />}
+          label="SMS" sub={count ? `${count} שלא ענו` : 'אין מי שלא ענה'} />
+        <CheckRow on={sel.wa} onToggle={() => toggle('wa')} icon={<WayIcon k="wa" />}
+          label="וואטסאפ" sub={!cfg ? '…' : waDirect ? cfg.group! : 'לקבוצה'} />
       </div>
       <button type="button" className="btn solid sendb send-go" disabled={!cfg || (!sel.sms && !sel.wa)} onClick={onSend}>
         שליחה
