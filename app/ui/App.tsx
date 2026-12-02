@@ -232,7 +232,8 @@ function Shell({ user }: { user: User }) {
 
   const [focusReq, setFocusReq] = useState<number | undefined>();
   // תשובות SMS לא ברורות: כפתור אחד בתחתית → חלונית עם כל הכרטיסיות. "חזור" בטלפון סוגר אותה.
-  const rp = useReplies(rv.review?.id);
+  // תשובות SMS — רק בביקורת פנימית (בביקורת אמת אין קליטת תשובות בכלל)
+  const rp = useReplies(rv.review && !isReal(rv.review) ? rv.review.id : undefined);
   const newVersion = useUpdate(rv.unsaved);
   const [repOpen, setRepOpen] = useState<{ focus?: string } | null>(null);
   const openReplies = useCallback((focus?: string) => { setRepOpen({ focus }); try { if (!history.state?.rep) history.pushState({ rep: 1 }, ''); } catch {} }, []);

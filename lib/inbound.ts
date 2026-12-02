@@ -122,12 +122,17 @@ export async function lastPing(): Promise<string | null> {
 }
 
 /** הביקורת הפתוחה, אם נשלח לה SMS ב-24 השעות האחרונות; עד מתי החלון פתוח */
+/**
+ * חלון הקליטה: ביקורת *פנימית* פתוחה, ובתוך 24 שעות מה-SMS האחרון שנשלח בה.
+ * כל מערכת תשובות ה-SMS (קליטה, Gemini, כרטיסיות לאישור, סימון אוטומטי) שייכת לביקורת פנימית בלבד — לא לביקורת אמת.
+ */
 export async function openWindow(): Promise<{ id: number; until: string } | null> {
   const sql = await db();
   const [w] = await sql`
     select r.id, max(l.created_at) + make_interval(hours => ${WINDOW_HOURS}) as until
     from reviews r join sms_log l on l.review_id = r.id
-    where r.status = 'open' and l.ok and l.kind in ('start', 'noanswer', 'start-test', 'noanswer-test')
+    where r.status = 'open' and not starts_with(r.type, 'חיצונית')   -- מערכת התשובות היא לביקורת פנימית בלבד (בביקורת אמת אין קליטה בכלל)
+      and l.ok and l.kind in ('start', 'noanswer', 'start-test', 'noanswer-test')
     group by r.id
     having max(l.created_at) > now() - make_interval(hours => ${WINDOW_HOURS})`;
   return w ? { id: Number(w.id), until: new Date(w.until).toISOString() } : null;

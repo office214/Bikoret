@@ -699,10 +699,10 @@ function InboundSms() {
   return (
     <>
       <h2>קליטת תשובות (SMS ווואטסאפ)</h2>
-      <p className="sub">הקליטה פתוחה רק כשיש ביקורת פתוחה, עד <b>24 שעות</b> אחרי ה-SMS האחרון שנשלח בה (התחלה / לא ענו). הודעה שמגיעה מחוץ לחלון הזה לא נשמרת בכלל. תלמיד שעונה להודעה <b>1</b> או &quot;בישוב&quot; מסומן <b>בישוב</b>; <b>2</b> או &quot;מחוץ לישוב&quot; / &quot;לא בישוב&quot; מסומן <b>חסר</b>. רק מי שעדיין &quot;לא ענה&quot; — מי שכבר סימנת נוכח לא משתנה. תשובה לא ברורה מופיעה במסך הביקורת לאישור בלחיצה.</p>
+      <p className="sub">לביקורת פנימית בלבד (בביקורת אמת אין קליטת תשובות). הקליטה פתוחה רק כשיש ביקורת פנימית פתוחה, עד <b>24 שעות</b> אחרי ה-SMS האחרון שנשלח בה (התחלה / לא ענו). הודעה שמגיעה מחוץ לחלון הזה לא נשמרת בכלל. תלמיד שעונה להודעה <b>1</b> או &quot;בישוב&quot; מסומן <b>בישוב</b>; <b>2</b> או &quot;מחוץ לישוב&quot; / &quot;לא בישוב&quot; מסומן <b>חסר</b>. רק מי שעדיין &quot;לא ענה&quot; — מי שכבר סימנת נוכח לא משתנה. תשובה לא ברורה מופיעה במסך הביקורת לאישור בלחיצה.</p>
       {!d ? <p className="sub">טוען…</p> : (
         <>
-          <p className="okline"><span className={'dot ' + (d.window ? 'on' : 'off')} aria-hidden="true" /><span>{d.window ? `הקליטה פתוחה עכשיו — עד ${when(d.window.until)}` : 'הקליטה סגורה עכשיו (אין SMS מביקורת פתוחה ב-24 השעות האחרונות)'}</span></p>
+          <p className="okline"><span className={'dot ' + (d.window ? 'on' : 'off')} aria-hidden="true" /><span>{d.window ? `הקליטה פתוחה עכשיו — עד ${when(d.window.until)}` : 'הקליטה סגורה עכשיו (אין ביקורת פנימית פתוחה עם SMS ב-24 השעות האחרונות)'}</span></p>
           <p className="okline"><span className={'dot ' + (d.last ? 'on' : 'off')} aria-hidden="true" /><span>{d.last ? `הודעה אחרונה מהטלפון הגיעה: ${when(d.last)}` : 'עוד לא הגיעה אף הודעה מהטלפון'}</span></p>
           <label className="f">הכתובת לאפליקציה בטלפון
             <input className="search" readOnly value={d.url} dir="ltr" onFocus={(e) => e.currentTarget.select()} />
