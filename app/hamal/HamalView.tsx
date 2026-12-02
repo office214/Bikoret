@@ -89,14 +89,23 @@ export default function HamalView() {
   const ignorePop = useRef(false);
   const lastBack = useRef(0);
   const sheet = !!report || intro;
+  // כרום מדלג ב"חזור" על רשומות שנוספו לפני שהמשתמש נגע בדף — לכן מוסיפים אותן רק אחרי מגע ראשון
+  const [touched, setTouched] = useState(false);
   useEffect(() => {
-    if (!isIn) return;
+    if ((navigator as { userActivation?: { hasBeenActive: boolean } }).userActivation?.hasBeenActive) { setTouched(true); return; }
+    const on = () => setTouched(true);
+    window.addEventListener('pointerdown', on, { capture: true, once: true });
+    window.addEventListener('keydown', on, { capture: true, once: true });
+    return () => { window.removeEventListener('pointerdown', on, { capture: true }); window.removeEventListener('keydown', on, { capture: true }); };
+  }, []);
+  useEffect(() => {
+    if (!isIn || !touched) return;
     try {
       if (!history.state?.hg) history.pushState({ hg: 1 }, '');
       if (sheet && !history.state?.hs) history.pushState({ hg: 1, hs: 1 }, '');
       else if (!sheet && history.state?.hs) { ignorePop.current = true; history.back(); }
     } catch {}
-  }, [sheet, isIn]);
+  }, [sheet, isIn, touched]);
   useEffect(() => {
     if (!isIn) return;
     const onPop = () => {
