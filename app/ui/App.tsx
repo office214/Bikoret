@@ -1,6 +1,6 @@
 'use client';
 
-import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, AsyncButton, columnOf, errMsg, Icon, ISHPUZ, MILUIM, NO_ANSWER, PRESENT_SUBS, WEDDING, STATUSES, UiProvider, useUi, Warn, type Status } from './kit';
 import { AdminView, HistoryView, PrintView } from './views';
 import { useSms } from './useSms';
@@ -25,6 +25,7 @@ export const isReal = (r: { type: string } | null | undefined) => !!r?.type.star
 const AUTO_BY = 'תשובת SMS';
 /** כמה זמן שורה שסומנה מ-SMS מהבהבת בצהוב לפני שהיא מתנהגת כמו כל סימון (ונעלמת אם לא בסינון) */
 export const INCOMING_MS = 2600;
+const LEAVE_MS = 280; // אורך אנימציית היציאה (globals.css: row-out)
 type Tab = 'review' | 'history' | 'print' | 'admin';
 
 export default function App({ user }: { user: User }) {
@@ -363,6 +364,30 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
   // סינון שהשתנה — אין סיבה להשאיר שורות "בדרך החוצה"
   useEffect(() => { lingerTimers.current.forEach((ts) => ts.forEach(clearTimeout)); lingerTimers.current.clear(); setLinger(new Map()); }, [filter]);
 
+  const spacerRef = useRef<HTMLDivElement>(null);
+  const pad = useRef(0);
+  const setPad = (v: number) => { pad.current = Math.max(0, v); if (spacerRef.current) spacerRef.current.style.height = `${pad.current}px`; };
+  // לפני שהשורה מתחילה להיסגר — שומרים את מקומה בסוף הרשימה (כך הגובה הכולל לא משתנה בכלל)
+  const reserve = useCallback((id: string) => {
+    const li = listRef.current?.querySelector(`[data-id="${CSS.escape(id)}"]`)?.closest('li');
+    if (!li) return;
+    let h = li.offsetHeight;
+    const sec = li.closest('section');
+    if (sec && sec.querySelectorAll('li.stu:not(.leaving)').length === 1) h += (sec.querySelector('.letter') as HTMLElement | null)?.offsetHeight || 0;
+    setPad(pad.current + h);
+  }, []);
+  useEffect(() => { setPad(0); }, [filter, query]);
+  useEffect(() => {
+    // מה שכבר מתחת למסך — אפשר להוריד (זה לא מזיז שום דבר שרואים)
+    const trim = () => {
+      const sp = spacerRef.current;
+      if (!sp || !pad.current) return;
+      setPad(Math.min(pad.current, Math.ceil(window.innerHeight - sp.getBoundingClientRect().top)));
+    };
+    window.addEventListener('scroll', trim, { passive: true });
+    return () => window.removeEventListener('scroll', trim);
+  }, []);
+
   // סימון שהגיע מתשובת SMS: השורה נשארת במקומה ומהבהבת (INCOMING_MS), ורק אחר כך — אם הסטטוס לא בסינון — מחליקה החוצה.
   // כך שום שורה לא זזה פתאום מתחת לאצבע באמצע ביקורת.
   const seenIncoming = useRef(new Set<string>());
@@ -377,13 +402,22 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
         setTimeout(() => {
           const e = rv.entries.get(id);
           const out = !!e && filter.size > 0 && !filter.has(columnOf(e.status));
-          if (out) setLingerPhase(id, 'leave'); else { lingerTimers.current.delete(id); setLingerPhase(id, null); }
+          if (out) { reserve(id); setLingerPhase(id, 'leave'); } else { lingerTimers.current.delete(id); setLingerPhase(id, null); }
         }, INCOMING_MS),
-        setTimeout(() => { lingerTimers.current.delete(id); setLingerPhase(id, null); }, INCOMING_MS + 280),
+        setTimeout(() => { lingerTimers.current.delete(id); setLingerPhase(id, null); }, INCOMING_MS + LEAVE_MS + 40),
       ]);
     }
-  }, [rv.incoming, rv.entries, filter, setLingerPhase, stopLinger]);
+  }, [rv.incoming, rv.entries, filter, setLingerPhase, stopLinger, reserve]);
 
+  // שורה (או כותרת אות) שיוצאת: האנימציה מתחילה מהגובה האמיתי שלה — בלי "קפיצה" בסוף
+  useLayoutEffect(() => {
+    listRef.current?.querySelectorAll<HTMLElement>('li.stu.leaving, section.gone > .letter').forEach((el) => {
+      if (!el.style.getPropertyValue('--h')) el.style.setProperty('--h', `${el.offsetHeight}px`);
+    });
+  });
+
+  // הדף לא מתקצר מתחת לאצבע: מה שיצא מהרשימה מתמלא ברווח ריק בסופה, שנעלם רק כשהוא כבר מחוץ למסך.
+  // (בלי זה, בסוף הרשימה הדפדפן קופץ — ובכרום בטלפון גם שורת הכתובת והתפריט התחתון זזים)
   const visible = useMemo(() => {
     const q = query.trim();
     return [...rv.entries.values()].filter((e) =>
@@ -421,8 +455,8 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
     if (filter.size && !filter.has(columnOf(s))) {
       setLingerPhase(e.id, 'stay');
       lingerTimers.current.set(e.id, [
-        setTimeout(() => setLingerPhase(e.id, 'leave'), 380),
-        setTimeout(() => { lingerTimers.current.delete(e.id); setLingerPhase(e.id, null); }, 380 + 280),
+        setTimeout(() => { reserve(e.id); setLingerPhase(e.id, 'leave'); }, 380),
+        setTimeout(() => { lingerTimers.current.delete(e.id); setLingerPhase(e.id, null); }, 380 + LEAVE_MS + 40),
       ]);
     } else if (linger.has(e.id)) {
       setLingerPhase(e.id, null); // חזר לסטטוס שבסינון — נשאר
@@ -483,7 +517,7 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
       {groups.map(([letter, items]) => {
         const n = left.get(letter) || 0;
         return (
-        <section key={letter} aria-label={`אות ${letter}`} data-letter={letter}>
+        <section key={letter} aria-label={`אות ${letter}`} data-letter={letter} className={items.every((e) => linger.get(e.id) === 'leave') ? 'gone' : undefined}>
           <h3 className={'letter' + (n ? '' : ' done')} id={`L-${letter}`}>
             {letter}
             {n
@@ -499,6 +533,7 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
       {!real && noAnswer.length > 0 && filter.size === 0 && !query && (
         <div className="bulk"><button className="btn ghost" onClick={bulk}>סמן את כל מי שלא ענה כנוכח ({noAnswer.length})</button></div>
       )}
+      <div ref={spacerRef} aria-hidden="true" />
     </div>
   );
 }

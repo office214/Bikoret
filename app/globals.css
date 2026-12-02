@@ -1023,3 +1023,18 @@ body:has(.hamal) .alpha { bottom: 12px; }
 .hskip { border: 1.5px dashed color-mix(in srgb, var(--muted) 70%, transparent); color: var(--text); }
 .row2 .hamal-go { flex: none; gap: 4px; padding-inline: 12px; text-decoration: none; color: var(--text); font-weight: 700; display: inline-flex; align-items: center; }
 .row2 .hamal-go span { font-size: .85em; opacity: .6; }
+
+/* יציאה מהסינון — מהגובה האמיתי של השורה (--h נמדד רגע לפני), וכותרת האות נסגרת יחד עם השורה האחרונה שלה */
+@keyframes row-out {
+  0% { opacity: 1; transform: none; max-height: var(--h, 100px); }
+  40% { opacity: 0; transform: translateX(-24px); max-height: var(--h, 100px); }
+  100% { opacity: 0; transform: translateX(-24px); max-height: 0; padding-top: 0; padding-bottom: 0; border-width: 0; }
+}
+.stu.leaving { box-sizing: border-box; }
+section.gone > .letter { animation: letter-out .28s ease-in forwards; overflow: hidden; box-sizing: border-box; }
+@keyframes letter-out {
+  0% { opacity: 1; max-height: var(--h, 40px); }
+  40% { opacity: 0; max-height: var(--h, 40px); }
+  100% { opacity: 0; max-height: 0; padding-top: 0; padding-bottom: 0; }
+}
+@media (prefers-reduced-motion: reduce) { section.gone > .letter { animation-duration: .01s; } }
