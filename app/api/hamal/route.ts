@@ -1,0 +1,43 @@
+import { NextResponse } from 'next/server';
+import { HttpError } from '@/lib/http';
+import { HAMAL_COOKIE, hamalAct, hamalList, hamalLogin, hamalUser } from '@/lib/hamal';
+
+export const dynamic = 'force-dynamic';
+
+const json = (data: unknown, status = 200) => NextResponse.json(data, { status, headers: { 'Cache-Control': 'no-store' } });
+const fail = (e: unknown) => {
+  if (e instanceof HttpError) return json({ error: e.message }, e.status);
+  console.error(e);
+  return json({ error: 'שגיאה' }, 500);
+};
+
+/** החמ"ל: מי עוד לא נמצא (רק למי שנכנס עם ת"ז) */
+export async function GET() {
+  try {
+    const u = await hamalUser();
+    if (!u) return json({ in: false });
+    return json({ in: true, me: { id: u.sid, name: u.name }, review: { time: u.review.time, date: u.review.date_heb }, list: await hamalList(u.rid) });
+  } catch (e) { return fail(e); }
+}
+
+/** כניסה (login) / יציאה (logout) / אני מתקשר (claim) / מה הוא אמר (report) / ביטול (release) */
+export async function POST(req: Request) {
+  try {
+    const b = (await req.json().catch(() => ({}))) as { action?: string; id?: string; state?: string; note?: string };
+    if (b.action === 'login') {
+      const ip = (req.headers.get('x-forwarded-for') || '').split(',')[0].trim() || 'unknown';
+      const { token, name } = await hamalLogin(String(b.id || ''), ip);
+      const res = json({ ok: true, name });
+      res.cookies.set(HAMAL_COOKIE, token, { httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 8 * 3600 });
+      return res;
+    }
+    if (b.action === 'logout') {
+      const res = json({ ok: true });
+      res.cookies.delete(HAMAL_COOKIE);
+      return res;
+    }
+    const u = await hamalUser();
+    if (!u) return json({ error: 'הכניסה פגה — היכנסו שוב עם מספר הזהות', out: true }, 401);
+    return json(await hamalAct(u, { action: b.action || '', id: b.id, state: b.state, note: b.note }));
+  } catch (e) { return fail(e); }
+}

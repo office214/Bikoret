@@ -32,6 +32,9 @@ export async function saveSmsSettings(s: Partial<SmsSettings>, by: string) {
 
 export type SmsKind = 'start' | 'noanswer';
 
+/** הקישור לחמ"ל ביקורת אמת (נכנסים עם ת"ז של תלמיד) */
+export const HAMAL_URL = `${(process.env.APP_URL || 'https://bikoret-gray.vercel.app').replace(/\/+$/, '')}/hamal`;
+
 /**
  * reply = true: בהודעה האישית מבקשים לענות 1 / 2 — התשובה נקלטת אוטומטית (lib/inbound.ts).
  * בהודעה לקבוצת הוואטסאפ (reply = false) אין בקשה כזו — תשובות בקבוצה לא נקלטות.
@@ -46,8 +49,8 @@ export function smsText(kind: SmsKind, lang: string, type: string, time: string,
   }
   if (type.startsWith('חיצונית')) {
     return en
-      ? 'OFFICIAL ATTENDANCE CHECK!\nAn official inspection is taking place at the yeshiva now.\nEveryone must arrive immediately with an official ID.\nYeshiva Administration'
-      : '!!!ביקורת אמת!!!\nכעת מתקיימת ביקורת אמת בישיבה.\nעל כולם להגיע לישיבה מיד עם תעודות מזהות!\nבברכה,\nהנהלת הישיבה';
+      ? `OFFICIAL ATTENDANCE CHECK!\nAn official inspection is taking place at the yeshiva now.\nEveryone must arrive immediately with an official ID.\nYeshiva Administration\n\nIf you can lend a hand calling friends who haven't arrived yet, join the ops room:\n${HAMAL_URL}`
+      : `!!!ביקורת אמת!!!\nכעת מתקיימת ביקורת אמת בישיבה.\nעל כולם להגיע לישיבה מיד עם תעודות מזהות!\nבברכה,\nהנהלת הישיבה\n\nמי שיכול לתת יד ולעזור להתקשר לחברים שעוד לא הגיעו, מוזמן להיכנס לחמ"ל בקישור:\n${HAMAL_URL}`;
   }
   if (kind === 'start') {
     return en

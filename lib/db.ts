@@ -143,6 +143,19 @@ alter table sms_inbox add column if not exists via text; -- ai / rules: מי ז�
 alter table sms_inbox add column if not exists note text;
 alter table sms_inbox add column if not exists channel text not null default 'sms'; -- sms / whatsapp
 
+-- חמ"ל ביקורת אמת: מי מתקשר לאיזה תלמיד ומה הוא אמר (שורה אחת לכל תלמיד — העדכון האחרון)
+create table if not exists hamal_calls (
+  review_id  integer not null references reviews(id) on delete cascade,
+  student_id text not null,
+  caller_id  text not null,
+  caller     text not null,
+  state      text not null default 'calling',   -- calling / coming / noanswer / bishuv / away / other
+  note       text not null default '',
+  at         timestamptz not null default now(),
+  primary key (review_id, student_id)
+);
+create table if not exists hamal_tries (ip text not null, at timestamptz not null default now(), ok boolean not null);
+
 create table if not exists audit_log (
   id         serial primary key,
   at         timestamptz not null default now(),

@@ -7,6 +7,7 @@ import { HttpError } from './http';
 import { readSheet } from './google';
 import { normId, normText, readCentralStudents, selectForReview } from './students';
 import { adminReport, send019, smsSettings, smsText, toInternational972, validMobile, type SmsKind } from './sms';
+import { hamalCalls } from './hamal';
 import { currentZman, parseHebDate, sameZman, zmanLabel, zmanOf } from './zman';
 
 export type ReviewMeta = {
@@ -31,7 +32,9 @@ export async function currentReview(since?: string) {
     : await sql`select student_id as id, last_name, first_name, status, note, updated_at, updated_by from entries where review_id = ${review.id} and updated_at > ${since}`;
   const [{ now }] = await sql`select now() as now`;
   const groupText = smsText('start', 'HE', review.type, review.time, false);
-  return { review, entries, full, now, smsTest, session: autoSession(), groupText };
+  // ביקורת אמת: עדכוני החמ"ל (מי מתקשר למי ומה הוא אמר)
+  const hamal = review.type.startsWith('חיצונית') ? await hamalCalls(review.id) : [];
+  return { review, entries, full, now, smsTest, session: autoSession(), groupText, hamal };
 }
 
 export const SMS_TEST_KEY = 'sms_test_phone';
@@ -59,7 +62,8 @@ export async function prepareReview(type: string, replace: boolean, user: string
     const rows = picked.map((s) => ({
       review_id: r.id, student_id: s.id, last_name: s.lastName, first_name: s.firstName,
       phone: s.phone, lang: s.lang, talmud: s.talmud, study_status: s.studyStatus,
-      status: NO_ANSWER, updated_by: user,
+      // ביקורת אמת: כולם מתחילים כ"חסר" (סטטוסים: נוכח / חסר / נרשם)
+      status: type.startsWith('חיצונית') ? 'חסר' : NO_ANSWER, updated_by: user,
     }));
     for (let i = 0; i < rows.length; i += 500) await tx`insert into entries ${tx(rows.slice(i, i + 500))}`;
     return r.id as number;
@@ -122,6 +126,10 @@ export async function updateMeta(reviewId: number, meta: { date_heb?: string; ti
   if (!Object.keys(patch).length) return;
   const rows = await sql`update reviews set ${sql(patch)} where id = ${reviewId} and status = 'open' returning id`;
   if (!rows.length) throw new HttpError(409, 'הביקורת כבר נסגרה');
+  // הפכה לביקורת אמת: אין "לא ענה" — מי שעוד לא סומן נחשב "חסר"
+  if (patch.type?.startsWith('חיצונית')) {
+    await sql`update entries set status = 'חסר', updated_at = clock_timestamp() where review_id = ${reviewId} and status = ${NO_ANSWER}`;
+  }
 }
 
 type Meta = { date_heb?: string; time?: string; type?: string };
@@ -186,7 +194,8 @@ export async function saveMeta(reviewId: number, meta: Meta, resync: 'apply' | '
     const rows = picked.filter((p) => !have.has(p.id)).map((s) => ({
       review_id: reviewId, student_id: s.id, last_name: s.lastName, first_name: s.firstName,
       phone: s.phone, lang: s.lang, talmud: s.talmud, study_status: s.studyStatus,
-      status: NO_ANSWER, updated_by: user,
+      // ביקורת אמת: כולם מתחילים כ"חסר" (סטטוסים: נוכח / חסר / נרשם)
+      status: to.type.startsWith('חיצונית') ? 'חסר' : NO_ANSWER, updated_by: user,
     }));
     for (let i = 0; i < rows.length; i += 500) await tx`insert into entries ${tx(rows.slice(i, i + 500))}`;
     await tx`update reviews set session = ${to.session} where id = ${reviewId}`;
@@ -318,7 +327,8 @@ export async function sendReviewSms(reviewId: number, kind: SmsKind, force: bool
 
   const targets = await sql`
     select student_id, last_name, first_name, phone, lang from entries
-    where review_id = ${reviewId} and status = ${NO_ANSWER} order by last_name, first_name`;
+    where review_id = ${reviewId} and (status = ${NO_ANSWER} or (${review.type.startsWith('חיצונית')} and status = 'חסר'))
+    order by last_name, first_name`;
   // נוסח לקבוצת הוואטסאפ של הישיבה (עברית), נשלח ידנית מהטלפון
   // כמה ימים עברו מאז הביקורת (שעון ישראל) — להודעת "לא ענו" שנשלחת למחרת
   const [{ ago }] = await sql`select ((now() at time zone 'Asia/Jerusalem')::date - (${review.created_at}::timestamptz at time zone 'Asia/Jerusalem')::date)::int as ago`;

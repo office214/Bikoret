@@ -14,6 +14,12 @@ import { RequestsBar } from './requests';
 type User = { email: string; name: string; admin: boolean };
 export type Review = { id: number; number: number | null; session: string; type: string; date_heb: string; time: string };
 export type Entry = { id: string; last_name: string; first_name: string; status: Status; note?: string; updated_by?: string };
+/** עדכון מהחמ"ל של ביקורת אמת: מי מתקשר / מה התלמיד אמר */
+export type HamalCall = { id: string; by: string; state: string; note: string; ago: number; busy: boolean };
+const HAMAL_LABEL: Record<string, string> = { calling: 'התקשר אליו', coming: 'בדרך / תכף מגיע', noanswer: 'לא ענה לטלפון', bishuv: 'בישוב, לא מגיע', away: 'מחוץ לישוב', other: '' };
+/** ביקורת אמת: רק נוכח / חסר / נרשם */
+const REAL_COLS: readonly Status[] = ['נוכח', 'חסר', 'נרשם'];
+export const isReal = (r: { type: string } | null | undefined) => !!r?.type.startsWith('חיצונית');
 
 /** סימון שהגיע מתשובת SMS של התלמיד (lib/inbound.ts) */
 const AUTO_BY = 'תשובת SMS';
@@ -36,6 +42,7 @@ function useReview() {
   const [smsTest, setSmsTest] = useState(false);
   const [session, setSession] = useState('');
   const [groupText, setGroupText] = useState('');
+  const [hamal, setHamal] = useState<ReadonlyMap<string, HamalCall>>(new Map());
   const [sync, setSync] = useState<{ text: string; err?: boolean }>({ text: 'טוען…' });
   const pending = useRef(new Map<string, Status>());
   // תלמידים שסומנו עכשיו מתשובת SMS (מזהה ← מתי) — השורה שלהם מהבהבת
@@ -47,11 +54,17 @@ function useReview() {
 
   const load = useCallback(async (full = false) => {
     const q = !full && since.current && reviewId.current ? `?since=${encodeURIComponent(since.current)}` : '';
-    const r = await api<{ review: Review | null; entries: Entry[]; full: boolean; now: string; smsTest: boolean; session: string; groupText?: string }>(`/api/review${q}`);
+    const r = await api<{ review: Review | null; entries: Entry[]; full: boolean; now: string; smsTest: boolean; session: string; groupText?: string; hamal?: HamalCall[] }>(`/api/review${q}`);
     since.current = r.now;
     setSmsTest(r.smsTest);
     setSession(r.session);
     setGroupText(r.groupText || '');
+    setHamal((prev) => {
+      const list = r.hamal || [];
+      // אותו תוכן — אותו אובייקט, כדי שהשורות לא יתרנדרו סתם
+      if (list.length === prev.size && list.every((h) => { const o = prev.get(h.id); return o && o.state === h.state && o.note === h.note && o.by === h.by && o.busy === h.busy && Math.round(o.ago / 60) === Math.round(h.ago / 60); })) return prev;
+      return new Map(list.map((h) => [h.id, h]));
+    });
     if ((r.review?.id ?? null) !== reviewId.current && !r.full) return load(true);
     reviewId.current = r.review?.id ?? null;
     setReview(r.review);
@@ -177,7 +190,7 @@ function useReview() {
     while (pending.current.size || inflight.current) await new Promise((r) => setTimeout(r, 200));
   }, [flush]);
 
-  return { review, entries, loaded, sync, smsTest, session, groupText, mark, markAll, setNote, reload: () => load(true), waitSaved, incoming };
+  return { review, entries, loaded, sync, smsTest, session, groupText, hamal, mark, markAll, setNote, reload: () => load(true), waitSaved, incoming };
 }
 export type ReviewState = ReturnType<typeof useReview>;
 
@@ -243,6 +256,9 @@ function Shell({ user }: { user: User }) {
   };
 
   const r = rv.review;
+  const cols = isReal(r) ? REAL_COLS : STATUSES;
+  // סינון שנשמר עם סטטוס שלא קיים בביקורת הזאת (למשל "לא ענה" בביקורת אמת) — לא מסתיר את כולם
+  const shown = useMemo<ReadonlySet<Status>>(() => { const f = [...filter].filter((x) => cols.includes(x)); return f.length === filter.size ? filter : new Set(f); }, [filter, cols]);
   useSoftOverscroll();
   const headerRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -274,22 +290,22 @@ function Shell({ user }: { user: User }) {
               <input id="search" className="search" type="search" placeholder="חיפוש תלמיד" autoComplete="off" enterKeyHint="search"
                 value={query} onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
-              <NoAnswerButton rv={rv} count={counts[NO_ANSWER]} />
+              {!isReal(r) && <NoAnswerButton rv={rv} count={counts[NO_ANSWER]} />}
             </div>
           </div>
         )}
         {tab === 'review' && r && (
           // כפתורי הסינון (עם הכמות בכל סטטוס) — כל כפתור בדיוק מעל עמודת הסטטוס שלו, ו"הכל" מעל השמות
-          <div className="fbar-host">
+          <div className={'fbar-host' + (isReal(r) ? ' real' : '')}>
             <div className="fbar-wrap">
               <div className="stu fbar" role="group" aria-label="סינון לפי סטטוס">
                 <div className="stu-name">
-                  <button className="fall" aria-pressed={filter.size === 0} onClick={clearFilter}>
+                  <button className="fall" aria-pressed={shown.size === 0} onClick={clearFilter}>
                     <span className="n">{counts.all}</span><span className="l">הכל</span>
                   </button>
                 </div>
                 <div className="seg">
-                  {STATUSES.map((s) => (
+                  {cols.map((s) => (
                     <button key={s} className={s === NO_ANSWER ? 'na' : undefined} aria-pressed={filter.has(s)} onClick={() => toggleFilter(s)}
                       aria-label={`${s}: ${counts[s]}`}>
                       <span className="n">{s === NO_ANSWER && counts[s] ? <small aria-hidden="true">⚠</small> : null}{counts[s]}</span>
@@ -308,7 +324,7 @@ function Shell({ user }: { user: User }) {
         {tab === 'review' && rv.loaded && <RequestsBar showApproved={!rv.review} focus={focusReq} />}
         {tab === 'review' && rv.review && <RepliesBar reviewId={rv.review.id} />}
         {tab === 'review' && rv.loaded && !rv.review && <Home rv={rv} />}
-        {tab === 'review' && <ReviewList rv={rv} filter={filter} query={query} />}
+        {tab === 'review' && <ReviewList rv={rv} filter={shown} query={query} />}
         {tab === 'history' && <HistoryView admin={user.admin} />}
         {tab === 'print' && <PrintView />}
         {tab === 'admin' && <AdminView user={user} rv={rv} counts={counts} goReview={() => go('review')} />}
@@ -373,14 +389,18 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
   }, [rv.entries, filter, query, linger]);
 
   // כמה "לא ענה" נשארו בכל אות — לפי כל התלמידים, בלי קשר לסינון/חיפוש
+  // בביקורת אמת: כמה עוד "חסר" (בלי הערה — כלומר עוד לא נמצאו)
+  const real = isReal(rv.review);
+  const cols = real ? REAL_COLS : STATUSES;
   const left = useMemo(() => {
     const m = new Map<string, number>();
     for (const e of rv.entries.values()) {
       const l = (e.last_name || e.first_name).charAt(0);
-      m.set(l, (m.get(l) || 0) + (e.status === NO_ANSWER ? 1 : 0));
+      const open = real ? e.status === 'חסר' && !e.note : e.status === NO_ANSWER;
+      m.set(l, (m.get(l) || 0) + (open ? 1 : 0));
     }
     return m;
-  }, [rv.entries]);
+  }, [rv.entries, real]);
 
   // השורות שמורות (memo) ולא מתרנדרות כשהסינון משתנה — לכן הן מקבלות פונקציה קבועה שקוראת לגרסה העדכנית
   const setStatusLatest = useRef<(e: Entry, s: Status) => void>(() => {});
@@ -430,7 +450,7 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
     const step = ({ ArrowLeft: 1, ArrowRight: -1, ArrowDown: 1, ArrowUp: -1 } as Record<string, number>)[ev.key];
     if (!step) return;
     ev.preventDefault();
-    const next = STATUSES[(STATUSES.indexOf(columnOf(e.status)) + step + 5) % 5];
+    const next = cols[(cols.indexOf(columnOf(e.status)) + step + cols.length) % cols.length];
     setStatusLatest.current(e, next);
     requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-id="${e.id}"][aria-checked="true"]`)?.focus());
   };
@@ -469,23 +489,24 @@ function ReviewList({ rv, filter, query }: { rv: ReviewState; filter: ReadonlySe
               : <span className="done-ic" role="img" aria-label="הושלם"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12.5l4 4 8-9" /></svg></span>}
           </h3>
           <ul className="list">
-            {items.map((e) => <StudentRow key={e.id} e={e} leaving={linger.get(e.id) === 'leave'} incoming={rv.incoming.has(e.id)} onSet={onSetRow} onNote={onNoteRow} onKey={onKey} />)}
+            {items.map((e) => <StudentRow key={e.id} e={e} cols={cols} call={rv.hamal.get(e.id)} leaving={linger.get(e.id) === 'leave'} incoming={rv.incoming.has(e.id)} onSet={onSetRow} onNote={onNoteRow} onKey={onKey} />)}
           </ul>
         </section>
         );
       })}
-      {noAnswer.length > 0 && filter.size === 0 && !query && (
+      {!real && noAnswer.length > 0 && filter.size === 0 && !query && (
         <div className="bulk"><button className="btn ghost" onClick={bulk}>סמן את כל מי שלא ענה כנוכח ({noAnswer.length})</button></div>
       )}
     </div>
   );
 }
 
-const StudentRow = memoRow(function StudentRow({ e, leaving, incoming, onSet, onNote, onKey }: {
-  e: Entry; leaving?: boolean; incoming?: boolean; onSet: (e: Entry, s: Status) => void; onNote: (e: Entry) => void;
+const StudentRow = memoRow(function StudentRow({ e, cols, call, leaving, incoming, onSet, onNote, onKey }: {
+  e: Entry; cols: readonly Status[]; call?: HamalCall; leaving?: boolean; incoming?: boolean; onSet: (e: Entry, s: Status) => void; onNote: (e: Entry) => void;
   onKey: (ev: React.KeyboardEvent, e: Entry) => void;
 }) {
-  const na = e.status === NO_ANSWER;
+  // בביקורת אמת: "חסר" בלי הערה = עוד לא נמצא (מודגש כמו "לא ענה")
+  const na = e.status === NO_ANSWER || (cols.length === 3 && e.status === 'חסר' && !e.note);
   const labelId = `lbl-${e.id}`;
   const col = columnOf(e.status);
   const note = e.status === 'חסר' ? e.note : '';
@@ -495,9 +516,14 @@ const StudentRow = memoRow(function StudentRow({ e, leaving, incoming, onSet, on
       <div className="stu-name" id={labelId}>
         {e.last_name} {e.first_name}
         {note && <button className="stu-note" onClick={() => onNote(e)} aria-label={`הערה: ${note}. לחיצה לעריכה`}>{note}</button>}
+        {call && e.status === 'חסר' && (
+          <span className={'stu-hamal s-' + (call.busy ? 'busy' : call.state)} title='מהחמ"ל'>
+            {call.busy ? `${call.by} מתקשר אליו` : `${[HAMAL_LABEL[call.state], call.note].filter(Boolean).join(' — ')} (${call.by})`}
+          </span>
+        )}
       </div>
       <div className="seg" role="radiogroup" aria-labelledby={labelId}>
-        {STATUSES.map((s) => {
+        {cols.map((s) => {
           if (s === 'נוכח') return (
             <HoldButton key={s} id={e.id} checked={col === 'נוכח'} className={PRESENT_SUBS.includes(e.status) ? 'mil' : undefined}
               label={PRESENT_SUBS.includes(e.status) ? e.status : 'נוכח'}
@@ -693,8 +719,8 @@ function AlphaIndex({ letters, left }: { letters: string[]; left: Map<string, nu
 }
 
 // רינדור מחדש רק של השורה שהשתנתה — חשוב לרשימה של 150 תלמידים בטלפון
-function memoRow<T extends { e: Entry; leaving?: boolean; incoming?: boolean }>(C: React.FC<T>) {
-  return memo(C, (a, b) => a.e === b.e && a.leaving === b.leaving && a.incoming === b.incoming);
+function memoRow<T extends { e: Entry; cols?: readonly Status[]; call?: HamalCall; leaving?: boolean; incoming?: boolean }>(C: React.FC<T>) {
+  return memo(C, (a, b) => a.e === b.e && a.leaving === b.leaving && a.incoming === b.incoming && a.cols === b.cols && a.call === b.call);
 }
 
 function NoAnswerButton({ rv, count }: { rv: ReviewState; count: number }) {

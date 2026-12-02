@@ -411,7 +411,7 @@ fieldset.kinds legend { padding: 0 4px; }
 }
 :root[data-theme="dark"] .stu-note { background: #3a3110; color: #f3d77a; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .stu-note { background: #3a3110; color: #f3d77a; } }
-.stu-name:has(.stu-note) { -webkit-line-clamp: unset; display: block; }
+.stu-name:has(.stu-note), .stu-name:has(.stu-hamal) { -webkit-line-clamp: unset; display: block; }
 .note-input { font-size: 16px; } /* 16px — בלי זום אוטומטי באייפון */
 .ptable td.has-note { background: #fff6cc; padding-top: 1px; padding-bottom: 1px; }
 /* ההערה בתוך התא בלי להגביה את השורה: גופן קטן יותר ככל שההערה ארוכה, עד 3 שורות */
@@ -892,3 +892,55 @@ nav.tabs { border-top: 0; box-shadow: 0 -8px 24px -18px rgba(30, 58, 95, .4); }
 .sdots i.l, .sdots-key i.l { background: #F29900; }
 .sdots i.n, .sdots-key i.n { background: #8E6CCF; }
 @media (max-width: 420px) { .sdots i { width: 7px; height: 7px; } .sdots { gap: 2px; } }
+
+/* חמ"ל ביקורת אמת */
+.hamal { max-width: 640px; margin: 0 auto; padding: 0 0 40px; min-height: 100dvh; }
+.hamal-top { padding: 18px 16px 14px; background: var(--head, var(--sand)); border-radius: 0 0 22px 22px; text-align: center; }
+.hamal-top h1 { margin: 0; font-family: var(--font-display, inherit); font-size: 1.35em; }
+.hamal-sub { margin: 4px 0 0; color: var(--muted); font-size: .88em; }
+.hamal-count { display: inline-flex; align-items: baseline; gap: 8px; margin: 10px 0 4px; padding: 6px 16px; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); }
+.hamal-count b { font-size: 1.5em; color: #C0392B; }
+.hamal-count em { font-style: normal; font-weight: 700; color: #1E8E4A; padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
+.hamal-how { margin: 8px auto 0; max-width: 420px; font-size: .82em; color: var(--muted); }
+.hamal-list { list-style: none; margin: 14px 0 0; padding: 0 12px; display: grid; gap: 8px; }
+.hrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); border-inline-start: 4px solid transparent; }
+.hrow.s-busy { border-inline-start-color: #3B82D6; }
+.hrow.s-coming { border-inline-start-color: #2FA55A; opacity: .75; }
+.hrow.s-noanswer { border-inline-start-color: #F29900; }
+.hrow.s-bishuv, .hrow.s-away, .hrow.s-other, .hrow.s-calling { border-inline-start-color: #9AA6B2; }
+.hname { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.hname b { font-weight: 700; }
+.hnote { color: var(--muted); font-size: .8em; }
+.hcall { font-size: .8em; font-weight: 600; color: #2B5E9E; }
+.hrow.s-coming .hcall { color: #1E7A40; }
+.hrow.s-noanswer .hcall { color: #9A5B00; }
+.hphone { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; background: #1DA851; color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 8px rgb(29 168 81 / .35); }
+.hphone:active { transform: scale(.94); }
+.hupd { flex: none; border: 1px solid var(--line); background: none; color: var(--muted); font: inherit; font-size: .8em; font-weight: 600; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
+.hnophone { font-size: .78em; color: var(--muted); }
+.hamal-done { text-align: center; font-size: 1.2em; font-weight: 700; color: #1E8E4A; padding: 40px 16px; }
+.hamal-err { color: var(--warn, #C0392B); font-size: .88em; margin: 8px 16px; }
+.hamal-out { display: block; margin: 24px auto 0; border: 0; background: none; color: var(--muted); font: inherit; text-decoration: underline; cursor: pointer; }
+.hamal-login { display: grid; gap: 12px; text-align: center; }
+.hnote-in { width: 100%; height: 48px; padding: 0 14px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 1.05em; }
+.hsheet-bg { position: fixed; inset: 0; z-index: 50; background: rgb(0 0 0 / .45); display: flex; align-items: flex-end; justify-content: center; }
+.hsheet { width: min(560px, 100%); background: var(--surface); border-radius: 22px 22px 0 0; padding: 20px 16px calc(20px + env(safe-area-inset-bottom)); display: grid; gap: 12px; animation: hsheet-in .22s ease-out; }
+.hsheet h2 { margin: 0; font-size: 1.15em; }
+@keyframes hsheet-in { from { transform: translateY(40px); opacity: 0; } }
+.hstates { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.hstate { min-height: 52px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+.hstate[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.hstate.s-coming[aria-pressed="true"] { background: #1E8E4A; border-color: #1E8E4A; }
+.hsheet-a { display: flex; gap: 8px; }
+.hsheet-a .btn { flex: 1; height: 48px; justify-content: center; }
+.hamal-flash { position: fixed; bottom: 24px; inset-inline: 16px; margin: 0 auto; max-width: 360px; text-align: center; padding: 12px 16px; border-radius: 14px; background: #1F2A37; color: #fff; font-weight: 600; z-index: 60; }
+/* עדכון מהחמ"ל מתחת לשם (ביקורת אמת) */
+.stu-hamal { display: block; margin-top: 2px; font-size: .74em; font-weight: 600; color: #2B5E9E; line-height: 1.25; white-space: normal; }
+.stu-hamal::before { content: '☎ '; }
+.stu-hamal.s-coming { color: #1E7A40; }
+.stu-hamal.s-noanswer { color: #9A5B00; }
+.stu-hamal.s-away, .stu-hamal.s-bishuv { color: #A3231A; }
+:root[data-theme="dark"] .stu-hamal { color: #8AB8F0; }
+:root[data-theme="dark"] .stu-hamal.s-coming { color: #6FD39A; }
+:root[data-theme="dark"] .stu-hamal.s-noanswer { color: #F2B864; }
+:root[data-theme="dark"] .stu-hamal.s-away, :root[data-theme="dark"] .stu-hamal.s-bishuv { color: #F29A90; }
