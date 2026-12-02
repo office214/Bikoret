@@ -184,9 +184,13 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   // מה שהמזכירות סימנה בעצמה (נוכח / חסר בלחיצה וכו') — לא משתנה מ-SMS.
   const fromSms = (e.updated_by || '').startsWith(AUTO_BY);
   const changeable = e.status === 'לא ענה' || (fromSms && (e.status === 'בישוב' || e.status === 'חסר'));
-  if (changeable && (parsed === null || (parsed === 'חסר' && note))) {
+  // תשובה קצרה וחד-משמעית ("1", "2", "בישוב", "מחוץ לישוב") — לפי הכללים, בלי לחכות ל-Gemini.
+  // כל השאר — Gemini מכריע (הכללים מחפשים מילים, ו"באוטובוס בדרך לישוב, עוד שעה" נראה להם "בישוב");
+  // הכללים נשארים רק לגיבוי, אם Gemini לא ענה בזמן.
+  const simple = /^\s*[12١٢]\s*[.!]?\s*$/.test(body) || (!!parsed && !note && body.replace(/\s+/g, ' ').trim().split(' ').length <= 3);
+  if (changeable && !simple) {
     const ai = await aiReply(body).catch(() => null);
-    if (ai?.status) { parsed = ai.status; note = ai.status === 'חסר' ? ai.note : ''; via = 'ai'; }
+    if (ai) { parsed = ai.status; note = ai.status === 'חסר' ? ai.note : ''; via = 'ai'; }
   }
   if (!parsed) { await save('unclear', { student_id: e.student_id, student: name, prev: e.status }); return { result: 'unclear', student: name }; }
   // מסמנים רק מי שעוד "לא ענה", או מי שסומן קודם מ-SMS (התלמיד תיקן את עצמו)
