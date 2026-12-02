@@ -180,7 +180,7 @@ export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; c
                   <div className="seg" role="group" aria-label={`סימון ${r.student}`}>
                     {opts.map((s) => (
                       <button key={s} role="radio" aria-checked={r.id in picked ? picked[r.id] === s : r.prev_status === s}
-                        className={real && s === 'חסר' ? 'na' : undefined}
+                        className={[real && s === 'חסר' ? 'na' : '', r.id in picked && picked[r.id] === s ? 'picked' : ''].filter(Boolean).join(' ') || undefined}
                         onClick={(ev) => pick(r, s, ev.currentTarget.closest('.reply'))}>{s}</button>
                     ))}
                   </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { UpdateBar, useUpdate } from './update';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, AsyncButton, columnOf, errMsg, Icon, ISHPUZ, MILUIM, NO_ANSWER, PRESENT_SUBS, WEDDING, STATUSES, UiProvider, useUi, Warn, type Status } from './kit';
 import { AdminView, HistoryView, PrintView } from './views';
@@ -196,8 +197,10 @@ function useReview() {
     await flush();
     while (pending.current.size || inflight.current) await new Promise((r) => setTimeout(r, 200));
   }, [flush]);
+  /** סימון שעוד לא נשמר — אז לא מרעננים לגרסה חדשה */
+  const unsaved = useCallback(() => !!(pending.current.size || inflight.current || noteSaving.current), []);
 
-  return { review, entries, loaded, sync, smsTest, session, groupText, hamal, mark, markAll, setNote, reload: () => load(true), waitSaved, incoming, incomingFrom: incomingFrom.current };
+  return { review, entries, loaded, sync, smsTest, session, groupText, hamal, mark, markAll, setNote, reload: () => load(true), waitSaved, unsaved, incoming, incomingFrom: incomingFrom.current };
 }
 export type ReviewState = ReturnType<typeof useReview>;
 
@@ -230,6 +233,7 @@ function Shell({ user }: { user: User }) {
   const [focusReq, setFocusReq] = useState<number | undefined>();
   // תשובות SMS לא ברורות: כפתור אחד בתחתית → חלונית עם כל הכרטיסיות. "חזור" בטלפון סוגר אותה.
   const rp = useReplies(rv.review?.id);
+  const newVersion = useUpdate(rv.unsaved);
   const [repOpen, setRepOpen] = useState<{ focus?: string } | null>(null);
   const openReplies = useCallback((focus?: string) => { setRepOpen({ focus }); try { if (!history.state?.rep) history.pushState({ rep: 1 }, ''); } catch {} }, []);
   const closeReplies = useCallback(() => { if (history.state?.rep) history.back(); else setRepOpen(null); }, []);
@@ -339,6 +343,7 @@ function Shell({ user }: { user: User }) {
       </header>
 
       <main>
+        <UpdateBar show={newVersion} />
         {rv.smsTest && <div className="banner no-print" role="note"><Warn />מצב בדיקת SMS פעיל — הודעות נשלחות רק למספר הבדיקה, לא לתלמידים.</div>}
         {tab === 'review' && rv.loaded && <RequestsBar showApproved={!rv.review} focus={focusReq} />}
         {tab === 'review' && rv.loaded && !rv.review && <Home rv={rv} />}

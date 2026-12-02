@@ -1129,3 +1129,10 @@ body:has(.rep-jump) .alpha { bottom: 134px; }
   100% { opacity: 0; transform: translateX(-24px); max-height: 0; padding-top: 0; padding-bottom: 0; border-width: 0; margin-bottom: -10px; }
 }
 @media (prefers-reduced-motion: reduce) { .rep-cards .reply.leaving { animation-duration: .01s; } }
+
+/* עלתה גרסה חדשה של האתר — פס קטן ללחיצה */
+.update-bar { width: 100%; justify-content: center; cursor: pointer; font: inherit; font-weight: 700; border-style: dashed; }
+/* הריבוע שנבחר בכרטיסיית SMS — "קפיצה" קטנה, גם אם כבר היה מסומן */
+.rep-a .seg button.picked { animation: pick-pop .32s ease-out; }
+@keyframes pick-pop { 0% { transform: scale(.9); } 55% { transform: scale(1.08); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .rep-a .seg button.picked { animation: none; } }
