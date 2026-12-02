@@ -180,7 +180,10 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   const e = matches[0];
   const name = `${e.last_name} ${e.first_name}`;
   // ניסוח חופשי (לא רק 1 / 2): Gemini מבין את התשובה ומנסח את הסיבה בגוף שלישי — רק כשהתלמיד בכלל ניתן לשינוי
-  const changeable = e.status === 'לא ענה' || (e.updated_by === AUTO_BY && (e.status === 'בישוב' || e.status === 'חסר'));
+  // תלמיד יכול לתקן את עצמו ב-SMS נוסף ("קפיצת הדרך") — כל עוד הסטטוס שלו בא מ-SMS (גם תשובה לא ברורה שהמזכירות אישרה).
+  // מה שהמזכירות סימנה בעצמה (נוכח / חסר בלחיצה וכו') — לא משתנה מ-SMS.
+  const fromSms = (e.updated_by || '').startsWith(AUTO_BY);
+  const changeable = e.status === 'לא ענה' || (fromSms && (e.status === 'בישוב' || e.status === 'חסר'));
   if (changeable && (parsed === null || (parsed === 'חסר' && note))) {
     const ai = await aiReply(body).catch(() => null);
     if (ai?.status) { parsed = ai.status; note = ai.status === 'חסר' ? ai.note : ''; via = 'ai'; }
@@ -190,10 +193,14 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   const [u] = await sql`
     update entries set status = ${parsed}, note = ${parsed === 'חסר' ? note : ''}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
     where review_id = ${review.id} and student_id = ${e.student_id}
-      and (status = 'לא ענה' or (updated_by = ${AUTO_BY} and status in ('בישוב', 'חסר')))
+      and (status = 'לא ענה' or (starts_with(coalesce(updated_by, ''), ${AUTO_BY}) and status in ('בישוב', 'חסר')))
     returning status`;
   await save(u ? 'applied' : 'kept', { student_id: e.student_id, student: name, prev: e.status });
-  if (u) await audit(AUTO_BY, 'sms-reply-mark', { reviewId: review.id, student: e.student_id, status: parsed });
+  if (u) {
+    await audit(AUTO_BY, 'sms-reply-mark', { reviewId: review.id, student: e.student_id, status: parsed });
+    // הודעה קודמת של אותו תלמיד שחיכתה לאישור — כבר לא רלוונטית (ההודעה החדשה קובעת)
+    await sql`update sms_inbox set handled = true where review_id = ${review.id} and student_id = ${e.student_id} and result in ('unclear', 'multi') and not handled`;
+  }
   return { result: u ? 'applied' : 'kept', student: name, status: parsed };
 }
 
@@ -212,7 +219,8 @@ export async function resolveReply(id: number, status: string | null, user: stri
   if (!m) throw new Error('ההודעה לא נמצאה');
   if (status && m.student_id) {
     const rows = await sql`
-      update entries e set status = ${status}, note = ${status === 'חסר' ? ((await aiReply(m.text).catch(() => null))?.note || reasonOf(m.text)) : ''}, updated_at = clock_timestamp(), updated_by = ${user}
+      update entries e set status = ${status}, note = ${status === 'חסר' ? ((await aiReply(m.text).catch(() => null))?.note || reasonOf(m.text)) : ''}, updated_at = clock_timestamp(),
+        updated_by = ${status === 'בישוב' || status === 'חסר' ? `${AUTO_BY} (${user})` : user}
       from reviews r where e.review_id = ${m.review_id} and e.student_id = ${m.student_id} and r.id = e.review_id and r.status = 'open'
       returning e.student_id`;
     if (!rows.length) throw new Error('הביקורת כבר נסגרה');
