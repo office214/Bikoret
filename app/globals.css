@@ -310,7 +310,7 @@ label.f .pw input, .pw input { width: 100%; padding-inline-end: 46px; }
 /* אחוז נוכחות — גלולה דקה עם המספר, שנעה מימין (0%) לשמאל (100%); מרכז הגלולה על האחוז */
 .att { --lead: 20px; position: relative; height: 22px; margin-top: 5px; }
 .att-in { position: absolute; inset-block: 0; inset-inline: var(--lead) var(--lead); }
-.att-track { position: absolute; inset-inline: 0; top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--line); }
+.att-track { position: absolute; inset-inline: var(--lead); top: 50%; height: 4px; margin-top: -2px; border-radius: 2px; background: var(--line); }
 .att-track i { display: block; height: 100%; border-radius: 2px; background: #9aa4b2; transition: width .5s ease, background .4s; }
 .att-goal { position: absolute; top: 5px; inset-inline-start: 85%; width: 2px; height: 12px; border-radius: 1px; background: var(--ok); opacity: .6; }
 .att-dot {

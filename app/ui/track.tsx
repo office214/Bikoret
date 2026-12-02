@@ -100,8 +100,8 @@ export function AttendanceTrack({ reviewId, present, total, loaded }: { reviewId
 
   return (
     <div className={'att' + (passed ? ' pass' : '')} role="img" aria-label={`אחוז נוכחות ${pct}%${passed ? ' — עובר' : ''}`}>
-      {/* הקו לכל הרוחב; האחוזים נמדדים בתוך .att-in (רווח קטן בשני הצדדים, כדי שהגלולה לא תיחתך ב-0% וב-100%) */}
-      <div className="att-track"><i style={{ width: `calc(var(--lead) + (100% - 2 * var(--lead)) * ${ratio})` }} /></div>
+      {/* הקו מתחיל בדיוק ב-0% ונגמר ב-100% (רווח קטן בשני הצדדים, כדי שהגלולה לא תיחתך בקצוות) */}
+      <div className="att-track"><i style={{ width: `${ratio * 100}%` }} /></div>
       <div className="att-in">
       <b className="att-goal" />
       {/* גלולה דקה עם האחוז, שמרכזה על הנקודה במסלול */}
