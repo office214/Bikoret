@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 type Call = { by: string; byId: string; state: string; note: string; busy: boolean; ago: number };
 type Row = { id: string; name: string; phone: string; note: string; call: Call | null };
-type Data = { in: false } | { in: true; me: { id: string; name: string }; review: { time: string; date: string }; list: Row[] };
+type Data = { in: false; test?: boolean } | { in: true; test?: boolean; me: { id: string; name: string }; review: { time: string; date: string }; list: Row[] };
 
 const STATES: [string, string][] = [['coming', 'בדרך / תכף מגיע'], ['noanswer', 'לא ענה לטלפון'], ['bishuv', 'בישוב, לא מגיע'], ['away', 'מחוץ לישוב']];
 const LABEL: Record<string, string> = { calling: 'מתקשר אליו עכשיו', coming: 'בדרך / תכף מגיע', noanswer: 'לא ענה לטלפון', bishuv: 'בישוב, לא מגיע', away: 'מחוץ לישוב', other: '' };
@@ -66,6 +66,16 @@ export default function HamalView() {
   const say = (m: string) => { setFlash(m); setTimeout(() => setFlash(''), 2600); };
 
   if (!data) return <div className="hamal"><p className="loading">{err || 'טוען…'}</p></div>;
+  if (!data.in && data.test) return (
+    <div className="login">
+      <div className="card hamal-login">
+        <h1>חמ״ל ביקורת אמת</h1>
+        <p className="sub">מצב בדיקה: החמ״ל פתוח רק למי שמחובר לאפליקציית הביקורת (בסיסמה או בחשבון Google של הישיבה). אחרי הכניסה חוזרים לכאן.</p>
+        <a className="btn solid" href="/">כניסה לאפליקציה</a>
+        <button className="btn ghost" onClick={load}>כבר נכנסתי — רענון</button>
+      </div>
+    </div>
+  );
   if (!data.in) return <Login onIn={load} />;
 
   const me = data.me;
@@ -83,6 +93,7 @@ export default function HamalView() {
       <header className="hamal-top">
         <h1>חמ״ל ביקורת אמת</h1>
         <p className="hamal-sub">{data.review.date} · {data.review.time} · שלום {me.name}</p>
+        {data.test && <p className="hamal-test">מצב בדיקה — רק מי שמחובר לאפליקציה רואה את החמ״ל</p>}
         <div className="hamal-count">
           <b>{data.list.length}</b><span>עוד לא הגיעו</span>
           {coming > 0 && <em>{coming} בדרך</em>}
@@ -114,7 +125,7 @@ export default function HamalView() {
           })}
         </ul>
       )}
-      <button className="hamal-out" onClick={async () => { await post({ action: 'logout' }).catch(() => {}); load(); }}>יציאה</button>
+      {!data.test && <button className="hamal-out" onClick={async () => { await post({ action: 'logout' }).catch(() => {}); load(); }}>יציאה</button>}
       {report && <Report row={report} onClose={async (saved) => {
         if (!saved) await post({ action: 'release', id: report.id }).catch(() => {});
         setReport(null); if (saved) say('עודכן — כולם רואים'); load();

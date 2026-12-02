@@ -944,3 +944,5 @@ nav.tabs { border-top: 0; box-shadow: 0 -8px 24px -18px rgba(30, 58, 95, .4); }
 :root[data-theme="dark"] .stu-hamal.s-coming { color: #6FD39A; }
 :root[data-theme="dark"] .stu-hamal.s-noanswer { color: #F2B864; }
 :root[data-theme="dark"] .stu-hamal.s-away, :root[data-theme="dark"] .stu-hamal.s-bishuv { color: #F29A90; }
+.hamal-test { display: inline-block; margin: 8px 0 0; padding: 3px 12px; border-radius: 999px; background: #FFF3C4; color: #7A5B00; font-size: .8em; font-weight: 700; }
+.hamal-login a.btn { justify-content: center; text-decoration: none; }

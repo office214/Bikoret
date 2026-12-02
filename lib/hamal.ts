@@ -4,6 +4,13 @@ import { config } from './config';
 import { audit, db } from './db';
 import { HttpError } from './http';
 import { normId, normText } from './students';
+import { getUser } from './auth';
+import { getSetting } from './secure';
+
+/** מצב בדיקה (מספר בדיקת SMS מוגדר): החמ"ל פתוח רק למי שמחובר לאפליקציית הביקורת — לא עם ת"ז */
+export async function hamalTest() {
+  return !!(await getSetting('sms_test_phone'));
+}
 
 /*
  * חמ"ל ביקורת אמת: בזמן ביקורת אמת פתוחה, תלמידים שכבר בישיבה נכנסים (עם ת"ז של תלמיד מהרשימה),
@@ -42,6 +49,7 @@ export async function hamalLogin(idRaw: string, ip: string) {
   if (n >= 8) throw new HttpError(429, 'יותר מדי ניסיונות. נסו שוב בעוד רבע שעה.');
   const r = await openReal();
   if (!r) throw new HttpError(409, 'אין כרגע ביקורת אמת פתוחה');
+  if (await hamalTest()) throw new HttpError(403, 'מצב בדיקה: החמ"ל פתוח רק למי שמחובר לאפליקציית הביקורת');
   const id = normId(idRaw);
   const [me] = id ? await sql`select student_id, last_name, first_name from entries where review_id = ${r.id} and student_id = ${id}` : [];
   await sql`insert into hamal_tries (ip, ok) values (${ip}, ${!!me})`;
@@ -56,6 +64,11 @@ export async function hamalLogin(idRaw: string, ip: string) {
 
 /** מי מחובר לחמ"ל — רק לביקורת האמת שפתוחה עכשיו */
 export async function hamalUser() {
+  if (await hamalTest()) {
+    const r = await openReal();
+    const user = r ? await getUser() : null;
+    return r && user ? { rid: r.id as number, sid: 'app:' + user.email, name: user.name.slice(0, 60), review: r } : null;
+  }
   const t = (await cookies()).get(HAMAL_COOKIE)?.value;
   if (!t) return null;
   try {
