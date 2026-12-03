@@ -48,9 +48,12 @@ export function smsText(kind: SmsKind, lang: string, type: string, time: string,
       : (en ? `${dateHeb || `${ago} days ago`}, ${time}` : `${dateHeb ? `ב${dateHeb}` : `לפני ${ago} ימים`} ב-${time}`);
   }
   if (type.startsWith('חיצונית')) {
+    // מספר המוסד (00 / 02) בסוגריים אחרי הכותרת — כל תלמיד יודע אם הביקורת הזאת שלו
+    const inst = type.match(/\d+/)?.[0];
+    const tag = inst ? ` (${inst})` : '';
     return en
-      ? `OFFICIAL ATTENDANCE CHECK!\nAn official inspection is taking place at the yeshiva now.\nEveryone must arrive immediately with an official ID.\nYeshiva Administration\n\nIf you can lend a hand calling friends who haven't arrived yet, join the ops room:\n${HAMAL_URL}`
-      : `!!!ביקורת אמת!!!\nכעת מתקיימת ביקורת אמת בישיבה.\nעל כולם להגיע לישיבה מיד עם תעודות מזהות!\nבברכה,\nהנהלת הישיבה\n\nמי שיכול לתת יד ולעזור להתקשר לחברים שעוד לא הגיעו, מוזמן להיכנס לחמ"ל בקישור:\n${HAMAL_URL}`;
+      ? `OFFICIAL ATTENDANCE CHECK!${tag}\nAn official inspection is taking place at the yeshiva now.\nEveryone must arrive immediately with an official ID.\nYeshiva Administration\n\nIf you can lend a hand calling friends who haven't arrived yet, join the ops room:\n${HAMAL_URL}`
+      : `!!!ביקורת אמת!!!${tag}\nכעת מתקיימת ביקורת אמת בישיבה.\nעל כולם להגיע לישיבה מיד עם תעודות מזהות!\nבברכה,\nהנהלת הישיבה\n\nמי שיכול לתת יד ולעזור להתקשר לחברים שעוד לא הגיעו, מוזמן להיכנס לחמ"ל בקישור:\n${HAMAL_URL}`;
   }
   if (kind === 'start') {
     return en
