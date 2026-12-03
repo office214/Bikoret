@@ -54,13 +54,47 @@ final class Bridge {
         return new JSONObject(http("GET", url(c), null));
     }
 
-    static void post(Context c, String from, String text, String channel, String name) throws Exception {
+    static void post(Context c, String from, String text, String channel, String name) throws Exception { post(c, from, text, channel, name, 0); }
+
+    /** at > 0: הודעה ישנה (קריאה רטרואקטיבית) — עם השעה המקורית שלה. מחזיר מה השרת עשה איתה */
+    static String post(Context c, String from, String text, String channel, String name, long at) throws Exception {
         JSONObject j = new JSONObject();
+        if (at > 0) j.put("at", at);
         j.put("from", from == null ? "" : from);
         j.put("text", text);
         j.put("channel", channel);
         if (name != null && !name.isEmpty()) j.put("name", name);
-        http("POST", url(c), j.toString());
+        return new JSONObject(http("POST", url(c), j.toString())).optString("result");
+    }
+
+    /**
+     * קריאה רטרואקטיבית: כל ה-SMS שהגיעו לטלפון מהשעה from — נשלחים ל"ביקורת" עם השעה המקורית, מהישן לחדש.
+     * רק כשהקליטה פתוחה. מה שכבר נקלט לא נקלט שוב, ומה שסומן ידנית לא משתנה (זה נבדק בשרת).
+     */
+    static String backfill(Context c, long from) throws Exception {
+        if (!status(c).optBoolean("open")) return "⚪ הקליטה סגורה עכשיו (אין ביקורת פנימית פתוחה) — לא נשלח כלום";
+        android.database.Cursor cur = c.getContentResolver().query(android.net.Uri.parse("content://sms/inbox"),
+            new String[]{"address", "body", "date"}, "date >= ?", new String[]{String.valueOf(from)}, "date ASC");
+        if (cur == null) return "✗ לא הצלחתי לקרוא את ההודעות בטלפון";
+        int sent = 0, marked = 0, dup = 0, other = 0, failed = 0;
+        try {
+            while (cur.moveToNext()) {
+                String addr = cur.getString(0), body = cur.getString(1);
+                long at = cur.getLong(2);
+                if (addr == null || body == null) continue;
+                try {
+                    String r = post(c, addr, body, "sms", null, at);
+                    sent++;
+                    if ("applied".equals(r) || "unclear".equals(r) || "kept".equals(r)) marked++;
+                    else if ("duplicate".equals(r)) dup++;
+                    else other++;
+                } catch (Exception e) { failed++; }
+            }
+        } finally { cur.close(); }
+        note(c, "קריאה רטרואקטיבית: " + sent + " הודעות");
+        return "✓ נקראו " + sent + " הודעות: " + marked + " של תלמידים נקלטו, " + dup + " כבר היו במערכת"
+            + (other > 0 ? ", " + other + " לא מתלמידים / מלפני הביקורת" : "")
+            + (failed > 0 ? "\n⚠ " + failed + " לא נשלחו (רשת) — אפשר ללחוץ שוב, כפילויות לא ייקלטו" : "");
     }
 
     /** כל הודעה מועברת פעם אחת (התראות של וואטסאפ חוזרות כשהן מתעדכנות) — זוכרים את ה-300 האחרונות */

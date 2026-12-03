@@ -26,6 +26,8 @@ import org.json.JSONObject;
 public class MainActivity extends Activity {
     private TextView state;
     private EditText urlField;
+    private EditText fromField;
+    private TextView backState;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -37,7 +39,7 @@ public class MainActivity extends Activity {
         col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
         col.addView(text("ביקורת – קליטת SMS", 22, true));
-        col.addView(text("מעבירה למערכת \"ביקורת\" תשובות SMS של תלמידים — רק בזמן ביקורת (24 שעות אחרי SMS של ביקורת). בשאר הזמן שום הודעה לא יוצאת מהטלפון.", 15, false));
+        col.addView(text("מעבירה למערכת \"ביקורת\" תשובות SMS של תלמידים — רק בזמן ביקורת פנימית פתוחה. בשאר הזמן שום הודעה לא יוצאת מהטלפון.", 15, false));
 
         col.addView(text("1. הכתובת מ\"ביקורת\" (ניהול ← הודעות SMS ← העתק כתובת):", 15, true));
         urlField = new EditText(this);
@@ -68,6 +70,19 @@ public class MainActivity extends Activity {
         col.addView(button("אישור גישה להתראות", v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
         col.addView(text("5. לא חובה: גישה לאנשי הקשר — כדי לזהות תלמיד ששמור אצלך בשם (בוואטסאפ ההתראה מציגה את השם ולא את המספר).", 15, true));
         col.addView(button("אישור גישה לאנשי קשר", v -> requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 2)));
+
+        col.addView(text("6. קריאה רטרואקטיבית (לא חובה): אם הודעות הגיעו כשהקליטה לא עבדה — שולחים ל\"ביקורת\" את כל ה-SMS מהשעה שבוחרים (היום). מה שכבר נקלט לא ייקלט שוב, ומה שסימנת ידנית לא ישתנה.", 15, true));
+        LinearLayout row2 = new LinearLayout(this);
+        fromField = new EditText(this);
+        fromField.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
+        fromField.setTextDirection(View.TEXT_DIRECTION_LTR);
+        fromField.setHint("10:30");
+        fromField.setEms(5);
+        row2.addView(fromField);
+        row2.addView(button("קרא הודעות מהשעה הזו", v -> backfill()));
+        col.addView(row2);
+        backState = text("", 15, false);
+        col.addView(backState);
 
         col.addView(text("מצב:", 15, true));
         state = text("", 15, false);
@@ -106,7 +121,7 @@ public class MainActivity extends Activity {
                 try {
                     Bridge.flush(this);
                     JSONObject s = Bridge.status(this);
-                    conn = "✓ מחובר ל\"ביקורת\"\n" + (s.optBoolean("open") ? "🟢 הקליטה פתוחה עכשיו" : "⚪ הקליטה סגורה עכשיו (אין SMS של ביקורת ב-24 השעות האחרונות)");
+                    conn = "✓ מחובר ל\"ביקורת\"\n" + (s.optBoolean("open") ? "🟢 הקליטה פתוחה עכשיו" : "⚪ הקליטה סגורה עכשיו (אין ביקורת פנימית פתוחה)");
                 } catch (Exception e) { conn = "✗ אין חיבור: " + e.getMessage(); }
             }
             final String all = conn
@@ -117,6 +132,38 @@ public class MainActivity extends Activity {
                 + (pending > 0 ? "\n⏳ " + pending + " הודעות ממתינות לשליחה חוזרת" : "")
                 + (last.isEmpty() ? "" : "\nאחרון: " + last);
             runOnUiThread(() -> state.setText(all));
+        }).start();
+    }
+
+    /** "10:30" → היום ב-10:30 (אם השעה עוד לא הגיעה — אתמול) */
+    private long fromTime() {
+        String t = fromField.getText().toString().trim();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(\\d{1,2})[:.](\\d{2})$").matcher(t);
+        if (!m.find()) return -1;
+        int h = Integer.parseInt(m.group(1)), mi = Integer.parseInt(m.group(2));
+        if (h > 23 || mi > 59) return -1;
+        java.util.Calendar cal = java.util.Calendar.getInstance();
+        cal.set(java.util.Calendar.HOUR_OF_DAY, h); cal.set(java.util.Calendar.MINUTE, mi);
+        cal.set(java.util.Calendar.SECOND, 0); cal.set(java.util.Calendar.MILLISECOND, 0);
+        if (cal.getTimeInMillis() > System.currentTimeMillis()) cal.add(java.util.Calendar.DAY_OF_MONTH, -1);
+        return cal.getTimeInMillis();
+    }
+
+    private void backfill() {
+        final long from = fromTime();
+        if (from < 0) { backState.setText("✗ כתוב שעה כמו 10:30"); return; }
+        if (checkSelfPermission(Manifest.permission.READ_SMS) != PackageManager.PERMISSION_GRANTED) {
+            backState.setText("צריך לאשר הרשאה לקרוא הודעות — ואז ללחוץ שוב");
+            requestPermissions(new String[]{Manifest.permission.READ_SMS}, 3);
+            return;
+        }
+        if (!Bridge.validUrl(Bridge.url(this))) { backState.setText("✗ עוד לא נשמרה כתובת (שלב 1)"); return; }
+        backState.setText("קורא ושולח…");
+        new Thread(() -> {
+            String r;
+            try { r = Bridge.backfill(this, from); } catch (Exception e) { r = "✗ " + e.getMessage(); }
+            final String out = r;
+            runOnUiThread(() -> { backState.setText(out); refresh(); });
         }).start();
     }
 

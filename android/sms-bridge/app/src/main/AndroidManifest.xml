@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- לא חובה: כדי לדעת את המספר של איש קשר ששמור בשם (בוואטסאפ ההתראה מציגה את השם) -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <!-- לא חובה: קריאה רטרואקטיבית — רק כשלוחצים על הכפתור, ורק הודעות מהשעה שנבחרה -->
+    <uses-permission android:name="android.permission.READ_SMS" />
 
     <application
         android:label="ביקורת – קליטת SMS"
