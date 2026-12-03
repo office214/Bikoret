@@ -1,7 +1,7 @@
 import { randomBytes } from 'crypto';
 import { db, audit } from './db';
 import { getSetting, setSetting } from './secure';
-import { aiFreeIn, aiReply, geminiKey, type AiReply } from './ai';
+import { aiBatch, geminiKey, type AiReply } from './ai';
 
 /*
  * קליטת תשובות SMS של תלמידים.
@@ -193,20 +193,19 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   // מה שהמזכירות סימנה בעצמה (נוכח / חסר בלחיצה וכו') — לא משתנה מ-SMS.
   const fromSms = (e.updated_by || '').startsWith(AUTO_BY);
   const changeable = e.status === 'לא ענה' || (fromSms && (e.status === 'בישוב' || e.status === 'חסר'));
-  // תשובה קצרה וחד-משמעית ("1", "2", "בישוב", "מחוץ לישוב") — לפי הכללים, בלי לחכות ל-Gemini.
-  // כל השאר — Gemini מכריע (הכללים מחפשים מילים, ו"באוטובוס בדרך לישוב, עוד שעה" נראה להם "בישוב");
-  // הכללים נשארים רק לגיבוי, אם Gemini לא ענה בזמן.
+  // תשובה קצרה וחד-משמעית ("1", "2", "בישוב", "מחוץ לישוב") — לפי הכללים הקבועים, מיד, בלי Gemini.
+  // כל השאר (ניסוח חופשי) — לא פונים ל-Gemini בזמן אמת: ההודעה ממתינה, והמזכירות מפעילה ניתוח מרוכז
+  // בלחיצה אחת (analyzePending) — קריאה אחת לכל ההודעות, יציב ורחוק מהמכסה החינמית.
+  // בלי מפתח Gemini — נשארים הכללים (כמו קודם).
   const simple = /^\s*[12١٢]\s*[.!]?\s*$/.test(body) || (!!parsed && !note && body.replace(/\s+/g, ' ').trim().split(' ').length <= 3);
-  let aiFailed = false;
-  if (!simple) {   // גם כשאי אפשר לשנות (סומן ידנית) — כדי שבכרטיסייה יהיה כתוב מה התלמיד אמר
-    const ai = await aiReply(body).catch(() => null);
-    if (ai) { parsed = ai.status; note = ai.status === 'חסר' ? ai.note : ''; via = 'ai'; }
-    else aiFailed = !!(await geminiKey().catch(() => ''));   // בלי מפתח אין מה לחכות לו
+  if (!simple && (await geminiKey().catch(() => ''))) {
+    parsed = null; note = '';
+    await save('unclear', { student_id: e.student_id, student: name, prev: e.status, aiWait: true });
+    return { result: 'unclear', student: name, queued: true };
   }
   if (!parsed) {
-    // Gemini עמוס / חרג מהמכסה (למשל 20 תשובות בבת אחת) — נכנס לתור, ונבדק כש-Google מאפשר (drainAi)
-    await save('unclear', { student_id: e.student_id, student: name, prev: e.status, aiWait: aiFailed });
-    return { result: 'unclear', student: name, queued: aiFailed };
+    await save('unclear', { student_id: e.student_id, student: name, prev: e.status });
+    return { result: 'unclear', student: name };
   }
   // מסמנים רק מי שעוד "לא ענה", או מי שסומן קודם מ-SMS (התלמיד תיקן את עצמו) — ורק אם לא הגיעה בינתיים הודעה חדשה יותר שכבר סימנה
   const [u] = changeable ? await sql`
@@ -234,52 +233,52 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
 }
 
 /**
- * התור ל-Gemini: תשובות שנשמרו "לא ברורות" רק כי Gemini היה עמוס / במכסה.
- * עובר אחת-אחת, מהישנה לחדשה, ופונה ל-Gemini רק כשמד הקצב אומר שיש מקום (או כש-Google אמר שאפשר שוב).
- * רק "מנקה" אחד בכל פעם (נעילה קצרה ב-ai_block), כדי ששני תהליכים לא יתחרו על אותה מכסה.
- * אם Gemini מבין — מסמנים את התלמיד באותם תנאים כמו תמיד; אם המזכירות כבר טיפלה בכרטיסייה — לא נוגעים.
+ * ניתוח מרוכז (כפתור במסך הביקורת): כל ההודעות בניסוח חופשי שממתינות — בקריאה אחת ל-Gemini.
+ * לכל תלמיד קובעת ההודעה האחרונה שהובנה; הודעות קודמות שלו נשמרות בהיסטוריה ("לא שונה").
+ * מה שלא הובן — נשאר כרטיסייה לאישור ידני. סימון ידני של המזכירות לא משתנה (כרטיסייה עם מה שזוהה).
  */
-export async function drainAi(budgetMs = 50_000) {
-  if (!(await geminiKey().catch(() => ''))) return;
+export async function analyzePending(reviewId: number) {
   const sql = await db();
-  const end = Date.now() + budgetMs;
-  const lock = (secs = 20) => sql`insert into ai_block (model, until) values ('_drain', now() + make_interval(secs => ${secs}))
-    on conflict (model) do update set until = excluded.until where ai_block.until < now() or ${owner} returning 1`;
-  let owner = false;
-  if (!(await lock()).length) return;          // מנקה אחר כבר עובד
-  owner = true;
+  // נעילה קצרה: לחיצה כפולה / שני מכשירים — לא שולחים פעמיים
+  const [lk] = await sql`insert into ai_block (model, until) values (${'_batch' + reviewId}, now() + interval '90 seconds')
+    on conflict (model) do update set until = excluded.until where ai_block.until < now() returning 1`;
+  if (!lk) return { error: 'הניתוח כבר רץ — עוד רגע' };
   try {
-    while (Date.now() < end - 4000) {
-      const [has] = await sql`select 1 from sms_inbox where ai_wait and not handled and result = 'unclear' limit 1`;
-      if (!has) return;
-      const wait = await aiFreeIn();
-      if (wait > 0) {
-        if (Date.now() + wait > end - 4000) return;   // הבא יתחיל את זה (הטלפון / מסך הביקורת)
-        await lock(Math.ceil(wait / 1000) + 20);
-        await new Promise((r) => setTimeout(r, wait));
+    type P = { id: number; at: Date; review_id: number; student_id: string | null; text: string };
+    const rows = await sql<P[]>`select id, at, review_id, student_id, text from sms_inbox
+      where review_id = ${reviewId} and ai_wait and not handled and result = 'unclear' order by at`;
+    let applied = 0, unclear = 0, conflict = 0;
+    for (let i = 0; i < rows.length; i += 40) {
+      const chunk = rows.slice(i, i + 40);
+      const out = await aiBatch(chunk.map((m) => String(m.text || '')));
+      if ('error' in out) return { error: out.error, retryIn: out.retryIn, applied, unclear, conflict, left: rows.length - i };
+      // מה שלא הובן — נשאר לאישור ידני, בלי "ממתין"
+      const done = chunk.map((m, k) => ({ m, ai: out.results[k] }));
+      await sql`update sms_inbox set ai_wait = false, ai_tries = ai_tries + 1, via = 'ai' where id in ${sql(chunk.map((m) => m.id))}`;
+      unclear += done.filter((d) => !d.ai.status).length;
+      // לכל תלמיד: רק ההודעה האחרונה שהובנה מסמנת; הקודמות — להיסטוריה
+      const lastOf = new Map<string, number>();
+      done.forEach((d, k) => { if (d.ai.status && d.m.student_id) lastOf.set(d.m.student_id, k); });
+      for (const [k, d] of done.entries()) {
+        if (!d.ai.status || !d.m.student_id) continue;
+        if (lastOf.get(d.m.student_id) !== k) {
+          // prev_status ריק = "הוחלפה בהודעה מאוחרת יותר" (בהיסטוריה של "סומנו לבד")
+          await sql`update sms_inbox set result = 'kept', parsed = ${d.ai.status}, note = ${d.ai.note || null}, prev_status = null
+            where id = ${d.m.id} and not handled and result = 'unclear'`;
+          continue;
+        }
+        const r = await applyAi(d.m, d.ai);
+        if (r === 'applied') applied++; else if (r === 'conflict') conflict++;
       }
-      await lock();
-      const [m] = await sql`
-        update sms_inbox set ai_lease = now(), ai_tries = ai_tries + 1
-        where id = (select id from sms_inbox where ai_wait and not handled and result = 'unclear'
-                    and (ai_lease is null or ai_lease < now() - interval '40 seconds') order by at limit 1 for update skip locked)
-        returning id, at, review_id, student_id, text, ai_tries`;
-      if (!m) return;
-      const ai = await aiReply(String(m.text || '')).catch(() => null);
-      if (!ai) {                                         // עדיין עמוס — חוזר לתור (עד 8 ניסיונות; אחר כך נשאר למזכירות)
-        await sql`update sms_inbox set ai_lease = null, ai_wait = ${Number(m.ai_tries) < 8} where id = ${m.id}`;
-        continue;
-      }
-      await sql`update sms_inbox set ai_wait = false, ai_lease = null where id = ${m.id}`;
-      if (ai.status) await applyAi(m as unknown as { id: number; at: Date; review_id: number; student_id: string | null }, ai);
     }
+    return { ok: true, total: rows.length, applied, unclear, conflict };
   } finally {
-    await sql`delete from ai_block where model = '_drain'`.catch(() => {});
+    await sql`delete from ai_block where model = ${'_batch' + reviewId}`.catch(() => {});
   }
 }
 
 /** Gemini הבין תשובה מהתור — מסמנים (רק אם עדיין "לא ענה" או סומן קודם מ-SMS, ורק בביקורת פתוחה) */
-async function applyAi(m: { id: number; at: Date; review_id: number; student_id: string | null }, ai: AiReply) {
+async function applyAi(m: { id: number; at: Date; review_id: number; student_id: string | null }, ai: AiReply): Promise<'applied' | 'conflict' | 'kept' | undefined> {
   if (!m.student_id || !ai.status) return;
   const sql = await db();
   const note = ai.status === 'חסר' ? ai.note : '';
@@ -298,7 +297,7 @@ async function applyAi(m: { id: number; at: Date; review_id: number; student_id:
     const conflict = !newerSms && cur && cur.status !== ai.status;
     await sql`update sms_inbox set result = ${conflict ? 'unclear' : 'kept'}, parsed = ${ai.status}, via = 'ai', note = ${note || null},
       prev_status = ${cur?.status ?? null} where id = ${m.id} and not handled and result = 'unclear'`;
-    return;
+    return conflict ? 'conflict' : 'kept';
   }
   await sql`update sms_inbox set result = 'applied', parsed = ${ai.status}, via = 'ai', note = ${note || null}
     where id = ${m.id} and not handled and result = 'unclear'`;
@@ -306,13 +305,7 @@ async function applyAi(m: { id: number; at: Date; review_id: number; student_id:
     await audit(AUTO_BY, 'sms-reply-mark', { reviewId: m.review_id, student: m.student_id, status: ai.status, queued: true });
     await sql`update sms_inbox set handled = true where review_id = ${m.review_id} and student_id = ${m.student_id} and id <> ${m.id} and result in ('unclear', 'multi') and not handled and at < ${m.at}`;
   }
-}
-
-/** יש תשובות שמחכות ל-Gemini? (מסך הביקורת מפעיל את התור כשיש) */
-export async function aiQueued(reviewId: number) {
-  const sql = await db();
-  const [r] = await sql`select 1 from sms_inbox where review_id = ${reviewId} and ai_wait and not handled and result = 'unclear' limit 1`;
-  return !!r;
+  return 'applied';
 }
 
 /** התשובות של הביקורת הפתוחה — לפס במסך הביקורת */
@@ -326,30 +319,17 @@ export async function reviewReplies(reviewId: number) {
 /** תשובה לא ברורה: המזכירות בוחרת מה לסמן (או מתעלמת) */
 export async function resolveReply(id: number, status: string | null, user: string) {
   const sql = await db();
-  const [m] = await sql`select review_id, student_id, text from sms_inbox where id = ${id}`;
+  const [m] = await sql`select review_id, student_id, text, parsed, note from sms_inbox where id = ${id}`;
   if (!m) throw new Error('ההודעה לא נמצאה');
   if (status && m.student_id) {
     const rows = await sql`
-      update entries e set status = ${status}, note = ${status === 'חסר' ? reasonOf(m.text) : ''}, updated_at = clock_timestamp(),
+      update entries e set status = ${status}, note = ${status === 'חסר' ? (m.parsed === 'חסר' && m.note ? m.note : reasonOf(m.text)) : ''}, updated_at = clock_timestamp(),
         updated_by = ${status === 'בישוב' || status === 'חסר' ? `${AUTO_BY} (${user})` : user}
       from reviews r where e.review_id = ${m.review_id} and e.student_id = ${m.student_id} and r.id = e.review_id and r.status = 'open'
       returning e.student_id`;
     if (!rows.length) throw new Error('הביקורת כבר נסגרה');
   }
   await sql`update sms_inbox set handled = true where id = ${id}`;
-  return status === 'חסר' && m.student_id ? { reviewId: Number(m.review_id), studentId: String(m.student_id), text: String(m.text || '') } : null;
-}
-
-/**
- * אחרי אישור "חסר" בכרטיסייה: הסימון נשמר מיד עם תמצית פשוטה, ו-Gemini מנסח את ההערה ברקע
- * (כדי שהלחיצה לא תחכה לו). מחליפים רק אם ההערה לא שונתה בינתיים.
- */
-export async function refineNote(x: { reviewId: number; studentId: string; text: string }) {
-  const ai = await aiReply(x.text).catch(() => null);
-  if (!ai?.note) return;
-  const sql = await db();
-  await sql`update entries set note = ${ai.note}
-    where review_id = ${x.reviewId} and student_id = ${x.studentId} and status = 'חסר' and note = ${reasonOf(x.text)}`;
 }
 
 /** לבדיקה בהגדרות: מתי הגיעה ההודעה האחרונה, והאחרונות */

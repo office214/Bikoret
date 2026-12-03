@@ -53,7 +53,24 @@ export function useReplies(reviewId: number | undefined) {
   const kept = list.filter((r) => r.result === 'kept');
   // תלמידים שיש להם תשובה לא ברורה שמחכה — אייקון SMS בשורה שלהם
   const waitIds = new Set(waiting.filter((r) => r.result === 'unclear' && r.student_id).map((r) => r.student_id as string));
-  return { list, waiting, applied, kept, waitIds, busy, resolve, load };
+  // הודעות בניסוח חופשי שעוד לא נותחו — נשלחות ל-Gemini יחד, בלחיצה אחת (קריאה אחת לכולן)
+  const pending = waiting.filter((r) => r.result === 'unclear' && r.ai_wait);
+  const [analyzing, setAnalyzing] = useState(false);
+  const analyze = async () => {
+    if (!reviewId || analyzing) return;
+    setAnalyzing(true);
+    try {
+      type Res = { ok?: true; error?: string; retryIn?: number; total?: number; applied: number; unclear: number; conflict: number };
+      const r = await api<Res>(`/api/review/${reviewId}/analyze`, { body: {} });
+      if (r.error) toast(r.error + (r.retryIn ? ` — נסה שוב בעוד ${Math.ceil(r.retryIn / 1000)} שניות` : /עמוס/.test(r.error) ? ' — נסה שוב בעוד דקה, או סמן ידנית' : ''));
+      else {
+        const manual = r.unclear + r.conflict;
+        toast(`נותחו ${r.total} הודעות: ${r.applied} סומנו${manual ? `, ${manual} לאישור ידני` : ''}`);
+      }
+    } catch (e) { toast(errMsg(e)); }
+    finally { setAnalyzing(false); load(); }
+  };
+  return { list, waiting, applied, kept, waitIds, busy, resolve, load, pending, analyzing, analyze };
 }
 
 /** סיכום קטן למעלה: מי סומן לבד מתשובות */
@@ -93,7 +110,7 @@ export function RepliesBar({ rp, statusOf }: { rp: RepliesState; statusOf: (stud
                       <li key={r.id} className={'sc-msg' + (r.result === 'applied' ? '' : ' kept')}>
                         <span className="sc-bubble">{r.text || '(הודעה ריקה)'}</span>
                         <span className="sc-res">
-                          {r.result === 'applied' ? <><b>{r.parsed}</b>{r.note ? <span className="muted"> · {r.note}</span> : null}</> : <span className="muted">{r.parsed && r.parsed !== r.prev_status ? <>זוהה {r.parsed} · </> : null}לא שונה (היה {r.prev_status})</span>}
+                          {r.result === 'applied' ? <><b>{r.parsed}</b>{r.note ? <span className="muted"> · {r.note}</span> : null}</> : <span className="muted">{r.parsed && r.parsed !== r.prev_status ? <>זוהה {r.parsed} · </> : null}{r.prev_status ? `לא שונה (היה ${r.prev_status})` : 'הוחלפה בהודעה מאוחרת יותר'}</span>}
                           <span className="sc-at">{hhmm(r.at)}</span>
                         </span>
                       </li>
@@ -123,7 +140,20 @@ export function RepliesButton({ rp, onOpen }: { rp: RepliesState; onOpen: () => 
         <SendDot k="sms" />
         <span><b>{n}</b> {n === 1 ? 'תשובה ממתינה' : 'תשובות ממתינות'} לאישור</span>
       </button>
+      <AnalyzeButton rp={rp} />
     </div>
+  );
+}
+
+/** "נתח N הודעות": שולח את כל ההודעות שעוד לא נותחו ל-Gemini בקריאה אחת */
+export function AnalyzeButton({ rp }: { rp: RepliesState }) {
+  const n = rp.pending.length;
+  if (!n) return null;
+  return (
+    <button className="btn rep-analyze" onClick={rp.analyze} disabled={rp.analyzing} aria-busy={rp.analyzing}>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z M19 15l.9 2.1 2.1.9-2.1.9L19 21l-.9-2.1-2.1-.9 2.1-.9z" fill="currentColor" /></svg>
+      {rp.analyzing ? 'מנתח…' : `נתח ${n === 1 ? 'הודעה אחת' : `${n} הודעות`}`}
+    </button>
   );
 }
 
@@ -191,6 +221,7 @@ export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; c
       <section className="rep-sheet" role="dialog" aria-modal="true" aria-label="תשובות ממתינות לאישור">
         <header className="rep-h">
           <h2>{waiting.length} ממתינות לאישור</h2>
+          <AnalyzeButton rp={rp} />
           <button className="ibtn" onClick={onClose} aria-label="סגירה">✕</button>
         </header>
         <div className="rep-cards">
@@ -206,7 +237,7 @@ export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; c
               {r.result === 'unclear' && r.parsed && r.prev_status && r.parsed !== r.prev_status && (
                 <p className="reply-conf">זוהה: <b>{r.parsed}</b>{r.note ? ` · ${r.note}` : ''} — אבל כרגע מסומן ידנית <b>{r.prev_status}</b>. לאשר?</p>
               )}
-              {r.ai_wait && <p className="reply-ai"><span className="reply-ai-dot" aria-hidden="true" />Gemini עמוס כרגע — נבדק שוב אוטומטית. אפשר גם לסמן ידנית.</p>}
+              {r.ai_wait && <p className="reply-ai"><span className="reply-ai-dot" aria-hidden="true" />ממתינה לניתוח — &quot;נתח הודעות&quot; או סימון ידני</p>}
               <div className="reply-a rep-a">
                 <button className="btn ghost rep-skip" onClick={(ev) => pick(r, null, ev.currentTarget.closest('.reply'))}>התעלם</button>
                 {r.result === 'unclear' && (

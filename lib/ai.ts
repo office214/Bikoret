@@ -228,6 +228,77 @@ export async function aiReply(text: string, keyOverride?: string): Promise<AiRep
   return null;
 }
 
+/**
+ * ניתוח מרוכז: כל התשובות שממתינות — בקריאה אחת ל-Gemini (במקום קריאה לכל הודעה).
+ * כך גם 30 תשובות הן קריאה אחת, רחוק מאוד מהמכסה החינמית. מופעל ידנית מכפתור במסך הביקורת.
+ * נשלח רק טקסט ההודעות (ממוספר), בלי שמות ובלי מספרי טלפון.
+ * תוצאה: results לפי הסדר, או error (+ retryIn במילישניות אם Google אמר כמה לחכות).
+ */
+export type AiBatch = { results: AiReply[]; model: string } | { error: string; retryIn?: number };
+const BATCH_PROMPT = `\n\n---\nלהלן כמה תשובות של תלמידים שונים (כל אחת עם מספר). נתח כל תשובה בנפרד, לפי כל ההוראות למעלה, בלי לערבב ביניהן.
+החזר מערך JSON עם איבר אחד לכל תשובה: n (המספר שלה), status, note.`;
+
+export async function aiBatch(texts: string[], keyOverride?: string): Promise<AiBatch> {
+  const key = keyOverride || (await geminiKey());
+  if (!key) return { error: 'לא הוגדר מפתח Gemini (ניהול ← הודעות SMS)' };
+  if (!texts.length) return { results: [], model: '' };
+  const list = texts.map((t, i) => `${i + 1}. """${String(t || '').replace(/"""/g, '"').slice(0, 500)}"""`).join('\n');
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: `${PROMPT}${BATCH_PROMPT}\n\n${list}` }] }],
+    generationConfig: {
+      temperature: 0,
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'ARRAY',
+        items: {
+          type: 'OBJECT',
+          properties: { n: { type: 'INTEGER' }, status: { type: 'STRING', enum: ['בישוב', 'חסר', 'לא ברור'] }, note: { type: 'STRING' } },
+          required: ['n', 'status', 'note'],
+        },
+      },
+    },
+  };
+  let retryIn = 0;
+  let last = '';
+  for (const { model, think } of MODELS) {
+    let t: Think = think && 'thinkingLevel' in think ? { thinkingLevel: 'low' } : think;
+    for (let tries = 0; tries < 2; tries++) {
+      const started = Date.now();
+      try {
+        await noteCall(model).catch(() => {});
+        const b = t ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: t } } : body;
+        const r = await gfetch(model, key, b, 40_000);
+        if (r.ok) {
+          const j = await r.json();
+          const arr = JSON.parse(j?.candidates?.[0]?.content?.parts?.[0]?.text || '[]') as { n: number; status: string; note: string }[];
+          const results: AiReply[] = texts.map(() => ({ status: null, note: '' }));
+          for (const o of Array.isArray(arr) ? arr : []) {
+            const i = Number(o?.n) - 1;
+            if (!(i >= 0 && i < texts.length)) continue;
+            const status = o.status === 'בישוב' || o.status === 'חסר' ? o.status : null;
+            results[i] = { status, note: status === 'חסר' ? String(o.note || '').trim().slice(0, 60) : '' };
+          }
+          console.info('[gemini-batch] ok', model, `${Date.now() - started}ms`, texts.length);
+          return { results, model };
+        }
+        const full = await r.text();
+        last = `${r.status}`;
+        console.warn('[gemini-batch]', model, r.status, full.slice(0, 200));
+        if (r.status === 429) {
+          const d = full.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/);
+          const ms = d ? Number(d[1]) * 1000 + 500 : 60_000;
+          retryIn = retryIn ? Math.min(retryIn, ms) : ms;
+          await blockFor(model, ms).catch(() => {});
+        } else if (r.status === 404) await blockFor(model, 3_600_000).catch(() => {});
+        if (r.status === 400 && t && /think/i.test(full)) { t = null; continue; }
+        if (BUSY.includes(r.status) || r.status === 400) break;
+        return { error: `Google דחה את הבקשה (${r.status}) — בדוק את מפתח Gemini בניהול` };
+      } catch (e) { last = e instanceof Error ? e.message : String(e); console.warn('[gemini-batch]', model, last); break; }
+    }
+  }
+  return { error: `Gemini עמוס כרגע (${last || 'אין תשובה'})`, retryIn: retryIn || undefined };
+}
+
 /** בדיקת מפתח מההגדרות: מחזיר את מה ש-Gemini הבין מתשובה לדוגמה, או הודעת שגיאה */
 export type KeyTest = { ok: boolean; saveKey: boolean; result?: AiReply; error?: string };
 

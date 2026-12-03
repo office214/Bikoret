@@ -1,9 +1,9 @@
 import { timingSafeEqual } from 'crypto';
-import { after, NextResponse } from 'next/server';
-import { drainAi, handleInbound, inboundKey, openWindow } from '@/lib/inbound';
+import { NextResponse } from 'next/server';
+import { handleInbound, inboundKey, openWindow } from '@/lib/inbound';
 
 export const dynamic = 'force-dynamic';
-export const maxDuration = 60; // כולל התור ל-Gemini ברקע (after), אחרי שהטלפון כבר קיבל תשובה
+export const maxDuration = 15; // בלי Gemini בזמן אמת — עונה לטלפון מיד
 
 /*
  * כאן אפליקציית ההעברה בטלפון של המזכירות שולחת כל SMS נכנס.
@@ -38,7 +38,6 @@ export async function POST(req: Request) {
   if (!from && !name) return NextResponse.json({ ok: false, error: 'חסר שולח' }, { status: 400 });
   try {
     const r = await handleInbound(from, text, { channel, name });
-    if (r.queued) after(() => drainAi(50_000).catch((e) => console.warn('[ai-queue]', e)));
     return NextResponse.json({ ok: true, result: r.result });
   } catch (e) {
     console.error('[inbound-sms]', e);

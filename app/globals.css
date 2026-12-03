@@ -201,7 +201,7 @@ nav.tabs button[aria-selected="true"]::after {
 }
 nav.tabs button { isolation: isolate; }
 
-.toast { position: fixed; bottom: 80px; inset-inline: 16px; margin: 0 auto; max-width: 520px; z-index: 50; background: var(--text); color: var(--bg); padding: 12px 14px; border-radius: var(--r); display: flex; gap: 12px; align-items: center; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
+.toast { position: fixed; bottom: 80px; inset-inline: 16px; margin: 0 auto; max-width: 520px; z-index: 70; background: var(--text); color: var(--bg); padding: 12px 14px; border-radius: var(--r); display: flex; gap: 12px; align-items: center; box-shadow: 0 8px 28px rgba(0,0,0,.25); }
 .toast button { background: none; color: inherit; border: 1px solid currentColor; border-radius: var(--r); height: 38px; padding: 0 12px; cursor: pointer; font-weight: 700; }
 
 dialog { border: 1px solid var(--line); border-radius: 10px; padding: 0; width: min(560px, calc(100vw - 32px)); background: var(--surface); color: var(--text); }
@@ -1088,7 +1088,10 @@ section.gone > .letter { animation: letter-out .28s ease-in forwards; overflow: 
 @media (prefers-reduced-motion: reduce) { .stu-warn { animation: none; } }
 
 /* תשובות לא ברורות: כפתור מתחת לתלמיד האחרון + עיגול "קפוץ למטה" בפינה (כמו בוואטסאפ) */
-.rep-end-wrap { display: flex; justify-content: center; padding: 14px 0 4px; }
+.rep-end-wrap { display: flex; justify-content: center; align-items: center; flex-wrap: wrap; gap: 8px; padding: 14px 0 4px; }
+.rep-analyze { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; color: #6F4BD8; border-color: color-mix(in srgb, #6F4BD8 45%, transparent); font-weight: 700; }
+.rep-analyze[aria-busy="true"] svg { animation: arr-blink .6s ease-in-out infinite alternate; }
+.rep-h .rep-analyze { padding: 6px 12px; font-size: .9em; }
 .rep-end { display: flex; align-items: center; gap: 8px; padding: 10px 18px 10px 14px; border: 0; border-radius: 999px;
   background: #6F4BD8; color: #fff; font: inherit; font-size: .95em; font-weight: 600; cursor: pointer; box-shadow: 0 4px 14px rgb(111 75 216 / .3); }
 .rep-end .sdot { background: #fff; color: #6F4BD8; }
