@@ -121,20 +121,21 @@ export async function lastPing(): Promise<string | null> {
   return (await getSetting(PING_KEY)) || null;
 }
 
-/** הביקורת הפתוחה, אם נשלח לה SMS ב-24 השעות האחרונות; עד מתי החלון פתוח */
 /**
- * חלון הקליטה: ביקורת *פנימית* פתוחה, ובתוך 24 שעות מה-SMS האחרון שנשלח בה.
+ * חלון הקליטה: ביקורת *פנימית* פתוחה — 24 שעות מפתיחת הביקורת או מה-SMS האחרון שנשלח בה (המאוחר מביניהם).
+ * לא תלוי בשליחת SMS: גם כשההודעה יצאה רק לקבוצת הוואטסאפ, תשובות התלמידים נקלטות.
  * כל מערכת תשובות ה-SMS (קליטה, Gemini, כרטיסיות לאישור, סימון אוטומטי) שייכת לביקורת פנימית בלבד — לא לביקורת אמת.
  */
 export async function openWindow(): Promise<{ id: number; until: string } | null> {
   const sql = await db();
   const [w] = await sql`
-    select r.id, max(l.created_at) + make_interval(hours => ${WINDOW_HOURS}) as until
-    from reviews r join sms_log l on l.review_id = r.id
+    select r.id, greatest(r.created_at, max(l.created_at)) + make_interval(hours => ${WINDOW_HOURS}) as until
+    from reviews r
+    left join sms_log l on l.review_id = r.id and l.ok and l.kind in ('start', 'noanswer', 'start-test', 'noanswer-test')
     where r.status = 'open' and not starts_with(r.type, 'חיצונית')   -- מערכת התשובות היא לביקורת פנימית בלבד (בביקורת אמת אין קליטה בכלל)
-      and l.ok and l.kind in ('start', 'noanswer', 'start-test', 'noanswer-test')
-    group by r.id
-    having max(l.created_at) > now() - make_interval(hours => ${WINDOW_HOURS})`;
+    group by r.id, r.created_at
+    having greatest(r.created_at, max(l.created_at)) > now() - make_interval(hours => ${WINDOW_HOURS})
+    order by r.created_at desc limit 1`;
   return w ? { id: Number(w.id), until: new Date(w.until).toISOString() } : null;
 }
 
