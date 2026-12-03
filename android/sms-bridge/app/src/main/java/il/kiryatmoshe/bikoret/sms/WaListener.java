@@ -19,10 +19,18 @@ import org.json.JSONArray;
  */
 public class WaListener extends NotificationListenerService {
     private static final String[] PACKAGES = { "com.whatsapp", "com.whatsapp.w4b" };
+    /**
+     * אפליקציות ההודעות (SMS / צ'אט RCS): תשובה שנשלחה כ"צ'אט" לא מגיעה כ-SMS רגיל, ולכן רק ההתראה שלה נראית.
+     * גם SMS רגיל מגיע כך — השרת מזהה שזו אותה הודעה (אותו תלמיד, אותו טקסט, אותן דקות) וקולט אותה פעם אחת.
+     */
+    private static final String[] SMS_APPS = { "com.google.android.apps.messaging", "com.samsung.android.messaging",
+        "com.android.mms", "com.android.messaging", "com.oneplus.mms", "com.motorola.messaging", "com.sonyericsson.conversations" };
 
     @Override
     public void onNotificationPosted(StatusBarNotification sbn) {
-        if (sbn == null || !isWhatsApp(sbn.getPackageName())) return;
+        if (sbn == null) return;
+        final boolean wa = isWhatsApp(sbn.getPackageName());
+        if (!wa && !isSmsApp(sbn.getPackageName())) return;
         Notification n = sbn.getNotification();
         if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;     // סיכום של כמה שיחות — מדלגים
         Bundle x = n.extras;
@@ -58,11 +66,22 @@ public class WaListener extends NotificationListenerService {
                 if (parts.length < 2) continue;
                 String text = parts[1];
                 // אותה הודעה מופיעה שוב ושוב כשההתראה מתעדכנת — כל הודעה מועברת פעם אחת
-                if (!Bridge.firstTime(app, "wa|" + title + "|" + parts[0] + "|" + text)) continue;
+                if (!Bridge.firstTime(app, (wa ? "wa|" : "msg|") + title + "|" + parts[0] + "|" + text)) continue;
                 if (looksLikeSystem(text)) continue;
-                Bridge.handle(app, number, text, "whatsapp", title);
+                if (wa) Bridge.handle(app, number, text, "whatsapp", title);
+                else {
+                    long at = 0;
+                    try { at = Long.parseLong(parts[0]); } catch (Exception ignored) {}
+                    if (at <= 0 || Math.abs(System.currentTimeMillis() - at) > 10 * 60_000) at = System.currentTimeMillis();
+                    Bridge.handle(app, number, text, "sms", title, at, "התראה");
+                }
             }
         }).start();
+    }
+
+    private static boolean isSmsApp(String pkg) {
+        for (String p : SMS_APPS) if (p.equals(pkg)) return true;
+        return false;
     }
 
     private static boolean isWhatsApp(String pkg) {
@@ -72,7 +91,7 @@ public class WaListener extends NotificationListenerService {
 
     /** "2 הודעות חדשות", "מתקשר…" וכדומה */
     private static boolean looksLikeSystem(String t) {
-        return t.matches("^\\d+ (הודעות חדשות|new messages)$") || t.startsWith("📞") || t.equals("Checking for new messages");
+        return t.matches("^\\d+ (הודעות חדשות|הודעות|new messages|messages)$") || t.startsWith("📞") || t.equals("Checking for new messages");
     }
 
     /** מספר טלפון מתוך הכותרת, או מאנשי הקשר לפי השם (אם ניתנה הרשאה); ריק אם לא נמצא */

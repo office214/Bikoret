@@ -25,11 +25,12 @@ public class SmsReceiver extends BroadcastReceiver {
             b.append(p.getDisplayMessageBody());
         }
         final Context app = context.getApplicationContext();
+        final long now = System.currentTimeMillis();
         final PendingResult done = goAsync();   // עד ~10 שניות לעבודה ברקע
         new Thread(() -> {
             try {
                 Bridge.flush(app);
-                for (Map.Entry<String, StringBuilder> e : bySender.entrySet()) Bridge.handle(app, e.getKey(), e.getValue().toString());
+                for (Map.Entry<String, StringBuilder> e : bySender.entrySet()) Bridge.handle(app, e.getKey(), e.getValue().toString(), "sms", null, now, null);
             } finally { done.finish(); }
         }).start();
     }

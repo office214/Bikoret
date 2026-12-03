@@ -209,6 +209,13 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   }
   const e = matches[0];
   const name = `${e.last_name} ${e.first_name}`;
+  // אותה הודעה הגיעה בשתי דרכים (SMS + התראת אפליקציית ההודעות / קריאה רטרואקטיבית) — נקלטת פעם אחת.
+  // רק אם אין ביניהן הודעה אחרת של התלמיד ("בישוב" → "2" → "בישוב" הוא תיקון, לא כפילות).
+  const near = await sql<{ at: Date; text: string }[]>`select at, text from sms_inbox where review_id = ${review.id} and student_id = ${e.student_id}
+    and abs(extract(epoch from (at - ${t0}))) < 60`;
+  const tt = new Date(t0).getTime();
+  const between = (a: number) => near.some((x) => x.text !== body && (new Date(x.at).getTime() - a) * (new Date(x.at).getTime() - tt) < 0);
+  if (near.some((x) => x.text === body && !between(new Date(x.at).getTime()))) return { result: 'duplicate' };
   // ניסוח חופשי (לא רק 1 / 2): Gemini מבין את התשובה ומנסח את הסיבה בגוף שלישי — רק כשהתלמיד בכלל ניתן לשינוי
   // תלמיד יכול לתקן את עצמו ב-SMS נוסף ("קפיצת הדרך") — כל עוד הסטטוס שלו בא מ-SMS (גם תשובה לא ברורה שהמזכירות אישרה).
   // מה שהמזכירות סימנה בעצמה (נוכח / חסר בלחיצה וכו') — לא משתנה מ-SMS.

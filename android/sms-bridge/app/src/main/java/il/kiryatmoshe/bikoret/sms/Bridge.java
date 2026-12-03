@@ -111,12 +111,15 @@ final class Bridge {
     /** הודעה אחת: שואלים אם פתוח; אם כן — שולחים. אם אין רשת — שומרים לאחר כך */
     static void handle(Context c, String from, String text) { handle(c, from, text, "sms", null); }
 
-    static void handle(Context c, String from, String text, String channel, String name) {
+    static void handle(Context c, String from, String text, String channel, String name) { handle(c, from, text, channel, name, 0, null); }
+
+    /** at = שעת ההודעה (אם ידועה): כך השרת מזהה הודעה שהגיעה בשתי דרכים (SMS + התראה) ושומר את הסדר */
+    static void handle(Context c, String from, String text, String channel, String name, long at, String via) {
         if (!validUrl(url(c))) return;
-        String what = "whatsapp".equals(channel) ? "וואטסאפ" : "SMS";
+        String what = ("whatsapp".equals(channel) ? "וואטסאפ" : "SMS") + (via == null ? "" : " (" + via + ")");
         try {
             if (!status(c).optBoolean("open")) { note(c, "הגיעה הודעת " + what + " — הקליטה סגורה, לא נשלחה"); return; }
-            post(c, from, text, channel, name);
+            post(c, from, text, channel, name, at);
             note(c, "הועברה הודעת " + what);
         } catch (Exception e) {
             queue(c, from, text, channel, name);
@@ -135,7 +138,7 @@ final class Bridge {
             for (int i = 0; i < q.length(); i++) {
                 JSONObject m = q.getJSONObject(i);
                 if (!open || now - m.optLong("at") > 24L * 3600 * 1000) continue;
-                try { post(c, m.optString("from"), m.getString("text"), m.optString("channel", "sms"), m.optString("name")); } catch (Exception e) { left.put(m); }
+                try { post(c, m.optString("from"), m.getString("text"), m.optString("channel", "sms"), m.optString("name"), m.optLong("at")); } catch (Exception e) { left.put(m); }
             }
         } catch (Exception e) { left = q; }
         prefs(c).edit().putString("queue", left.toString()).apply();
