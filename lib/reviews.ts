@@ -318,8 +318,6 @@ export async function sendReviewSms(reviewId: number, kind: SmsKind, force: bool
   const sql = await db();
   const [review] = await sql<ReviewMeta[]>`select * from reviews where id = ${reviewId} and status = 'open'`;
   if (!review) throw new HttpError(409, 'אין ביקורת פתוחה');
-  // ביקורת אמת: רק הודעת ההתראה ("להגיע מיד" + קישור לחמ"ל). אין "לא ענו" ואין קליטת תשובות — אלה לביקורת פנימית בלבד.
-  if (review.type.startsWith('חיצונית') && kind !== 'start') throw new HttpError(400, 'בביקורת אמת אין הודעת "לא ענו" — מערכת התשובות היא לביקורת פנימית בלבד');
 
   // הגנה מכפילות: אותו סוג הודעה לאותה ביקורת בתוך 3 דקות
   const [recent] = await sql`
