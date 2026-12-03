@@ -452,6 +452,12 @@ function DbSection({ st, reload }: { st: AdminStatus; reload: () => void }) {
         <a className="btn solid" href="/api/auth/login?connect=1">{st.sheetsEmail ? 'חיבור מחדש למסד' : 'חיבור למסד התלמידים'}</a>
         <AsyncButton className="btn" busyText="מייבא…" onClick={importHist} disabled={!st.sheetsEmail}>ייבוא היסטוריה</AsyncButton>
       </div>
+      <h3 style={{ marginTop: 18 }}>רשימת מוסדות 00 / 02 לתלייה</h3>
+      <p className="sub">כל התלמידים ולאיזה מוסד כל אחד שייך — כדי שידעו אם הודעת ביקורת אמת (00) או (02) קוראת להם. נבנית מחדש מהמסד המרכזי בכל פתיחה.</p>
+      <div className="actions">
+        <a className="btn solid" href="/list?print=1" target="_blank" rel="noreferrer">הדפס רשימה</a>
+        <a className="btn" href="/list" target="_blank" rel="noreferrer">צפייה</a>
+      </div>
     </>
   );
 }

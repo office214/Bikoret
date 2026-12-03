@@ -1180,3 +1180,31 @@ section.fresh > .letter { animation: letter-in .3s ease-out; overflow: hidden; }
 .reply-conf { margin: -2px 0 8px; font-size: .82em; color: var(--muted); }
 .reply-conf b { color: var(--text, inherit); }
 .reply-ai-dot { width: 8px; height: 8px; border-radius: 50%; background: #6F4BD8; animation: arr-blink .7s ease-in-out infinite alternate; flex: none; }
+
+/* ===== דף לתלייה: רשימת מוסדות 00 / 02 (app/list) ===== */
+.tlist { max-width: 1100px; margin: 0 auto; padding: 16px; background: var(--bg); color: var(--text); }
+.tl-bar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+.tl-head { text-align: center; border-bottom: 2px solid currentColor; padding-bottom: 8px; margin-bottom: 10px; }
+.tl-head h1 { margin: 0 0 4px; font-family: var(--font-display, inherit); font-size: 1.6em; }
+.tl-head p { margin: 0; font-size: 1.02em; }
+.tl-cols { list-style: none; margin: 0; padding: 0; columns: 4; column-gap: 18px; column-rule: 1px solid color-mix(in srgb, currentColor 25%, transparent); }
+.tl-cols li { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 1.5px 0; border-bottom: 1px dotted color-mix(in srgb, currentColor 30%, transparent); break-inside: avoid; font-size: 13.5px; line-height: 1.25; }
+.tl-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-name small { font-size: .8em; opacity: .75; }
+.tl-tag { flex: none; font-weight: 800; font-variant-numeric: tabular-nums; min-width: 2.3em; text-align: center; border-radius: 5px; padding: 0 3px; border: 1.5px solid currentColor; }
+.tl-tag.t02 { background: #000; color: #fff; border-color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+:root[data-theme="dark"] .tl-tag.t02 { background: #fff; color: #000; border-color: #fff; }
+.tl-foot { margin-top: 10px; text-align: center; font-size: 12px; opacity: .7; }
+.tl-err { color: var(--warn); }
+@media (max-width: 900px) { .tl-cols { columns: 3; } }
+@media (max-width: 680px) { .tl-cols { columns: 2; } }
+@media (max-width: 460px) { .tl-cols { columns: 1; } }
+@media print {
+  @page { size: A4; margin: 10mm; }
+  .tlist { padding: 0; max-width: none; background: #fff; color: #000; }
+  .tl-cols { columns: 4; column-gap: 14px; }
+  .tl-cols li { font-size: 11px; padding: 1px 0; line-height: 1.2; }
+  .tl-tag { font-size: 10.5px; min-width: 2.1em; }
+  .tl-head h1 { font-size: 20px; }
+  .tl-head p { font-size: 12.5px; }
+}
