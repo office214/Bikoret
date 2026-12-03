@@ -58,6 +58,7 @@ public class KeepAlive extends Service {
                 if (Bridge.validUrl(Bridge.url(KeepAlive.this))) {
                     Bridge.flush(KeepAlive.this);
                     Bridge.status(KeepAlive.this);   // "אני כאן" — השרת רושם מתי הטלפון דיווח לאחרונה
+                    Bridge.sweep(KeepAlive.this);    // קריאה רציפה, אם הופעלה
                 }
             } catch (Exception ignored) {}
             h.postDelayed(this, EVERY);

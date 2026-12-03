@@ -73,6 +73,35 @@ final class Bridge {
      */
     static String backfill(Context c, long from) throws Exception {
         if (!status(c).optBoolean("open")) return "⚪ הקליטה סגורה עכשיו (אין ביקורת פנימית פתוחה) — לא נשלח כלום";
+        return send(c, from, true);
+    }
+
+    /**
+     * קריאה רציפה: אחרי שהוזנה שעה — במשך 24 שעות ממנה (או עד שהביקורת נסגרת) האפליקציה בודקת לבד,
+     * בכל התעוררות (כל 5 דקות, וכשמגיע SMS), שאין SMS שפוספס, ומשלימה אותו. השרת לא קולט הודעה פעמיים.
+     */
+    static void startSweep(Context c, long from) {
+        prefs(c).edit().putLong("sweepFrom", from).putLong("sweepUntil", from + 24L * 3600 * 1000).putLong("swept", from).apply();
+    }
+    static void stopSweep(Context c) { prefs(c).edit().remove("sweepFrom").remove("sweepUntil").remove("swept").apply(); }
+    static long sweepUntil(Context c) { return prefs(c).getLong("sweepUntil", 0); }
+    static long sweepFrom(Context c) { return prefs(c).getLong("sweepFrom", 0); }
+
+    static synchronized void sweep(Context c) {
+        long until = sweepUntil(c), now = System.currentTimeMillis();
+        if (until == 0) return;
+        if (now > until) { stopSweep(c); return; }
+        if (c.checkSelfPermission(android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+        try {
+            if (!status(c).optBoolean("open")) { stopSweep(c); note(c, "הקריאה הרציפה הסתיימה — הביקורת נסגרה"); return; }
+            // מה שכבר נבדק — לא שוב (עם חפיפה של 10 דקות, ליתר ביטחון; כפילויות לא נקלטות בשרת)
+            long from = Math.max(sweepFrom(c), prefs(c).getLong("swept", 0) - 10 * 60_000);
+            send(c, from, false);
+            prefs(c).edit().putLong("swept", now).apply();
+        } catch (Exception ignored) {}
+    }
+
+    private static String send(Context c, long from, boolean report) throws Exception {
         android.database.Cursor cur = c.getContentResolver().query(android.net.Uri.parse("content://sms/inbox"),
             new String[]{"address", "body", "date"}, "date >= ?", new String[]{String.valueOf(from)}, "date ASC");
         if (cur == null) return "✗ לא הצלחתי לקרוא את ההודעות בטלפון";
@@ -91,7 +120,8 @@ final class Bridge {
                 } catch (Exception e) { failed++; }
             }
         } finally { cur.close(); }
-        note(c, "קריאה רטרואקטיבית: " + sent + " הודעות");
+        if (report) note(c, "קריאה רטרואקטיבית: " + sent + " הודעות");
+        else if (marked > 0) note(c, "קריאה רציפה: הושלמו " + marked + " הודעות שפוספסו");
         return "✓ נקראו " + sent + " הודעות: " + marked + " של תלמידים נקלטו, " + dup + " כבר היו במערכת"
             + (other > 0 ? ", " + other + " לא מתלמידים / מלפני הביקורת" : "")
             + (failed > 0 ? "\n⚠ " + failed + " לא נשלחו (רשת) — אפשר ללחוץ שוב, כפילויות לא ייקלטו" : "");

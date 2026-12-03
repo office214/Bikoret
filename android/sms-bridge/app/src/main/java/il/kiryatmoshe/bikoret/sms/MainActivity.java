@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
     private EditText urlField;
     private EditText fromField;
     private TextView backState;
+    private TextView sweepState;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -71,7 +72,7 @@ public class MainActivity extends Activity {
         col.addView(text("5. לא חובה: גישה לאנשי הקשר — כדי לזהות תלמיד ששמור אצלך בשם (בוואטסאפ ההתראה מציגה את השם ולא את המספר).", 15, true));
         col.addView(button("אישור גישה לאנשי קשר", v -> requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 2)));
 
-        col.addView(text("6. קריאה רטרואקטיבית (לא חובה): אם הודעות הגיעו כשהקליטה לא עבדה — שולחים ל\"ביקורת\" את כל ה-SMS מהשעה שבוחרים (היום). מה שכבר נקלט לא ייקלט שוב, ומה שסימנת ידנית לא ישתנה.", 15, true));
+        col.addView(text("6. קריאה רטרואקטיבית (לא חובה): שולחים ל\"ביקורת\" את כל ה-SMS מהשעה שבוחרים, ומשם — במשך 24 שעות מהשעה הזו, או עד שהביקורת נסגרת — האפליקציה ממשיכה לבדוק לבד שלא פוספסה הודעה. מה שכבר נקלט לא ייקלט שוב, ומה שסימנת ידנית לא ישתנה.", 15, true));
         LinearLayout row2 = new LinearLayout(this);
         fromField = new EditText(this);
         fromField.setInputType(InputType.TYPE_CLASS_DATETIME | InputType.TYPE_DATETIME_VARIATION_TIME);
@@ -83,6 +84,9 @@ public class MainActivity extends Activity {
         col.addView(row2);
         backState = text("", 15, false);
         col.addView(backState);
+        sweepState = text("", 14, false);
+        col.addView(sweepState);
+        col.addView(button("עצירת הקריאה הרציפה", v -> { Bridge.stopSweep(this); refresh(); }));
 
         col.addView(text("מצב:", 15, true));
         state = text("", 15, false);
@@ -120,6 +124,12 @@ public class MainActivity extends Activity {
         String listeners = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
         final boolean wa = listeners != null && listeners.contains(getPackageName());
         final boolean contacts = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED;
+        long su = Bridge.sweepUntil(this);
+        java.text.SimpleDateFormat f = new java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault());
+        sweepState.setText(su > System.currentTimeMillis()
+            ? "🔁 קריאה רציפה פעילה: מ-" + f.format(new java.util.Date(Bridge.sweepFrom(this))) + " עד " + f.format(new java.util.Date(su))
+              + ". כל כמה דקות האפליקציה בודקת לבד שאין SMS שפוספס ומשלימה. נעצרת לבד כשהביקורת נסגרת."
+            : "הקריאה הרציפה כבויה (מופעלת מהכפתור למעלה, ל-24 שעות מהשעה שהוזנה)");
         state.setText("בודק…");
         new Thread(() -> {
             String conn;
@@ -168,7 +178,10 @@ public class MainActivity extends Activity {
         backState.setText("קורא ושולח…");
         new Thread(() -> {
             String r;
-            try { r = Bridge.backfill(this, from); } catch (Exception e) { r = "✗ " + e.getMessage(); }
+            try {
+                r = Bridge.backfill(this, from);
+                if (r.startsWith("✓")) Bridge.startSweep(this, from);
+            } catch (Exception e) { r = "✗ " + e.getMessage(); }
             final String out = r;
             runOnUiThread(() -> { backState.setText(out); refresh(); });
         }).start();

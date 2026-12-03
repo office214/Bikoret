@@ -32,6 +32,7 @@ public class SmsReceiver extends BroadcastReceiver {
                 KeepAlive.start(app);
                 Bridge.flush(app);
                 for (Map.Entry<String, StringBuilder> e : bySender.entrySet()) Bridge.handle(app, e.getKey(), e.getValue().toString(), "sms", null, now, null);
+                Bridge.sweep(app);   // קריאה רציפה: אם האפליקציה הייתה רדומה — משלימה מה שפוספס
             } finally { done.finish(); }
         }).start();
     }
