@@ -23,7 +23,7 @@ const pick = (o: Record<string, unknown>, keys: string[]) => {
 };
 
 export async function POST(req: Request) {
-  if (!(await authorized(req))) return NextResponse.json({ ok: false }, { status: 403 });
+  if (!(await authorized(req))) { console.warn('[inbound] bad key'); return NextResponse.json({ ok: false }, { status: 403 }); }
   let o: Record<string, unknown> = {};
   const type = req.headers.get('content-type') || '';
   const raw = await req.text().catch(() => '');
@@ -38,6 +38,7 @@ export async function POST(req: Request) {
   if (!from && !name) return NextResponse.json({ ok: false, error: 'חסר שולח' }, { status: 400 });
   try {
     const r = await handleInbound(from, text, { channel, name });
+    console.info('[inbound]', channel, r.result, r.status ?? '');   // בלי תוכן ובלי מספר
     return NextResponse.json({ ok: true, result: r.result });
   } catch (e) {
     console.error('[inbound-sms]', e);
@@ -50,7 +51,8 @@ export async function POST(req: Request) {
  * האפליקציה של המזכירות שואלת כאן לפני כל העברה — מחוץ לחלון היא לא שולחת שום הודעה.
  */
 export async function GET(req: Request) {
-  if (!(await authorized(req))) return NextResponse.json({ ok: false }, { status: 403 });
+  if (!(await authorized(req))) { console.warn('[inbound-status] bad key'); return NextResponse.json({ ok: false }, { status: 403 }); }
   const w = await openWindow();
+  console.info('[inbound-status]', w ? `open review ${w.id}` : 'closed');
   return NextResponse.json({ ok: true, open: !!w, until: w?.until ?? null });
 }
