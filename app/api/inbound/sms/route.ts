@@ -1,6 +1,6 @@
 import { timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
-import { handleInbound, inboundKey, openWindow } from '@/lib/inbound';
+import { handleInbound, inboundKey, noteBridge, openWindow } from '@/lib/inbound';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 15; // בלי Gemini בזמן אמת — עונה לטלפון מיד
@@ -55,6 +55,7 @@ export async function POST(req: Request) {
 export async function GET(req: Request) {
   if (!(await authorized(req))) { console.warn('[inbound-status] bad key'); return NextResponse.json({ ok: false }, { status: 403 }); }
   const w = await openWindow();
+  await noteBridge();
   console.info('[inbound-status]', w ? `open review ${w.id}` : 'closed');
   return NextResponse.json({ ok: true, open: !!w, until: w?.until ?? null });
 }

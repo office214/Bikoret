@@ -29,6 +29,7 @@ public class SmsReceiver extends BroadcastReceiver {
         final PendingResult done = goAsync();   // עד ~10 שניות לעבודה ברקע
         new Thread(() -> {
             try {
+                KeepAlive.start(app);
                 Bridge.flush(app);
                 for (Map.Entry<String, StringBuilder> e : bySender.entrySet()) Bridge.handle(app, e.getKey(), e.getValue().toString(), "sms", null, now, null);
             } finally { done.finish(); }

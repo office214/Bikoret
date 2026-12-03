@@ -94,7 +94,14 @@ public class MainActivity extends Activity {
         setContentView(sv);
     }
 
-    @Override protected void onResume() { super.onResume(); refresh(); }
+    @Override protected void onResume() {
+        super.onResume();
+        // התראה קבועה "הקליטה פעילה" — בלעדיה אנדרואיד מרדים את האפליקציה כמה דקות אחרי שהמסך נכבה
+        if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4);
+        KeepAlive.start(this);
+        refresh();
+    }
 
     private void save() {
         String u = urlField.getText().toString().trim();

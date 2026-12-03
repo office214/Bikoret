@@ -24,9 +24,13 @@ export function useReplies(reviewId: number | undefined) {
   const { toast } = useUi();
   const [list, setList] = useState<Reply[]>([]);
   const [busy, setBusy] = useState(0);
+  const [bridge, setBridge] = useState<string | null | undefined>(undefined);
   const load = useCallback(async () => {
     if (!reviewId) { setList([]); return; }
-    try { setList((await api<{ replies: Reply[] }>(`/api/review/${reviewId}/replies`)).replies); } catch {}
+    try {
+      const r = await api<{ replies: Reply[]; bridge?: string | null }>(`/api/review/${reviewId}/replies`);
+      setList(r.replies); setBridge(r.bridge ?? null);
+    } catch {}
   }, [reviewId]);
   useEffect(() => {
     load();
@@ -70,7 +74,25 @@ export function useReplies(reviewId: number | undefined) {
     } catch (e) { toast(errMsg(e)); }
     finally { setAnalyzing(false); load(); }
   };
-  return { list, waiting, applied, kept, waitIds, busy, resolve, load, pending, analyzing, analyze };
+  return { list, waiting, applied, kept, waitIds, busy, resolve, load, pending, analyzing, analyze, bridge };
+}
+
+/**
+ * טלפון הקליטה שותק (לא דיווח יותר מ-12 דקות) — ייתכן שאנדרואיד הרדים את אפליקציית ההעברה ותשובות לא נקלטות.
+ * מגרסה 1.4 הטלפון מדווח כל 5 דקות; לפני כן — רק כשמגיעה הודעה.
+ */
+export function BridgeWarn({ rp }: { rp: RepliesState }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 30_000); return () => clearInterval(t); }, []);
+  if (rp.bridge === undefined) return null;
+  const at = rp.bridge ? new Date(rp.bridge).getTime() : 0;
+  if (at && now - at < 12 * 60_000) return null;
+  return (
+    <div className="bridge-warn" role="status">
+      <b>⚠ טלפון הקליטה לא מדווח{at ? ` מאז ${hhmm(rp.bridge!)}` : ''}</b>
+      <span>ייתכן שתשובות SMS לא נקלטות. פתח בטלפון של המזכירות את &quot;ביקורת – קליטת SMS&quot; (גרסה 1.4 ומעלה שומרת על עצמה ערה). אחר כך אפשר להשלים בקריאה רטרואקטיבית.</span>
+    </div>
+  );
 }
 
 /** סיכום קטן למעלה: מי סומן לבד מתשובות */

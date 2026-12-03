@@ -120,6 +120,11 @@ export function thirdPerson(text: string): string {
 export const WINDOW_HOURS = 24;
 const PING_KEY = 'sms_inbound_last';
 
+/** טלפון הקליטה דיווח "אני כאן" (כל 5 דקות מגרסה 1.4, וגם לפני כל העברה) — לאזהרה במסך הביקורת אם הוא שותק */
+const SEEN_KEY = 'sms_bridge_seen';
+export async function noteBridge() { await setSetting(SEEN_KEY, new Date().toISOString(), 'sms').catch(() => {}); }
+export async function bridgeSeen(): Promise<string | null> { return (await getSetting(SEEN_KEY).catch(() => '')) || null; }
+
 /** מתי הגיעה הודעה אחרונה מהטלפון (בלי תוכן ובלי מספר) — כדי לראות בהגדרות שהחיבור עובד */
 export async function lastPing(): Promise<string | null> {
   return (await getSetting(PING_KEY)) || null;

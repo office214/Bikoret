@@ -8,7 +8,7 @@ import { useSms } from './useSms';
 import { typeLabel } from './kit';
 import { LockGate } from './lock';
 import { useSoftOverscroll } from './overscroll';
-import { RepliesBar, RepliesButton, RepliesJump, RepliesSheet, SendDot, useReplies } from './replies';
+import { BridgeWarn, RepliesBar, RepliesButton, RepliesJump, RepliesSheet, SendDot, useReplies } from './replies';
 import { RequestsBar } from './requests';
 import { AlphaIndex, AttendanceTrack } from './track';
 
@@ -350,6 +350,7 @@ function Shell({ user }: { user: User }) {
         {tab === 'review' && rv.loaded && !rv.review && <Home rv={rv} />}
         {tab === 'review' && <ReviewList rv={rv} filter={shown} query={query} smsWait={rp.waitIds} onSms={openReplies} />}
         {tab === 'review' && rv.review && <RepliesButton rp={rp} onOpen={() => openReplies()} />}
+        {tab === 'review' && rv.review && !isReal(rv.review) && <BridgeWarn rp={rp} />}
         {tab === 'review' && rv.review && <RepliesBar rp={rp} statusOf={(id) => rv.entries.get(id)?.status} />}
         {tab === 'review' && rv.review && <RepliesJump rp={rp} />}
         {repOpen && rv.review && <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies} />}

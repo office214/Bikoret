@@ -13,6 +13,11 @@
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <!-- לא חובה: קריאה רטרואקטיבית — רק כשלוחצים על הכפתור, ורק הודעות מהשעה שנבחרה -->
     <uses-permission android:name="android.permission.READ_SMS" />
+    <!-- שומר את האפליקציה ערה (התראה קבועה ושקטה) ומפעיל אותה מחדש אחרי הדלקת הטלפון -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:label="ביקורת – קליטת SMS"
@@ -30,6 +35,16 @@
             android:permission="android.permission.BROADCAST_SMS">
             <intent-filter android:priority="999">
                 <action android:name="android.provider.Telephony.SMS_RECEIVED" />
+            </intent-filter>
+        </receiver>
+        <service android:name=".KeepAlive" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Forwards incoming SMS replies of students to the school attendance system" />
+        </service>
+        <receiver android:name=".Boot" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
         <service android:name=".WaListener" android:exported="true"

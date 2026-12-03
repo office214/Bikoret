@@ -1,5 +1,5 @@
 import { body, handler, HttpError } from '@/lib/http';
-import { resolveReply, reviewReplies } from '@/lib/inbound';
+import { bridgeSeen, resolveReply, reviewReplies } from '@/lib/inbound';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -10,7 +10,7 @@ const ALLOWED = ['נוכח', 'בישוב', 'חסר', 'נרשם'];
 /** תשובות ה-SMS שהגיעו בביקורת הזו */
 export const GET = handler<Ctx>(async (_req, _user, { params }) => {
   const id = Number((await params).id);
-  return { replies: await reviewReplies(id) };
+  return { replies: await reviewReplies(id), bridge: await bridgeSeen() };
 });
 
 /** תשובה לא ברורה: מה לסמן (status) או להתעלם (status ריק) */
