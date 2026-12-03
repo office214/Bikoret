@@ -139,9 +139,10 @@ export function RepliesJump({ rp }: { rp: RepliesState }) {
     io.observe(el);
     return () => io.disconnect();
   }, [n]);
-  if (!n || hidden) return null;
+  if (!n) return null;
+  // נשאר ב-DOM גם כשמוסתר: פס האותיות שומר את אותו מקום ולא קופץ בזמן הגלילה
   return (
-    <button className="rep-jump" onClick={() => document.getElementById('rep-end')?.scrollIntoView({ block: 'center', behavior: 'smooth' })}
+    <button className={'rep-jump' + (hidden ? ' off' : '')} aria-hidden={hidden || undefined} tabIndex={hidden ? -1 : undefined} onClick={() => document.getElementById('rep-end')?.scrollIntoView({ block: 'center', behavior: 'smooth' })}
       aria-label={`${n} תשובות ממתינות לאישור — מעבר לסוף הרשימה`}>
       <SmsGlyph />
       <span className="rep-jump-n">{n}</span>

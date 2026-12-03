@@ -140,7 +140,9 @@ main { max-width: 1100px; margin: 0 auto; padding: 12px 16px; }
 .list-wrap.has-alpha .stu + .stu::before { inset-inline-end: 8px; }
 .list-wrap.has-alpha .stu.noans::before, .list-wrap.has-alpha .stu.noans + .stu::before { inset-inline-end: 0; }
 .alpha {
-  position: fixed; inset-inline-end: 0; top: calc(var(--hdr, 0px) + 6px); bottom: 74px; z-index: 15;
+  /* גובה קבוע לפי svh (המסך הקטן, בלי תלות בסרגל הכתובת שנעלם/מופיע בגלילה) — האותיות לא זזות */
+  position: fixed; inset-inline-end: 0; top: calc(var(--hdr, 0px) + 6px); bottom: auto; z-index: 15;
+  height: calc(100svh - var(--hdr, 0px) - 6px - var(--alpha-bottom, 74px));
   width: 34px; display: flex; flex-direction: column; align-items: center; justify-content: space-between;
   padding: 4px 0; touch-action: none; user-select: none; -webkit-user-select: none;
 }
@@ -963,7 +965,7 @@ nav.tabs { border-top: 0; box-shadow: 0 -8px 24px -18px rgba(30, 58, 95, .4); }
 .hamal-intro { text-align: center; padding: 4px 16px 0; }
 .hamal-intro.has-alpha { padding-inline-end: 44px; }
 .hamal-intro .hamal-how { margin-top: 6px; }
-body:has(.hamal) .alpha { bottom: 12px; }
+body:has(.hamal) .alpha { --alpha-bottom: 12px; }
 /* אחרי שיחה: שלושה כפתורים גדולים במרכז, "לא דיברתי איתו" — קישור שקט בתחתית */
 .hsheet { text-align: center; }
 .hsheet h2 { font-size: 1.25em; margin-bottom: 4px; }
@@ -1100,7 +1102,8 @@ main > .replies { margin-top: 12px; }
 .rep-jump-arrow { position: absolute; bottom: 5px; color: var(--muted); }
 .rep-jump-n { position: absolute; top: -5px; inset-inline-start: -5px; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 10px;
   background: #6F4BD8; color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; box-sizing: border-box; }
-body:has(.rep-jump) .alpha { bottom: 134px; }
+body:has(.rep-jump) .alpha { --alpha-bottom: 134px; }
+.rep-jump.off { visibility: hidden; pointer-events: none; }
 
 /* הפוך: תלמיד נכנס לסינון מתשובת SMS — פס חרדל מהבהב במקום שבו השורה תיכנס, עם עיגול ובו משולש אזהרה */
 .stu-arrive { position: relative; height: 0; z-index: 4; list-style: none; }
