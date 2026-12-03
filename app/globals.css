@@ -1174,4 +1174,6 @@ section.fresh > .letter { animation: letter-in .3s ease-out; overflow: hidden; }
 
 /* כרטיסייה שמחכה בתור ל-Gemini */
 .reply-ai { margin: -2px 0 8px; font-size: .8em; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+.reply-conf { margin: -2px 0 8px; font-size: .82em; color: var(--muted); }
+.reply-conf b { color: var(--text, inherit); }
 .reply-ai-dot { width: 8px; height: 8px; border-radius: 50%; background: #6F4BD8; animation: arr-blink .7s ease-in-out infinite alternate; flex: none; }

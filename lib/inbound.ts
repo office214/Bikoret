@@ -157,6 +157,8 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   let parsed = parseReply(body);
   let note = parsed === 'חסר' ? reasonOf(body) : '';
   let via = 'rules';
+  // רגע ההגעה: הודעה חדשה תמיד גוברת על ישנה — גם אם הישנה סיימה (Gemini) אחריה
+  const [{ t0 }] = await sql`select clock_timestamp() as t0`;
   await setSetting(PING_KEY, new Date().toISOString(), 'sms').catch(() => {});
   // מחוץ לחלון (אין ביקורת פתוחה, או שעברו 24 שעות מה-SMS האחרון) — ההודעה לא נשמרת בכלל
   const win = await openWindow();
@@ -166,8 +168,8 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   // מהודעה שלא מתלמיד בביקורת הפתוחה שומרים את הטקסט רק אם הוא נראה כמו תשובה לביקורת.
   const keepText = (result: Result) => (result === 'unknown' ? (parsed ? body : '') : body);
   const save = (result: Result, extra: { student_id?: string; student?: string; prev?: string; aiWait?: boolean } = {}) => sql`
-    insert into sms_inbox (phone, text, review_id, student_id, student, parsed, result, prev_status, via, note, channel, ai_wait)
-    values (${from}, ${keepText(result)}, ${review.id}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null}, ${channel}, ${!!extra.aiWait})`;
+    insert into sms_inbox (at, phone, text, review_id, student_id, student, parsed, result, prev_status, via, note, channel, ai_wait)
+    values (${t0}, ${from}, ${keepText(result)}, ${review.id}, ${extra.student_id ?? null}, ${extra.student ?? null}, ${parsed}, ${result}, ${extra.prev ?? null}, ${via}, ${note || null}, ${channel}, ${!!extra.aiWait})`;
   const t9 = tail9(fromRaw);
   type M = { student_id: string; first_name: string; last_name: string; status: string; updated_by: string | null };
   let matches: M[] = t9.length === 9 ? await sql<M[]>`
@@ -196,7 +198,7 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   // הכללים נשארים רק לגיבוי, אם Gemini לא ענה בזמן.
   const simple = /^\s*[12١٢]\s*[.!]?\s*$/.test(body) || (!!parsed && !note && body.replace(/\s+/g, ' ').trim().split(' ').length <= 3);
   let aiFailed = false;
-  if (changeable && !simple) {
+  if (!simple) {   // גם כשאי אפשר לשנות (סומן ידנית) — כדי שבכרטיסייה יהיה כתוב מה התלמיד אמר
     const ai = await aiReply(body).catch(() => null);
     if (ai) { parsed = ai.status; note = ai.status === 'חסר' ? ai.note : ''; via = 'ai'; }
     else aiFailed = !!(await geminiKey().catch(() => ''));   // בלי מפתח אין מה לחכות לו
@@ -206,19 +208,29 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
     await save('unclear', { student_id: e.student_id, student: name, prev: e.status, aiWait: aiFailed });
     return { result: 'unclear', student: name, queued: aiFailed };
   }
-  // מסמנים רק מי שעוד "לא ענה", או מי שסומן קודם מ-SMS (התלמיד תיקן את עצמו)
-  const [u] = await sql`
+  // מסמנים רק מי שעוד "לא ענה", או מי שסומן קודם מ-SMS (התלמיד תיקן את עצמו) — ורק אם לא הגיעה בינתיים הודעה חדשה יותר שכבר סימנה
+  const [u] = changeable ? await sql`
     update entries set status = ${parsed}, note = ${parsed === 'חסר' ? note : ''}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
     where review_id = ${review.id} and student_id = ${e.student_id}
       and (status = 'לא ענה' or (starts_with(coalesce(updated_by, ''), ${AUTO_BY}) and status in ('בישוב', 'חסר')))
-    returning status`;
-  await save(u ? 'applied' : 'kept', { student_id: e.student_id, student: name, prev: e.status });
-  if (u) {
-    await audit(AUTO_BY, 'sms-reply-mark', { reviewId: review.id, student: e.student_id, status: parsed });
-    // הודעה קודמת של אותו תלמיד שחיכתה לאישור — כבר לא רלוונטית (ההודעה החדשה קובעת)
-    await sql`update sms_inbox set handled = true where review_id = ${review.id} and student_id = ${e.student_id} and result in ('unclear', 'multi') and not handled`;
+      and not (starts_with(coalesce(updated_by, ''), ${AUTO_BY}) and updated_at > ${t0})
+    returning status` : [];
+  if (!u) {
+    const [cur] = await sql`select status, updated_by, updated_at > ${t0} as newer from entries where review_id = ${review.id} and student_id = ${e.student_id}`;
+    const newerSms = !!cur?.newer && String(cur.updated_by || '').startsWith(AUTO_BY);
+    // סתירה לסימון ידני של המזכירות (למשל סומן "חסר" והוא כותב "ביישוב") — לא משנים לבד, אבל מעלים כרטיסייה לאישור עם מה שזוהה
+    if (!newerSms && cur && cur.status !== parsed) {
+      await save('unclear', { student_id: e.student_id, student: name, prev: cur.status });
+      return { result: 'unclear', student: name, status: parsed };
+    }
+    await save('kept', { student_id: e.student_id, student: name, prev: cur?.status ?? e.status });
+    return { result: 'kept', student: name, status: parsed };
   }
-  return { result: u ? 'applied' : 'kept', student: name, status: parsed };
+  await save('applied', { student_id: e.student_id, student: name, prev: e.status });
+  await audit(AUTO_BY, 'sms-reply-mark', { reviewId: review.id, student: e.student_id, status: parsed });
+  // הודעה קודמת של אותו תלמיד שחיכתה לאישור — כבר לא רלוונטית (ההודעה החדשה קובעת)
+  await sql`update sms_inbox set handled = true where review_id = ${review.id} and student_id = ${e.student_id} and result in ('unclear', 'multi') and not handled and at < ${t0}`;
+  return { result: 'applied', student: name, status: parsed };
 }
 
 /**
@@ -251,7 +263,7 @@ export async function drainAi(budgetMs = 50_000) {
         update sms_inbox set ai_lease = now(), ai_tries = ai_tries + 1
         where id = (select id from sms_inbox where ai_wait and not handled and result = 'unclear'
                     and (ai_lease is null or ai_lease < now() - interval '40 seconds') order by at limit 1 for update skip locked)
-        returning id, review_id, student_id, text, ai_tries`;
+        returning id, at, review_id, student_id, text, ai_tries`;
       if (!m) return;
       const ai = await aiReply(String(m.text || '')).catch(() => null);
       if (!ai) {                                         // עדיין עמוס — חוזר לתור (עד 8 ניסיונות; אחר כך נשאר למזכירות)
@@ -259,7 +271,7 @@ export async function drainAi(budgetMs = 50_000) {
         continue;
       }
       await sql`update sms_inbox set ai_wait = false, ai_lease = null where id = ${m.id}`;
-      if (ai.status) await applyAi(m as unknown as { id: number; review_id: number; student_id: string | null }, ai);
+      if (ai.status) await applyAi(m as unknown as { id: number; at: Date; review_id: number; student_id: string | null }, ai);
     }
   } finally {
     await sql`delete from ai_block where model = '_drain'`.catch(() => {});
@@ -267,7 +279,7 @@ export async function drainAi(budgetMs = 50_000) {
 }
 
 /** Gemini הבין תשובה מהתור — מסמנים (רק אם עדיין "לא ענה" או סומן קודם מ-SMS, ורק בביקורת פתוחה) */
-async function applyAi(m: { id: number; review_id: number; student_id: string | null }, ai: AiReply) {
+async function applyAi(m: { id: number; at: Date; review_id: number; student_id: string | null }, ai: AiReply) {
   if (!m.student_id || !ai.status) return;
   const sql = await db();
   const note = ai.status === 'חסר' ? ai.note : '';
@@ -276,13 +288,23 @@ async function applyAi(m: { id: number; review_id: number; student_id: string | 
     from reviews r
     where e.review_id = ${m.review_id} and e.student_id = ${m.student_id} and r.id = e.review_id and r.status = 'open'
       and (e.status = 'לא ענה' or (starts_with(coalesce(e.updated_by, ''), ${AUTO_BY}) and e.status in ('בישוב', 'חסר')))
+      and not (starts_with(coalesce(e.updated_by, ''), ${AUTO_BY}) and e.updated_at > ${m.at})   -- הגיעה בינתיים הודעה חדשה יותר
       and exists (select 1 from sms_inbox where id = ${m.id} and not handled)
     returning e.status`;
-  await sql`update sms_inbox set result = ${u ? 'applied' : 'kept'}, parsed = ${ai.status}, via = 'ai', note = ${note || null}
+  if (!u) {
+    // לא סומן: או שהודעה חדשה יותר כבר קבעה (kept), או סתירה לסימון ידני — נשארת כרטיסייה לאישור, עם מה שזוהה
+    const [cur] = await sql`select status, updated_by, updated_at > ${m.at} as newer from entries where review_id = ${m.review_id} and student_id = ${m.student_id}`;
+    const newerSms = !!cur?.newer && String(cur.updated_by || '').startsWith(AUTO_BY);
+    const conflict = !newerSms && cur && cur.status !== ai.status;
+    await sql`update sms_inbox set result = ${conflict ? 'unclear' : 'kept'}, parsed = ${ai.status}, via = 'ai', note = ${note || null},
+      prev_status = ${cur?.status ?? null} where id = ${m.id} and not handled and result = 'unclear'`;
+    return;
+  }
+  await sql`update sms_inbox set result = 'applied', parsed = ${ai.status}, via = 'ai', note = ${note || null}
     where id = ${m.id} and not handled and result = 'unclear'`;
   if (u) {
     await audit(AUTO_BY, 'sms-reply-mark', { reviewId: m.review_id, student: m.student_id, status: ai.status, queued: true });
-    await sql`update sms_inbox set handled = true where review_id = ${m.review_id} and student_id = ${m.student_id} and id <> ${m.id} and result in ('unclear', 'multi') and not handled`;
+    await sql`update sms_inbox set handled = true where review_id = ${m.review_id} and student_id = ${m.student_id} and id <> ${m.id} and result in ('unclear', 'multi') and not handled and at < ${m.at}`;
   }
 }
 

@@ -93,7 +93,7 @@ export function RepliesBar({ rp, statusOf }: { rp: RepliesState; statusOf: (stud
                       <li key={r.id} className={'sc-msg' + (r.result === 'applied' ? '' : ' kept')}>
                         <span className="sc-bubble">{r.text || '(הודעה ריקה)'}</span>
                         <span className="sc-res">
-                          {r.result === 'applied' ? <><b>{r.parsed}</b>{r.note ? <span className="muted"> · {r.note}</span> : null}</> : <span className="muted">לא שונה (היה {r.prev_status})</span>}
+                          {r.result === 'applied' ? <><b>{r.parsed}</b>{r.note ? <span className="muted"> · {r.note}</span> : null}</> : <span className="muted">{r.parsed && r.parsed !== r.prev_status ? <>זוהה {r.parsed} · </> : null}לא שונה (היה {r.prev_status})</span>}
                           <span className="sc-at">{hhmm(r.at)}</span>
                         </span>
                       </li>
@@ -202,6 +202,9 @@ export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; c
                 <span className="reply-at">{hhmm(r.at)}</span>
               </p>
               <p className="reply-text">&quot;{r.text || '(הודעה ריקה)'}&quot;</p>
+              {r.result === 'unclear' && r.parsed && r.prev_status && r.parsed !== r.prev_status && (
+                <p className="reply-conf">זוהה: <b>{r.parsed}</b>{r.note ? ` · ${r.note}` : ''} — אבל כרגע מסומן ידנית <b>{r.prev_status}</b>. לאשר?</p>
+              )}
               {r.ai_wait && <p className="reply-ai"><span className="reply-ai-dot" aria-hidden="true" />Gemini עמוס כרגע — נבדק שוב אוטומטית. אפשר גם לסמן ידנית.</p>}
               <div className="reply-a rep-a">
                 <button className="btn ghost rep-skip" onClick={(ev) => pick(r, null, ev.currentTarget.closest('.reply'))}>התעלם</button>
