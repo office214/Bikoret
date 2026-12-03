@@ -24,6 +24,7 @@ export const isReal = (r: { type: string } | null | undefined) => !!r?.type.star
 
 /** סימון שהגיע מתשובת SMS של התלמיד (lib/inbound.ts) */
 const AUTO_BY = 'תשובת SMS';
+const EXITS_BY = 'דף יציאות';   // סומן "נרשם" לפי דף היציאות (אפליקציית המזכירות)
 /** כמה זמן שורה שסומנה מ-SMS מהבהבת בצהוב לפני שהיא מתנהגת כמו כל סימון (ונעלמת אם לא בסינון) */
 export const INCOMING_MS = 2600;
 const LEAVE_MS = 280;
@@ -79,7 +80,7 @@ function useReview() {
     const shown = entriesRef.current;
     const arrived = shown.size ? r.entries.filter((e) => {
       const old = shown.get(e.id);
-      return !pending.current.has(e.id) && old && old.status !== e.status && e.updated_by === AUTO_BY;
+      return !pending.current.has(e.id) && old && old.status !== e.status && (e.updated_by === AUTO_BY || e.updated_by === EXITS_BY);
     }).map((e) => e.id) : [];
     arrived.forEach((id) => { const o = shown.get(id); if (o) incomingFrom.current.set(id, o.status); });
     setEntries((prev) => {
@@ -177,6 +178,17 @@ function useReview() {
     await api(`/api/review/${reviewId.current}/mark`, { body: { ids, status } });
     setSync({ text: 'נשמר' });
   }, []);
+
+  // דף היציאות: בפתיחת ביקורת וכל דקה — מי שרשום ביציאה עכשיו מסומן "נרשם" (ומהבהב כמו סימון מ-SMS)
+  const openId = review?.id ?? null;   // (/api/review מחזיר רק ביקורת פתוחה)
+  useEffect(() => {
+    if (!openId) return;
+    const run = () => api<{ marked?: number; back?: number }>(`/api/review/${openId}/exits`, { body: {} })
+      .then((r) => { if (r.marked || r.back) load().catch(() => {}); }).catch(() => {});
+    const first = setTimeout(run, 1200);
+    const t = setInterval(() => { if (!document.hidden) run(); }, 60000);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, [openId, load]);
 
   useEffect(() => {
     load(true).then(() => setSync({ text: 'מעודכן' })).catch((e) => setSync({ text: errMsg(e), err: true }));
@@ -596,7 +608,7 @@ const StudentRow = memoRow(function StudentRow({ e, cols, call, leaving, enterin
   const note = e.status === 'חסר' ? e.note : '';
   return (
     <li className={'stu' + (na ? ' noans' : '') + (leaving ? ' leaving' : '') + (entering ? ' entering' : '') + (incoming ? ' sms-in' : '')}
-      title={incoming ? 'סומן עכשיו מתשובת SMS' : undefined}>
+      title={incoming ? (e.updated_by === EXITS_BY ? 'סומן עכשיו לפי דף היציאות' : 'סומן עכשיו מתשובת SMS') : undefined}>
       <div className="stu-name" id={labelId}>
         {e.last_name} {e.first_name}
         {sms && <button className="stu-sms" onClick={() => onSms(e.id)} aria-label="יש תשובת SMS לא ברורה — לחיצה לאישור"><SendDot k="sms" /></button>}
