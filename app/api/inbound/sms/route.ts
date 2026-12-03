@@ -35,10 +35,12 @@ export async function POST(req: Request) {
   const text = pick(o, ['text', 'message', 'body', 'content', 'msg', 'sms']);
   const channel = pick(o, ['channel']) === 'whatsapp' ? 'whatsapp' : 'sms';
   const name = pick(o, ['name']);
+  // קריאה רטרואקטיבית: השעה המקורית של ההודעה (מילישניות), כדי שהסדר "החדשה גוברת" יישמר
+  const at = Number(pick(o, ['at'])) || undefined;
   if (!from && !name) return NextResponse.json({ ok: false, error: 'חסר שולח' }, { status: 400 });
   try {
-    const r = await handleInbound(from, text, { channel, name });
-    console.info('[inbound]', channel, r.result, r.status ?? '');   // בלי תוכן ובלי מספר
+    const r = await handleInbound(from, text, { channel, name, at });
+    console.info('[inbound]', channel, at ? 'retro' : 'live', r.result, r.status ?? '');   // בלי תוכן ובלי מספר
     return NextResponse.json({ ok: true, result: r.result });
   } catch (e) {
     console.error('[inbound-sms]', e);

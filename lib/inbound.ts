@@ -126,20 +126,28 @@ export async function lastPing(): Promise<string | null> {
  * לא תלוי בשליחת SMS: גם כשההודעה יצאה רק לקבוצת הוואטסאפ, תשובות התלמידים נקלטות.
  * כל מערכת תשובות ה-SMS (קליטה, Gemini, כרטיסיות לאישור, סימון אוטומטי) שייכת לביקורת פנימית בלבד — לא לביקורת אמת.
  */
-export async function openWindow(): Promise<{ id: number; until: string } | null> {
+export async function openWindow(): Promise<{ id: number; until: string; created: string } | null> {
   const sql = await db();
   const [w] = await sql`
-    select r.id, greatest(r.created_at, max(l.created_at)) + make_interval(hours => ${WINDOW_HOURS}) as until
+    select r.id, r.created_at, greatest(r.created_at, max(l.created_at)) + make_interval(hours => ${WINDOW_HOURS}) as until
     from reviews r
     left join sms_log l on l.review_id = r.id and l.ok and l.kind in ('start', 'noanswer', 'start-test', 'noanswer-test')
     where r.status = 'open' and not starts_with(r.type, 'חיצונית')   -- מערכת התשובות היא לביקורת פנימית בלבד (בביקורת אמת אין קליטה בכלל)
     group by r.id, r.created_at
     having greatest(r.created_at, max(l.created_at)) > now() - make_interval(hours => ${WINDOW_HOURS})
     order by r.created_at desc limit 1`;
-  return w ? { id: Number(w.id), until: new Date(w.until).toISOString() } : null;
+  return w ? { id: Number(w.id), until: new Date(w.until).toISOString(), created: new Date(w.created_at).toISOString() } : null;
 }
 
-type Result = 'applied' | 'kept' | 'unclear' | 'unknown' | 'no_review' | 'multi' | 'outside';
+/**
+ * יש לתלמיד הודעה *מאוחרת יותר* (לפי שעת ההודעה, לא לפי שעת העיבוד) שכבר קבעה — סומנה אוטומטית או טופלה בכרטיסייה?
+ * כך הסדר נשמר גם בקריאה רטרואקטיבית, וגם כשהודעה ישנה מסיימת עיבוד אחרי חדשה.
+ */
+const newerSql = (sql: Awaited<ReturnType<typeof db>>, reviewId: number, studentId: string, t0: Date) => sql`exists (
+  select 1 from sms_inbox x where x.review_id = ${reviewId} and x.student_id = ${studentId} and x.at > ${t0}
+    and (x.result = 'applied' or (x.handled and x.result in ('unclear', 'multi'))))`;
+
+type Result = 'applied' | 'kept' | 'unclear' | 'unknown' | 'no_review' | 'multi' | 'outside' | 'duplicate';
 
 /** הודעה נכנסת אחת: נשמרת, ואם אפשר — מסמנת את התלמיד */
 /** שם כפי שמופיע בהתראה של וואטסאפ ("כהן משה", "משה כהן 🙂") → מילים בלבד */
@@ -149,7 +157,7 @@ const words = (s: string) => String(s || '').replace(/[^\u05D0-\u05EAa-zA-Z0-9\s
  * הודעה נכנסת אחת (SMS, או וואטסאפ מתוך ההתראות בטלפון): נשמרת, ואם אפשר — מסמנת את התלמיד.
  * בוואטסאפ, כשהשולח שמור באנשי הקשר, מגיע לפעמים רק השם — אז מזהים לפי שם התלמיד בביקורת הפתוחה.
  */
-export async function handleInbound(fromRaw: string, text: string, opts: { channel?: string; name?: string } = {}): Promise<{ result: Result; student?: string; status?: string; queued?: boolean }> {
+export async function handleInbound(fromRaw: string, text: string, opts: { channel?: string; name?: string; at?: number } = {}): Promise<{ result: Result; student?: string; status?: string; queued?: boolean }> {
   const channel = opts.channel === 'whatsapp' ? 'whatsapp' : 'sms';
   const byName = String(opts.name || '').trim().slice(0, 60);
   const sql = await db();
@@ -159,12 +167,24 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   let note = parsed === 'חסר' ? reasonOf(body) : '';
   let via = 'rules';
   // רגע ההגעה: הודעה חדשה תמיד גוברת על ישנה — גם אם הישנה סיימה (Gemini) אחריה
-  const [{ t0 }] = await sql`select clock_timestamp() as t0`;
+  let [{ t0 }] = await sql`select clock_timestamp() as t0`;
   await setSetting(PING_KEY, new Date().toISOString(), 'sms').catch(() => {});
   // מחוץ לחלון (אין ביקורת פתוחה, או שעברו 24 שעות מה-SMS האחרון) — ההודעה לא נשמרת בכלל
   const win = await openWindow();
   if (!win) return { result: 'outside' };
   const review = { id: win.id };
+  // קריאה רטרואקטיבית מהטלפון: ההודעה מגיעה עם השעה המקורית שלה. הודעה מלפני פתיחת הביקורת — לא שייכת לה;
+  // הודעה שכבר נקלטה (אותו מספר, אותו טקסט, אותן דקות) — לא נקלטת שוב.
+  if (opts.at && Number.isFinite(opts.at)) {
+    const at = new Date(Math.min(opts.at, Date.now()));
+    if (at.getTime() < new Date(win.created).getTime()) return { result: 'outside' };
+    const t9a = tail9(fromRaw);
+    const [dup] = await sql`select 1 from sms_inbox where review_id = ${review.id} and text = ${body}
+      and abs(extract(epoch from (at - ${at}))) < 180
+      and (${t9a.length === 9 ? sql`right(regexp_replace(phone, '\D', '', 'g'), 9) = ${t9a}` : sql`phone = ${from}`}) limit 1`;
+    if (dup) return { result: 'duplicate' };
+    t0 = at;
+  }
   // האפליקציה בטלפון מעבירה כל SMS שמגיע למזכירות (גם קודי אימות, הודעות מהבנק וכו').
   // מהודעה שלא מתלמיד בביקורת הפתוחה שומרים את הטקסט רק אם הוא נראה כמו תשובה לביקורת.
   const keepText = (result: Result) => (result === 'unknown' ? (parsed ? body : '') : body);
@@ -213,11 +233,11 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
     update entries set status = ${parsed}, note = ${parsed === 'חסר' ? note : ''}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
     where review_id = ${review.id} and student_id = ${e.student_id}
       and (status = 'לא ענה' or (starts_with(coalesce(updated_by, ''), ${AUTO_BY}) and status in ('בישוב', 'חסר')))
-      and not (starts_with(coalesce(updated_by, ''), ${AUTO_BY}) and updated_at > ${t0})
+      and not ${newerSql(sql, review.id, e.student_id, t0)}
     returning status` : [];
   if (!u) {
-    const [cur] = await sql`select status, updated_by, updated_at > ${t0} as newer from entries where review_id = ${review.id} and student_id = ${e.student_id}`;
-    const newerSms = !!cur?.newer && String(cur.updated_by || '').startsWith(AUTO_BY);
+    const [cur] = await sql`select status, ${newerSql(sql, review.id, e.student_id, t0)} as newer from entries where review_id = ${review.id} and student_id = ${e.student_id}`;
+    const newerSms = !!cur?.newer;
     // סתירה לסימון ידני של המזכירות (למשל סומן "חסר" והוא כותב "ביישוב") — לא משנים לבד, אבל מעלים כרטיסייה לאישור עם מה שזוהה
     if (!newerSms && cur && cur.status !== parsed) {
       await save('unclear', { student_id: e.student_id, student: name, prev: cur.status });
@@ -288,13 +308,13 @@ async function applyAi(m: { id: number; at: Date; review_id: number; student_id:
     from reviews r
     where e.review_id = ${m.review_id} and e.student_id = ${m.student_id} and r.id = e.review_id and r.status = 'open'
       and (e.status = 'לא ענה' or (starts_with(coalesce(e.updated_by, ''), ${AUTO_BY}) and e.status in ('בישוב', 'חסר')))
-      and not (starts_with(coalesce(e.updated_by, ''), ${AUTO_BY}) and e.updated_at > ${m.at})   -- הגיעה בינתיים הודעה חדשה יותר
+      and not ${newerSql(sql, m.review_id, m.student_id, m.at)}   -- יש הודעה מאוחרת יותר שכבר קבעה
       and exists (select 1 from sms_inbox where id = ${m.id} and not handled)
     returning e.status`;
   if (!u) {
     // לא סומן: או שהודעה חדשה יותר כבר קבעה (kept), או סתירה לסימון ידני — נשארת כרטיסייה לאישור, עם מה שזוהה
-    const [cur] = await sql`select status, updated_by, updated_at > ${m.at} as newer from entries where review_id = ${m.review_id} and student_id = ${m.student_id}`;
-    const newerSms = !!cur?.newer && String(cur.updated_by || '').startsWith(AUTO_BY);
+    const [cur] = await sql`select status, ${newerSql(sql, m.review_id, m.student_id, m.at)} as newer from entries where review_id = ${m.review_id} and student_id = ${m.student_id}`;
+    const newerSms = !!cur?.newer;
     const conflict = !newerSms && cur && cur.status !== ai.status;
     await sql`update sms_inbox set result = ${conflict ? 'unclear' : 'kept'}, parsed = ${ai.status}, via = 'ai', note = ${note || null},
       prev_status = ${cur?.status ?? null} where id = ${m.id} and not handled and result = 'unclear'`;
