@@ -31,8 +31,8 @@ export async function rotateInboundKey(by: string) {
 /** 9 הספרות האחרונות — 0501234567 / +972501234567 / 972-50-123-4567 משתווים */
 const tail9 = (p: string) => String(p || '').replace(/\D/g, '').slice(-9);
 
-/** מה התלמיד ענה: 'בישוב' / 'חסר' / null (לא ברור) */
-export function parseReply(raw: string): 'בישוב' | 'חסר' | null {
+/** מה התלמיד ענה: 'נוכח' (בבית המדרש) / 'בישוב' / 'חסר' / null (לא ברור) */
+export function parseReply(raw: string): 'נוכח' | 'בישוב' | 'חסר' | null {
   const t = String(raw || '')
     .replace(/[֑-ׇ]/g, '')               // ניקוד
     .replace(/[״"'׳`.,!?;:()\-–—_*]/g, ' ')
@@ -45,8 +45,12 @@ export function parseReply(raw: string): 'בישוב' | 'חסר' | null {
   const inn = /(ב?ה?ישוב|בה?ישיבה|on campus|in (the )?(campus|yishuv|town))/.test(t);
   // קרוב ובדרך ("עוד רגע מגיע", "תכף בביהמ\"ד", "הגעתי") — בישוב. בכוונה בלי "בדרך לישיבה": זה יכול להיות גם מעיר אחרת.
   const near = /((עוד )?רגע|תכף|כבר|מיד|עכשיו) ?(מגיע|אגיע|בא|שם|נכנס|ב ?ביהמ|ב ?בית ה?מדרש)|הגעתי|בדרך ל ?(ביהמ|בית ה?מדרש)|ליד ה?(ישיבה|ביהמ|בית ה?מדרש)/.test(t);
+  // בתוך בית המדרש ("אני בבית המדרש", "הייתי בביהמ"ד") — נוכח. אבל "לא בבית המדרש" — לא; ו"עוד רגע בביהמ"ד" — near (בישוב).
+  const midrash = /(^|[^א-ת])ב ?(ביהמ|בית ה?מדרש|ביתמ|בית מ( |$))/.test(t) && !/לא ב ?(ביהמ|בית ה?מדרש|ביתמ)/.test(t);
   if (out) return 'חסר';
-  if (inn || near) return 'בישוב';
+  if (near) return 'בישוב';
+  if (midrash) return 'נוכח';
+  if (inn) return 'בישוב';
   // רק ספרה אחת בתחילת ההודעה ("1 תודה", "2.")
   const m = t.match(/^([12])(\s|$)/);
   if (m) return m[1] === '1' ? 'בישוב' : 'חסר';
@@ -220,7 +224,7 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   // תלמיד יכול לתקן את עצמו ב-SMS נוסף ("קפיצת הדרך") — כל עוד הסטטוס שלו בא מ-SMS (גם תשובה לא ברורה שהמזכירות אישרה).
   // מה שהמזכירות סימנה בעצמה (נוכח / חסר בלחיצה וכו') — לא משתנה מ-SMS.
   const fromSms = (e.updated_by || '').startsWith(AUTO_BY);
-  const changeable = e.status === 'לא ענה' || (fromSms && (e.status === 'בישוב' || e.status === 'חסר'));
+  const changeable = e.status === 'לא ענה' || (fromSms && (e.status === 'נוכח' || e.status === 'בישוב' || e.status === 'חסר'));
   // תשובה קצרה וחד-משמעית ("1", "2", "בישוב", "מחוץ לישוב") — לפי הכללים הקבועים, מיד, בלי Gemini.
   // כל השאר (ניסוח חופשי) — לא פונים ל-Gemini בזמן אמת: ההודעה ממתינה, והמזכירות מפעילה ניתוח מרוכז
   // בלחיצה אחת (analyzePending) — קריאה אחת לכל ההודעות, יציב ורחוק מהמכסה החינמית.
@@ -239,7 +243,7 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
   const [u] = changeable ? await sql`
     update entries set status = ${parsed}, note = ${parsed === 'חסר' ? note : ''}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
     where review_id = ${review.id} and student_id = ${e.student_id}
-      and (status = 'לא ענה' or (starts_with(coalesce(updated_by, ''), ${AUTO_BY}) and status in ('בישוב', 'חסר')))
+      and (status = 'לא ענה' or (starts_with(coalesce(updated_by, ''), ${AUTO_BY}) and status in ('נוכח', 'בישוב', 'חסר')))
       and not ${newerSql(sql, review.id, e.student_id, t0)}
     returning status` : [];
   if (!u) {
@@ -314,7 +318,7 @@ async function applyAi(m: { id: number; at: Date; review_id: number; student_id:
     update entries e set status = ${ai.status}, note = ${note}, updated_at = clock_timestamp(), updated_by = ${AUTO_BY}
     from reviews r
     where e.review_id = ${m.review_id} and e.student_id = ${m.student_id} and r.id = e.review_id and r.status = 'open'
-      and (e.status = 'לא ענה' or (starts_with(coalesce(e.updated_by, ''), ${AUTO_BY}) and e.status in ('בישוב', 'חסר')))
+      and (e.status = 'לא ענה' or (starts_with(coalesce(e.updated_by, ''), ${AUTO_BY}) and e.status in ('נוכח', 'בישוב', 'חסר')))
       and not ${newerSql(sql, m.review_id, m.student_id, m.at)}   -- יש הודעה מאוחרת יותר שכבר קבעה
       and exists (select 1 from sms_inbox where id = ${m.id} and not handled)
     returning e.status`;

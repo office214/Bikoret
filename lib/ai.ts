@@ -82,7 +82,7 @@ async function gfetch(model: string, key: string, body: object, ms = 9000): Prom
   return r2.ok ? r2 : r;     // נכשל בשתי הדרכים — מחזירים את התשובה הראשונה (עם הסיבה המקורית)
 }
 
-export type AiReply = { status: 'בישוב' | 'חסר' | null; note: string };
+export type AiReply = { status: 'נוכח' | 'בישוב' | 'חסר' | null; note: string };
 
 const PROMPT = `אתה עוזר למזכירות של ישיבה גבוהה שנמצאת בתוך יישוב קטן. המטרה: להבין מתשובה קצרה של תלמיד היכן הוא היה בזמן ביקורת הנוכחות.
 
@@ -99,6 +99,12 @@ const PROMPT = `אתה עוזר למזכירות של ישיבה גבוהה שנ
 - גם אם אינך מכיר את שם המקום — אם ברור שזה מקום אחר ולא מצפה יריחו, זה "חסר".
 
 ## הסטטוסים
+### "נוכח" — בבית המדרש עצמו
+- הוא כותב שהוא *נמצא* בבית המדרש, או שהיה בו בזמן הביקורת ("אני בבית מדרש", "בביהמ\"ד", "הייתי בבית המדרש כל הזמן", "אני יושב פה ליד העמוד", "אני בבית המדרש, לא ראית אותי?") — "נוכח".
+- רק כשהוא *בתוך* בית המדרש. "מגיע לבית המדרש", "בדרך לבית המדרש", "עוד רגע בביהמ\"ד", "ליד בית המדרש" — זה "בישוב", לא "נוכח".
+- "לא בבית המדרש" — כמובן לא "נוכח" (לפי שאר ההודעה).
+- בית מדרש בעיר אחרת ("בבית המדרש בירושלים", "בבית מדרש אחר בבני ברק") — לפי המקום: "חסר".
+
 ### "בישוב" — לא בבית המדרש, אבל בתוך היישוב או ממש קרוב
 - כל מקום בשטח הישיבה שאינו בית המדרש: חדר, פנימייה, דירה, חדר אוכל, מטבח, חדר קפה, ספרייה, כיתה, שיעור, חברותא בחדר אחר, משרד, מקלחת, כביסה, חצר, מגרש, חדר כושר, מקווה.
 - כל מקום ביישוב: בית כנסת אחר / מניין ביישוב, מכולת, מרפאה ביישוב, אצל משפחה או רב ביישוב, עבודה או התנדבות ביישוב, ברחוב, בטרמפיאדה של היישוב, בשער / בכניסה.
@@ -119,7 +125,6 @@ const PROMPT = `אתה עוזר למזכירות של ישיבה גבוהה שנ
 - אם כתוב "ביישוב" אבל המקום שהוא מתאר הוא בבירור מחוץ ליישוב (עיר אחרת, בית ההורים בעיר אחרת) — "חסר".
 
 ### "לא ברור" — רק במקרים האלה
-- הוא כותב שהוא *נמצא* בבית המדרש עצמו או שהיה בו כל הזמן ("אני בבית מדרש", "הייתי בביהמ\"ד", "אני יושב פה ליד העמוד") — את זה המזכירות בודקת בעצמה.
 - אין בהודעה שום מידע על מקום או על הגעה: שאלה ("מה?", "מי זה?", "למה שלחתם?"), "אוקיי", "קיבלתי", "תודה", אימוג'י בלבד, הודעה ריקה או מקוטעת.
 - הודעה שסותרת את עצמה בלי תיקון ברור, או שנשלחה בבירור בטעות (הודעה שמיועדת למישהו אחר).
 - הורה או חבר עונה במקום התלמיד — לפי התוכן כרגיל; "לא ברור" רק אם אין בה מקום.
@@ -169,8 +174,13 @@ const PROMPT = `אתה עוזר למזכירות של ישיבה גבוהה שנ
 "לא אספיק להגיע, סליחה" ← חסר, note: ""
 "הייתי בדרך אבל הטרמפ נתקע, לא אגיע" ← חסר, note: "נתקע בדרך"
 "אני בישוב. טעות, אני בירושלים" ← חסר, note: "בירושלים"
-"אני בבית המדרש" ← לא ברור
-"הייתי בביהמ״ד כל הזמן" ← לא ברור
+"אני בבית המדרש" ← נוכח
+"הייתי בביהמ״ד כל הזמן" ← נוכח
+"אני פה בבית מדרש ליד העמוד, לא ראית?" ← נוכח
+"אניבביהמד" ← נוכח
+"עוד רגע בבית המדרש" ← בישוב
+"לא בבית המדרש, בחדר" ← בישוב
+"בבית המדרש בבני ברק" ← חסר, note: "בבני ברק"
 "מה זה?" ← לא ברור
 "👍" ← לא ברור
 "אוקיי" ← לא ברור`;
@@ -186,7 +196,7 @@ export async function aiReply(text: string, keyOverride?: string): Promise<AiRep
       responseMimeType: 'application/json',
       responseSchema: {
         type: 'OBJECT',
-        properties: { status: { type: 'STRING', enum: ['בישוב', 'חסר', 'לא ברור'] }, note: { type: 'STRING' } },
+        properties: { status: { type: 'STRING', enum: ['נוכח', 'בישוב', 'חסר', 'לא ברור'] }, note: { type: 'STRING' } },
         required: ['status', 'note'],
       },
     },
@@ -205,7 +215,7 @@ export async function aiReply(text: string, keyOverride?: string): Promise<AiRep
         if (r.ok) {
           const j = await r.json();
           const out = JSON.parse(j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
-          const status = out.status === 'בישוב' || out.status === 'חסר' ? out.status : null;
+          const status = out.status === 'נוכח' || out.status === 'בישוב' || out.status === 'חסר' ? out.status : null;
           console.info('[gemini] ok', model, `${Date.now() - (end - BUDGET_MS)}ms`, status ?? 'לא ברור');
           return { status, note: status === 'חסר' ? String(out.note || '').trim().slice(0, 60) : '' };
         }
@@ -252,7 +262,7 @@ export async function aiBatch(texts: string[], keyOverride?: string): Promise<Ai
         type: 'ARRAY',
         items: {
           type: 'OBJECT',
-          properties: { n: { type: 'INTEGER' }, status: { type: 'STRING', enum: ['בישוב', 'חסר', 'לא ברור'] }, note: { type: 'STRING' } },
+          properties: { n: { type: 'INTEGER' }, status: { type: 'STRING', enum: ['נוכח', 'בישוב', 'חסר', 'לא ברור'] }, note: { type: 'STRING' } },
           required: ['n', 'status', 'note'],
         },
       },
@@ -275,7 +285,7 @@ export async function aiBatch(texts: string[], keyOverride?: string): Promise<Ai
           for (const o of Array.isArray(arr) ? arr : []) {
             const i = Number(o?.n) - 1;
             if (!(i >= 0 && i < texts.length)) continue;
-            const status = o.status === 'בישוב' || o.status === 'חסר' ? o.status : null;
+            const status = o.status === 'נוכח' || o.status === 'בישוב' || o.status === 'חסר' ? o.status : null;
             results[i] = { status, note: status === 'חסר' ? String(o.note || '').trim().slice(0, 60) : '' };
           }
           console.info('[gemini-batch] ok', model, `${Date.now() - started}ms`, texts.length);
