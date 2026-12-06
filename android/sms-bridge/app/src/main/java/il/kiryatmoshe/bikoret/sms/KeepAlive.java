@@ -15,12 +15,12 @@ import android.os.IBinder;
 
 /**
  * שומר את האפליקציה ערה: התראה קבועה ושקטה "הקליטה פעילה" (כך אנדרואיד לא מרדים אותה כשהמסך כבוי),
- * ובכל כמה דקות מודיע ל"ביקורת" שהטלפון מחובר — כדי שבמסך הביקורת תופיע אזהרה אם הוא שותק.
+ * ובכל שתי דקות מודיע ל"ביקורת" שהטלפון מחובר — כדי שבמסך הביקורת תופיע אזהרה אם הוא שותק.
  * הדיווח: רק "אני כאן" (בלי שום הודעה), ובאותה הזדמנות נשלחות שוב הודעות שנתקעו (אין רשת וכו').
  */
 public class KeepAlive extends Service {
     private static final String CH = "keepalive";
-    private static final long EVERY = 5 * 60_000;
+    private static final long EVERY = 2 * 60_000;
     private HandlerThread thread;
     private Handler h;
 
@@ -54,6 +54,7 @@ public class KeepAlive extends Service {
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
+            try { WaListener.ensure(KeepAlive.this); } catch (Exception ignored) {}   // מאזין ההתראות מחובר + השלמה
             try {
                 if (Bridge.validUrl(Bridge.url(KeepAlive.this))) {
                     Bridge.flush(KeepAlive.this);

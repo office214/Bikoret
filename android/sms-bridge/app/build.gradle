@@ -7,8 +7,8 @@ android {
         applicationId 'il.kiryatmoshe.bikoret.sms'
         minSdk 26
         targetSdk 35
-        versionCode 6
-        versionName '1.5'
+        versionCode 7
+        versionName '1.6'
     }
     // חתימה: מפתח שנשמר מחוץ למאגר (המאגר ציבורי). הנתיב והסיסמה מגיעים ממשתני סביבה בזמן הבנייה.
     signingConfigs {

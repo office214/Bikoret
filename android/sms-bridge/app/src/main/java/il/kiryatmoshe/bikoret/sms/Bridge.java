@@ -133,7 +133,7 @@ final class Bridge {
         String seen = prefs(c).getString("seen", "");
         if (seen.contains("|" + h + "|")) return false;
         String next = seen + "|" + h + "|";
-        if (next.length() > 4000) next = next.substring(next.length() - 3000);
+        if (next.length() > 16000) next = next.substring(next.length() - 12000);   // כ-1,300 הודעות אחרונות
         prefs(c).edit().putString("seen", next).apply();
         return true;
     }

@@ -29,6 +29,8 @@ public class MainActivity extends Activity {
     private EditText fromField;
     private TextView backState;
     private TextView sweepState;
+    private EditText groupField;
+    private TextView alertState;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -39,8 +41,8 @@ public class MainActivity extends Activity {
         col.setPadding(pad, pad, pad, pad);
         col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
-        col.addView(text("ביקורת – קליטת SMS", 22, true));
-        col.addView(text("מעבירה למערכת \"ביקורת\" תשובות SMS של תלמידים — רק בזמן ביקורת פנימית פתוחה. בשאר הזמן שום הודעה לא יוצאת מהטלפון.", 15, false));
+        col.addView(text("ביקורת – קליטת SMS · גרסה 1.6", 22, true));
+        col.addView(text("מעבירה למערכת \"ביקורת\" תשובות של תלמידים (SMS, צ'אט RCS ווואטסאפ) — רק בזמן ביקורת פנימית פתוחה. בשאר הזמן שום הודעה לא יוצאת מהטלפון.", 15, false));
 
         col.addView(text("1. הכתובת מ\"ביקורת\" (ניהול ← הודעות SMS ← העתק כתובת):", 15, true));
         urlField = new EditText(this);
@@ -88,6 +90,34 @@ public class MainActivity extends Activity {
         col.addView(sweepState);
         col.addView(button("עצירת הקריאה הרציפה", v -> { Bridge.stopSweep(this); refresh(); }));
 
+        col.addView(text("7. קבוצת הוואטסאפ \"איפה הביקורת\": כל הודעה בקבוצה מדליקה את המסך (גם נעול), מהבהבת בחרדל עם משולש אזהרה ומציגה את הטקסט שנשלח. פועל תמיד, גם בלי ביקורת. צריך גישה להתראות (שלב 4).", 15, true));
+        LinearLayout row3 = new LinearLayout(this);
+        groupField = new EditText(this);
+        groupField.setText(GroupAlert.group(this));
+        groupField.setEms(9);
+        row3.addView(groupField);
+        row3.addView(button("שמירת שם הקבוצה", v -> {
+            Bridge.prefs(this).edit().putString("alert_group", groupField.getText().toString().trim()).apply();
+            groupField.setText(GroupAlert.group(this));
+            refresh();
+        }));
+        col.addView(row3);
+        col.addView(text("מספיק שהשם בוואטסאפ מכיל את המילים האלה (\"איפה הביקורת 2\" — גם נתפס).", 13, false));
+        col.addView(button("אישור מסך מלא על מסך נעול", v -> {
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 34)
+                    startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getPackageName())));
+                else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
+            } catch (Exception e) { startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); }
+        }));
+        col.addView(button("בדיקה — התראה בעוד 10 שניות (נעל את המסך)", v -> {
+            alertState.setText("נעל עכשיו את המסך — בעוד 10 שניות תופיע התראת בדיקה");
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+                () -> GroupAlert.show(getApplicationContext(), "בדיקה", "ביקורת בבית המדרש"), 10_000);
+        }));
+        alertState = text("", 14, false);
+        col.addView(alertState);
+
         col.addView(text("מצב:", 15, true));
         state = text("", 15, false);
         col.addView(state);
@@ -130,6 +160,13 @@ public class MainActivity extends Activity {
             ? "🔁 קריאה רציפה פעילה: מ-" + f.format(new java.util.Date(Bridge.sweepFrom(this))) + " עד " + f.format(new java.util.Date(su))
               + ". כל כמה דקות האפליקציה בודקת לבד שאין SMS שפוספס ומשלימה. נעצרת לבד כשהביקורת נסגרת."
             : "הקריאה הרציפה כבויה (מופעלת מהכפתור למעלה, ל-24 שעות מהשעה שהוזנה)");
+        final java.text.SimpleDateFormat hm = new java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault());
+        final android.content.SharedPreferences pr = Bridge.prefs(this);
+        final long seenWa = pr.getLong("seen_wa", 0), seenMsg = pr.getLong("seen_msg", 0), seenGrp = pr.getLong("seen_grp", 0);
+        alertState.setText((wa ? "✓ מאזין להתראות" + (WaListener.live != null ? " (מחובר)" : " (מתחבר…)") : "✗ אין גישה להתראות — ההתראה לא תעבוד (שלב 4)")
+            + "\n" + (GroupAlert.fullScreenAllowed(this) ? "✓ מותר מסך מלא על מסך נעול" : "⚠ אין אישור למסך מלא — לחץ \"אישור מסך מלא\" (אחרת תופיע רק התראה רגילה)")
+            + "\nהקבוצה: " + GroupAlert.group(this)
+            + (seenGrp > 0 ? "\nהודעה אחרונה מהקבוצה: " + hm.format(new java.util.Date(seenGrp)) : ""));
         state.setText("בודק…");
         new Thread(() -> {
             String conn;
@@ -146,6 +183,8 @@ public class MainActivity extends Activity {
                 + "\n" + (battery ? "✓ הסוללה לא מגבילה" : "⚠ הסוללה עלולה להגביל — מומלץ לבטל")
                 + "\n" + (wa ? "✓ קולט גם הודעות צ'אט (RCS) ותשובות בוואטסאפ" : "⚠ אין גישה להתראות — הודעות צ'אט (RCS) ווואטסאפ לא נקלטות")
                 + (wa ? "\n" + (contacts ? "✓ גישה לאנשי קשר" : "– אין גישה לאנשי קשר (תלמידים שמורים בשם יזוהו לפי השם)") : "")
+                + (seenWa > 0 ? "\nוואטסאפ — תשובה אחרונה שנקראה: " + hm.format(new java.util.Date(seenWa)) : "")
+                + (seenMsg > 0 ? "\nצ'אט/הודעות — אחרונה שנקראה מההתראות: " + hm.format(new java.util.Date(seenMsg)) : "")
                 + (pending > 0 ? "\n⏳ " + pending + " הודעות ממתינות לשליחה חוזרת" : "")
                 + (last.isEmpty() ? "" : "\nאחרון: " + last);
             runOnUiThread(() -> state.setText(all));

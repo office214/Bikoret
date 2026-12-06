@@ -1,6 +1,7 @@
 package il.kiryatmoshe.bikoret.sms;
 
 import android.app.Notification;
+import android.content.ComponentName;
 import android.content.Context;
 import android.database.Cursor;
 import android.os.Bundle;
@@ -18,6 +19,38 @@ import org.json.JSONArray;
  * (אם ניתנה הרשאה), ושולחים גם את השם כדי שהמערכת תוכל לזהות לפי שם התלמיד.
  */
 public class WaListener extends NotificationListenerService {
+    /** המופע הפעיל (null כשאנדרואיד ניתק את המאזין) — KeepAlive בודק אותו ומבקש חיבור מחדש */
+    static volatile WaListener live;
+
+    @Override
+    public void onListenerConnected() {
+        live = this;
+        catchUp();
+    }
+
+    @Override
+    public void onListenerDisconnected() {
+        live = null;
+        try { requestRebind(new ComponentName(this, WaListener.class)); } catch (Exception ignored) {}
+    }
+
+    /**
+     * מעבר על כל ההתראות שעדיין על המסך: מה שהגיע בזמן שהמאזין היה מנותק, או שההתראה שלו התעדכנה בלי שנקלטה.
+     * כל הודעה נקלטת פעם אחת בלבד (Bridge.firstTime), כך שאפשר להריץ שוב ושוב.
+     */
+    void catchUp() {
+        try {
+            StatusBarNotification[] all = getActiveNotifications();
+            if (all != null) for (StatusBarNotification sbn : all) onNotificationPosted(sbn);
+        } catch (Exception ignored) {}
+    }
+
+    /** נקרא מ-KeepAlive כל כמה דקות */
+    static void ensure(Context c) {
+        WaListener l = live;
+        if (l != null) { l.catchUp(); return; }
+        try { requestRebind(new ComponentName(c, WaListener.class)); } catch (Exception ignored) {}
+    }
     private static final String[] PACKAGES = { "com.whatsapp", "com.whatsapp.w4b" };
     /**
      * אפליקציות ההודעות (SMS / צ'אט RCS): תשובה שנשלחה כ"צ'אט" לא מגיעה כ-SMS רגיל, ולכן רק ההתראה שלה נראית.
@@ -35,9 +68,12 @@ public class WaListener extends NotificationListenerService {
         if (n == null || (n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;     // סיכום של כמה שיחות — מדלגים
         Bundle x = n.extras;
         if (x == null) return;
-        if (x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)) return;      // קבוצה
-        if (x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) != null) return;   // קבוצה (גרסאות ישנות)
+        final CharSequence convTitle = x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
         CharSequence titleCs = x.getCharSequence(Notification.EXTRA_TITLE);
+        // קבוצת "איפה הביקורת" — התראה דחופה על המסך (תמיד), ולא מועבר ל"ביקורת"
+        if (wa && (GroupAlert.matches(this, convTitle) || GroupAlert.matches(this, titleCs))) { groupAlert(sbn, x, titleCs); return; }
+        if (x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)) return;      // קבוצה
+        if (convTitle != null) return;   // קבוצה (גרסאות ישנות)
         if (titleCs == null) return;
         final String title = titleCs.toString().trim();
 
@@ -68,6 +104,7 @@ public class WaListener extends NotificationListenerService {
                 // אותה הודעה מופיעה שוב ושוב כשההתראה מתעדכנת — כל הודעה מועברת פעם אחת
                 if (!Bridge.firstTime(app, (wa ? "wa|" : "msg|") + title + "|" + parts[0] + "|" + text)) continue;
                 if (looksLikeSystem(text)) continue;
+                Bridge.prefs(app).edit().putLong(wa ? "seen_wa" : "seen_msg", System.currentTimeMillis()).apply();
                 if (wa) Bridge.handle(app, number, text, "whatsapp", title);
                 else {
                     long at = 0;
@@ -77,6 +114,43 @@ public class WaListener extends NotificationListenerService {
                 }
             }
         }).start();
+    }
+
+    /** הודעות חדשות בקבוצת "איפה הביקורת" → מסך מהבהב (כל הודעה פעם אחת; הודעות ישנות מחצי שעה — לא) */
+    private void groupAlert(StatusBarNotification sbn, Bundle x, CharSequence titleCs) {
+        Context app = getApplicationContext();
+        long now = System.currentTimeMillis();
+        String lastText = null, lastSender = null;
+        Parcelable[] msgs = x.getParcelableArray(Notification.EXTRA_MESSAGES);
+        if (msgs != null && msgs.length > 0) {
+            for (Parcelable p : msgs) {
+                if (!(p instanceof Bundle)) continue;
+                Bundle m = (Bundle) p;
+                CharSequence t = m.getCharSequence("text");
+                long time = m.getLong("time", 0);
+                CharSequence who = m.getCharSequence("sender");
+                if (who == null && android.os.Build.VERSION.SDK_INT >= 28) {
+                    Object person = m.get("sender_person");
+                    if (person instanceof android.app.Person) who = ((android.app.Person) person).getName();
+                }
+                if (t == null || who == null) continue;   // בלי שולח = הודעה שנשלחה מהטלפון הזה
+                if (time > 0 && now - time > 30 * 60_000) continue;
+                if (!Bridge.firstTime(app, "grp|" + time + "|" + t)) continue;
+                lastText = t.toString().trim(); lastSender = who.toString().trim();
+            }
+        } else {
+            // גרסאות ישנות: הכותרת "קבוצה: שולח" או "שולח @ קבוצה", הטקסט — ההודעה
+            CharSequence t = x.getCharSequence(Notification.EXTRA_TEXT);
+            if (t != null && now - sbn.getPostTime() < 30 * 60_000 && Bridge.firstTime(app, "grp|" + sbn.getPostTime() + "|" + t)) {
+                lastText = t.toString().trim();
+                String title = titleCs == null ? "" : titleCs.toString();
+                int at = title.indexOf(" @ "), colon = title.indexOf(": ");
+                lastSender = at > 0 ? title.substring(0, at) : colon > 0 ? title.substring(colon + 2) : "";
+            }
+        }
+        if (lastText == null || lastText.isEmpty() || looksLikeSystem(lastText)) return;
+        Bridge.prefs(app).edit().putLong("seen_grp", now).apply();
+        GroupAlert.show(app, lastSender, lastText);
     }
 
     private static boolean isSmsApp(String pkg) {

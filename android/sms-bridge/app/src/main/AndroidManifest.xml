@@ -4,6 +4,7 @@
   כשמגיע SMS: שואלת את מערכת "ביקורת" אם הקליטה פתוחה (24 שעות אחרי SMS של ביקורת),
   ורק אם כן — מעבירה אליה את ההודעה (מספר + טקסט). מחוץ לחלון שום הודעה לא יוצאת מהטלפון.
   וואטסאפ: קוראת את ההתראות של וואטסאפ על המסך (שיחות פרטיות בלבד) — לא מתחברת לוואטסאפ ולא נוגעת בחשבון.
+  קבוצת "איפה הביקורת": הודעה בקבוצה מציגה מסך מהבהב (רק על הטלפון; שום דבר לא נשלח).
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
@@ -18,6 +19,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- קבוצת "איפה הביקורת": מסך מלא על מסך נעול, הדלקת המסך ורטט -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:label="ביקורת – קליטת SMS"
@@ -31,6 +36,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <activity android:name=".AlertActivity" android:exported="false"
+            android:showWhenLocked="true" android:turnScreenOn="true"
+            android:launchMode="singleTop" android:excludeFromRecents="true"
+            android:taskAffinity="il.kiryatmoshe.bikoret.sms.alert"
+            android:theme="@android:style/Theme.Material.Light.NoActionBar.Fullscreen" />
         <receiver android:name=".SmsReceiver" android:exported="true"
             android:permission="android.permission.BROADCAST_SMS">
             <intent-filter android:priority="999">
