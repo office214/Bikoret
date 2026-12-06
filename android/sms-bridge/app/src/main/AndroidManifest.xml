@@ -22,6 +22,8 @@
     <!-- קבוצת "איפה הביקורת": מסך מלא על מסך נעול, הדלקת המסך ורטט -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- גיבוי למסך מלא: "הצגה מעל אפליקציות אחרות" מאפשר לפתוח את מסך ההתראה ישירות מהרקע -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <application

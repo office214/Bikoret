@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
         col.setPadding(pad, pad, pad, pad);
         col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
-        col.addView(text("ביקורת – קליטת SMS · גרסה 1.6", 22, true));
+        col.addView(text("ביקורת – קליטת SMS · גרסה 1.7", 22, true));
         col.addView(text("מעבירה למערכת \"ביקורת\" תשובות של תלמידים (SMS, צ'אט RCS ווואטסאפ) — רק בזמן ביקורת פנימית פתוחה. בשאר הזמן שום הודעה לא יוצאת מהטלפון.", 15, false));
 
         col.addView(text("1. הכתובת מ\"ביקורת\" (ניהול ← הודעות SMS ← העתק כתובת):", 15, true));
@@ -71,6 +71,11 @@ public class MainActivity extends Activity {
 
         col.addView(text("4. מומלץ מאוד — גישה להתראות: קולט גם הודעות \"צ'אט\" (RCS, שלא מגיעות כ-SMS רגיל) ותשובות בוואטסאפ. האפליקציה רק קוראת את ההתראות שעל המסך — שיחות פרטיות בלבד, ורק בזמן ביקורת.", 15, true));
         col.addView(button("אישור גישה להתראות", v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))));
+        col.addView(text("המתג אפור ולא לחיץ? זו חסימה של אנדרואיד לאפליקציות שהותקנו מקובץ (\"הגדרה מוגבלת\"). משחררים פעם אחת:\n"
+            + "א. לוחצים פעם אחת על המתג האפור (מופיעה הודעה \"הגדרה מוגבלת\") ← אישור.\n"
+            + "ב. לוחצים כאן למטה \"פרטי האפליקציה\" ← בפינה העליונה שלוש הנקודות ⋮ ← \"התר הגדרות מוגבלות\" (Allow restricted settings) ← מאשרים בקוד/טביעת אצבע.\n"
+            + "ג. חוזרים ל\"אישור גישה להתראות\" ול\"אישור מסך מלא\" — עכשיו המתגים לחיצים.", 14, false));
+        col.addView(button("פרטי האפליקציה (לשחרור ההגדרות המוגבלות)", v -> openAppDetails()));
         col.addView(text("5. לא חובה: גישה לאנשי הקשר — כדי לזהות תלמיד ששמור אצלך בשם (בוואטסאפ ההתראה מציגה את השם ולא את המספר).", 15, true));
         col.addView(button("אישור גישה לאנשי קשר", v -> requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 2)));
 
@@ -110,6 +115,11 @@ public class MainActivity extends Activity {
                 else startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
             } catch (Exception e) { startActivity(new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName())); }
         }));
+        col.addView(text("אם גם אחרי השחרור המסך המלא לא נפתח — יש דרך נוספת: \"הצגה מעל אפליקציות אחרות\". מספיק אחת מהשתיים.", 13, false));
+        col.addView(button("אישור הצגה מעל אפליקציות אחרות", v -> {
+            try { startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName()))); }
+            catch (Exception e) { openAppDetails(); }
+        }));
         col.addView(button("בדיקה — התראה בעוד 10 שניות (נעל את המסך)", v -> {
             alertState.setText("נעל עכשיו את המסך — בעוד 10 שניות תופיע התראת בדיקה");
             new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
@@ -135,6 +145,11 @@ public class MainActivity extends Activity {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4);
         KeepAlive.start(this);
         refresh();
+    }
+
+    private void openAppDetails() {
+        try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
+        catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
     }
 
     private void save() {
@@ -163,8 +178,11 @@ public class MainActivity extends Activity {
         final java.text.SimpleDateFormat hm = new java.text.SimpleDateFormat("dd/MM HH:mm", java.util.Locale.getDefault());
         final android.content.SharedPreferences pr = Bridge.prefs(this);
         final long seenWa = pr.getLong("seen_wa", 0), seenMsg = pr.getLong("seen_msg", 0), seenGrp = pr.getLong("seen_grp", 0);
-        alertState.setText((wa ? "✓ מאזין להתראות" + (WaListener.live != null ? " (מחובר)" : " (מתחבר…)") : "✗ אין גישה להתראות — ההתראה לא תעבוד (שלב 4)")
-            + "\n" + (GroupAlert.fullScreenAllowed(this) ? "✓ מותר מסך מלא על מסך נעול" : "⚠ אין אישור למסך מלא — לחץ \"אישור מסך מלא\" (אחרת תופיע רק התראה רגילה)")
+        final boolean full = GroupAlert.fullScreenAllowed(this), over = GroupAlert.overlayAllowed(this);
+        alertState.setText((wa ? "✓ מאזין להתראות" + (WaListener.live != null ? " (מחובר)" : " (מתחבר…)") : "✗ אין גישה להתראות — ההתראה לא תעבוד (שלב 4; אם המתג אפור — ההסבר בשלב 4)")
+            + "\n" + (full ? "✓ מותר מסך מלא על מסך נעול" : "⚠ אין אישור למסך מלא")
+            + "\n" + (over ? "✓ מותר להציג מעל אפליקציות אחרות" : "– אין אישור הצגה מעל אפליקציות אחרות")
+            + (!full && !over ? "\n⚠ בלי אחד משני האישורים תופיע רק התראה רגילה (צליל ורטט), בלי המסך המהבהב" : "")
             + "\nהקבוצה: " + GroupAlert.group(this)
             + (seenGrp > 0 ? "\nהודעה אחרונה מהקבוצה: " + hm.format(new java.util.Date(seenGrp)) : ""));
         state.setText("בודק…");

@@ -71,6 +71,11 @@ final class GroupAlert {
             .setFullScreenIntent(pi, true);
         nm.notify(ID, b.build());
 
+        // גיבוי: אם יש אישור "הצגה מעל אפליקציות אחרות" — פותחים את המסך המהבהב ישירות (עובד גם כשהמסך המלא לא אושר)
+        if (overlayAllowed(c)) {
+            try { c.startActivity(i); } catch (Exception ignored) {}
+        }
+
         // מדליק את המסך לרגע גם אם המערכת לא מפעילה את המסך המלא (כמה שניות, ואז המסך המלא מחזיק אותו דלוק)
         try {
             PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
@@ -78,6 +83,10 @@ final class GroupAlert {
             PowerManager.WakeLock wl = pm.newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP, "bikoret:alert");
             wl.acquire(8_000);
         } catch (Exception ignored) {}
+    }
+
+    static boolean overlayAllowed(Context c) {
+        return Build.VERSION.SDK_INT < 23 || android.provider.Settings.canDrawOverlays(c);
     }
 
     /** האם אנדרואיד מרשה מסך מלא (באנדרואיד 14 ומעלה צריך לאשר פעם אחת) */
