@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Assistant, Rubik } from 'next/font/google';
 import './globals.css';
+import ClaudeEdit from './ui/ClaudeEdit';
 
 // כמו בשירותי המזכירות: Assistant לטקסט, Rubik לכותרות
 const assistant = Assistant({ subsets: ['hebrew', 'latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-sans', display: 'swap' });
@@ -27,7 +28,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: prefsScript }} />
       </head>
-      <body>{children}</body>
+      <body>{children}<ClaudeEdit above="nav.tabs" /></body>
     </html>
   );
 }
