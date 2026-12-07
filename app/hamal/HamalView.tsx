@@ -283,7 +283,7 @@ function Login({ onIn }: { onIn: () => void }) {
       <form className="card hamal-login" onSubmit={go}>
         <h1>חמ״ל ביקורת אמת</h1>
         <p className="sub">עוזרים לאתר את החברים שעוד לא הגיעו. הכניסה עם מספר הזהות שלך.</p>
-        <input className="hnote-in" inputMode="numeric" autoComplete="off" value={id} onChange={(e) => setId(e.target.value)} placeholder="מספר זהות" aria-label="מספר זהות" autoFocus />
+        <input className="hnote-in" type="tel" inputMode="numeric" pattern="[0-9]*" autoComplete="off" value={id} onChange={(e) => setId(e.target.value)} placeholder="מספר זהות" aria-label="מספר זהות" autoFocus />
         {err && <p className="hamal-err">{err}</p>}
         <button className="btn solid" disabled={busy || id.replace(/\D/g, '').length < 5}>{busy ? 'בודק…' : 'כניסה'}</button>
       </form>

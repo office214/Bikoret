@@ -3,7 +3,7 @@ import { cookies } from 'next/headers';
 import { config } from './config';
 import { audit, db } from './db';
 import { HttpError } from './http';
-import { normId, normText } from './students';
+import { normId, normText, readCentralStudents, statusKind } from './students';
 import { getUser, recordAttempt, tooManyAttempts, verifyLogin } from './auth';
 import { getSetting } from './secure';
 
@@ -41,7 +41,20 @@ async function openReal() {
   return r && isReal(r.type) ? r : null;
 }
 
-/** כניסה עם ת"ז של תלמיד שברשימת הביקורת הפתוחה (כל סטטוס — גם מי שעוד לא סומן) */
+/** כל תלמידי 00 ו-02 מהמסד המרכזי (כל זמני הלימוד) — נשמר לכמה דקות, נקרא רק כשהת"ז לא ברשימת הביקורת הפתוחה */
+let allCache: { at: number; byId: Map<string, { first: string; last: string }> } | null = null;
+async function anyStudent(id: string) {
+  if (!allCache || Date.now() - allCache.at > 10 * 60_000) {
+    const byId = new Map<string, { first: string; last: string }>();
+    for (const s of await readCentralStudents())
+      if (s.id && ['00', '02'].includes(s.talmud) && statusKind(s.studyStatus)) byId.set(s.id, { first: s.firstName, last: s.lastName });
+    allCache = { at: Date.now(), byId };
+  }
+  const s = allCache.byId.get(id);
+  return s ? { student_id: id, first_name: s.first, last_name: s.last } : null;
+}
+
+/** כניסה עם ת"ז של כל תלמיד 00 או 02 — לא רק מי שברשימת הביקורת הפתוחה (בביקורת 00 גם חבר מ-02 עוזר, ולהפך) */
 export async function hamalLogin(idRaw: string, ip: string) {
   const sql = await db();
   const [{ n }] = await sql`select count(*)::int as n from hamal_tries where ip = ${ip} and not ok and at > now() - interval '15 minutes'`;
@@ -50,7 +63,8 @@ export async function hamalLogin(idRaw: string, ip: string) {
   if (!r) throw new HttpError(409, 'אין כרגע ביקורת אמת פתוחה');
   if (await hamalTest()) throw new HttpError(403, 'מצב בדיקה — כניסה למנהלים בלבד');
   const id = normId(idRaw);
-  const [me] = id ? await sql`select student_id, last_name, first_name from entries where review_id = ${r.id} and student_id = ${id}` : [];
+  const [inList] = id ? await sql`select student_id, last_name, first_name from entries where review_id = ${r.id} and student_id = ${id}` : [];
+  const me = inList || (id ? await anyStudent(id).catch((e) => { console.error('[hamal] central:', e); return null; }) : null);
   await sql`insert into hamal_tries (ip, ok) values (${ip}, ${!!me})`;
   await sql`delete from hamal_tries where at < now() - interval '1 day'`;
   if (!me) throw new HttpError(403, 'מספר הזהות לא נמצא ברשימת התלמידים');
