@@ -25,18 +25,84 @@ final class GroupAlert {
         return g == null || g.trim().isEmpty() ? DEFAULT_GROUP : g.trim();
     }
 
+    /** צ'אט הבדיקה (ריק = אין) — למשל שיחה פרטית עם חבר, כדי לבדוק שההתראה עובדת */
+    static String test(Context c) {
+        String g = Bridge.prefs(c).getString("alert_test", "");
+        return g == null ? "" : g.trim();
+    }
+
+    /** slot = "alert_group" / "alert_test"; exact = נבחר מהרשימה (התאמה מדויקת לשם הצ'אט) */
+    static void set(Context c, String slot, String name, boolean exact) {
+        Bridge.prefs(c).edit().putString(slot, name == null ? "" : name.trim()).putBoolean(slot + "_exact", exact).apply();
+    }
+
+    static boolean exact(Context c, String slot) { return Bridge.prefs(c).getBoolean(slot + "_exact", false); }
+
     /** רק אותיות (בלי רווחים, אימוג'י, מספרים וסימנים) — "איפה הביקורת 2 📍" → "איפההביקורת" */
     private static String letters(String s) {
         return s == null ? "" : s.replaceAll("[^\\p{L}]", "").toLowerCase();
     }
 
-    /** האם שם השיחה הוא הקבוצה (מכיל את השם שהוגדר) */
-    static boolean matches(Context c, CharSequence title) {
-        String t = letters(title == null ? null : title.toString()), g = letters(group(c));
-        return !g.isEmpty() && t.contains(g);
+    /** השם כפי שהוא, בלי סימני כיווון נסתרים ורווחים כפולים */
+    static String clean(CharSequence s) {
+        return s == null ? "" : s.toString().replaceAll("[\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]", "").trim().replaceAll("\\s+", " ");
     }
 
-    static void show(Context c, String sender, String text) {
+    private static boolean matchSlot(Context c, String slot, String want, String chat) {
+        if (want.isEmpty() || chat.isEmpty()) return false;
+        if (exact(c, slot)) return clean(want).equalsIgnoreCase(chat);
+        String w = letters(want);
+        return !w.isEmpty() && letters(chat).contains(w);
+    }
+
+    /** "main" / "test" / null — האם הצ'אט הזה (שם הקבוצה, או שם איש הקשר בשיחה פרטית) הוא אחד מהשניים */
+    static String which(Context c, CharSequence chatName) {
+        String chat = clean(chatName);
+        if (matchSlot(c, "alert_group", group(c), chat)) return "main";
+        if (matchSlot(c, "alert_test", test(c), chat)) return "test";
+        return null;
+    }
+
+    // ------------------------------------------------------------------ הצ'אטים שנראו בהתראות (לבחירה מהרשימה)
+    /** כל צ'אט וואטסאפ שהגיעה ממנו התראה נשמר (רק השם והשעה, בלי תוכן) — עד 300 האחרונים */
+    static synchronized void remember(Context c, CharSequence name) {
+        String n = clean(name);
+        if (n.isEmpty() || n.equalsIgnoreCase("WhatsApp")) return;
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(Bridge.prefs(c).getString("wa_chats", "{}"));
+            long prev = o.optLong(n, 0), now = System.currentTimeMillis();
+            if (now - prev < 60_000) return;
+            o.put(n, now);
+            if (o.length() > 300) {
+                String oldest = null; long t = Long.MAX_VALUE;
+                for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) { String k = it.next(); if (o.optLong(k) < t) { t = o.optLong(k); oldest = k; } }
+                if (oldest != null) o.remove(oldest);
+            }
+            Bridge.prefs(c).edit().putString("wa_chats", o.toString()).apply();
+        } catch (Exception ignored) {}
+    }
+
+    /** הצ'אטים שמתאימים לחיפוש (כל המילים, בכל מקום בשם), מהאחרון שנראה */
+    static java.util.List<String> chats(Context c, String q) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            final org.json.JSONObject o = new org.json.JSONObject(Bridge.prefs(c).getString("wa_chats", "{}"));
+            for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) out.add(it.next());
+            String[] words = clean(q).toLowerCase().split(" ");
+            java.util.Iterator<String> it = out.iterator();
+            while (it.hasNext()) {
+                String k = it.next().toLowerCase();
+                for (String w : words) if (!w.isEmpty() && !k.contains(w)) { it.remove(); break; }
+            }
+            out.sort((a, b) -> Long.compare(o.optLong(b), o.optLong(a)));
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    static void show(Context c, String sender, String text) { show(c, group(c), sender, text); }
+
+    /** chat = הכותרת שעל המסך המהבהב (שם הקבוצה, או "בדיקה · שם") */
+    static void show(Context c, String chat, String sender, String text) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null) {
@@ -53,13 +119,13 @@ final class GroupAlert {
             nm.createNotificationChannel(ch);
         }
         Intent i = new Intent(c, AlertActivity.class)
-            .putExtra("text", text).putExtra("sender", sender).putExtra("at", System.currentTimeMillis())
+            .putExtra("text", text).putExtra("sender", sender).putExtra("chat", chat).putExtra("at", System.currentTimeMillis())
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, (int) (System.currentTimeMillis() & 0xffff), i,
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.icon)
-            .setContentTitle("⚠ " + group(c))
+            .setContentTitle("⚠ " + chat)
             .setContentText(text)
             .setStyle(new Notification.BigTextStyle().bigText(text + (sender == null || sender.isEmpty() ? "" : "\n— " + sender)))
             .setCategory(Notification.CATEGORY_ALARM)

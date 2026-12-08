@@ -26,7 +26,7 @@ import android.widget.TextView;
 public class AlertActivity extends Activity {
     private static final int MUSTARD = 0xFFF2D16B, MUSTARD_DEEP = 0xFFE1AD01, DARK = 0xFF2A2208;
     private LinearLayout root;
-    private TextView textView, senderView;
+    private TextView textView, senderView, title;
     private ValueAnimator flash;
     private final Handler h = new Handler(Looper.getMainLooper());
 
@@ -44,7 +44,7 @@ public class AlertActivity extends Activity {
         root.setPadding(pad, pad, pad, pad);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
-        TextView title = new TextView(this);
+        title = new TextView(this);
         title.setText(GroupAlert.group(this));
         title.setTextSize(22);
         title.setTypeface(Typeface.DEFAULT_BOLD);
@@ -91,7 +91,8 @@ public class AlertActivity extends Activity {
     }
 
     private void show(Intent i) {
-        String text = i.getStringExtra("text"), sender = i.getStringExtra("sender");
+        String text = i.getStringExtra("text"), sender = i.getStringExtra("sender"), chat = i.getStringExtra("chat");
+        title.setText(chat == null || chat.isEmpty() ? GroupAlert.group(this) : chat);
         textView.setText(text == null ? "" : text);
         long at = i.getLongExtra("at", System.currentTimeMillis());
         String time = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(at));

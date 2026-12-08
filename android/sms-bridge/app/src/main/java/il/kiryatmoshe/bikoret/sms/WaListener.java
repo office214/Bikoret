@@ -70,8 +70,12 @@ public class WaListener extends NotificationListenerService {
         if (x == null) return;
         final CharSequence convTitle = x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE);
         CharSequence titleCs = x.getCharSequence(Notification.EXTRA_TITLE);
-        // קבוצת "איפה הביקורת" — התראה דחופה על המסך (תמיד), ולא מועבר ל"ביקורת"
-        if (wa && (GroupAlert.matches(this, convTitle) || GroupAlert.matches(this, titleCs))) { groupAlert(sbn, x, titleCs); return; }
+        // שם הצ'אט: הקבוצה, או איש הקשר בשיחה פרטית — נשמר לרשימת הבחירה באפליקציה
+        final CharSequence chatName = convTitle != null ? convTitle : titleCs;
+        if (wa) GroupAlert.remember(this, chatName);
+        // קבוצת "איפה הביקורת" (או צ'אט הבדיקה) — התראה דחופה על המסך (תמיד), ולא מועבר ל"ביקורת"
+        final String slot = wa ? GroupAlert.which(this, chatName) : null;
+        if (slot != null) { groupAlert(sbn, x, titleCs, slot, GroupAlert.clean(chatName)); return; }
         if (x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)) return;      // קבוצה
         if (convTitle != null) return;   // קבוצה (גרסאות ישנות)
         if (titleCs == null) return;
@@ -117,7 +121,7 @@ public class WaListener extends NotificationListenerService {
     }
 
     /** הודעות חדשות בקבוצת "איפה הביקורת" → מסך מהבהב (כל הודעה פעם אחת; הודעות ישנות מחצי שעה — לא) */
-    private void groupAlert(StatusBarNotification sbn, Bundle x, CharSequence titleCs) {
+    private void groupAlert(StatusBarNotification sbn, Bundle x, CharSequence titleCs, String slot, String chat) {
         Context app = getApplicationContext();
         long now = System.currentTimeMillis();
         String lastText = null, lastSender = null;
@@ -135,13 +139,13 @@ public class WaListener extends NotificationListenerService {
                 }
                 if (t == null || who == null) continue;   // בלי שולח = הודעה שנשלחה מהטלפון הזה
                 if (time > 0 && now - time > 30 * 60_000) continue;
-                if (!Bridge.firstTime(app, "grp|" + time + "|" + t)) continue;
+                if (!Bridge.firstTime(app, "grp|" + chat + "|" + time + "|" + t)) continue;
                 lastText = t.toString().trim(); lastSender = who.toString().trim();
             }
         } else {
             // גרסאות ישנות: הכותרת "קבוצה: שולח" או "שולח @ קבוצה", הטקסט — ההודעה
             CharSequence t = x.getCharSequence(Notification.EXTRA_TEXT);
-            if (t != null && now - sbn.getPostTime() < 30 * 60_000 && Bridge.firstTime(app, "grp|" + sbn.getPostTime() + "|" + t)) {
+            if (t != null && now - sbn.getPostTime() < 30 * 60_000 && Bridge.firstTime(app, "grp|" + chat + "|" + sbn.getPostTime() + "|" + t)) {
                 lastText = t.toString().trim();
                 String title = titleCs == null ? "" : titleCs.toString();
                 int at = title.indexOf(" @ "), colon = title.indexOf(": ");
@@ -150,7 +154,7 @@ public class WaListener extends NotificationListenerService {
         }
         if (lastText == null || lastText.isEmpty() || looksLikeSystem(lastText)) return;
         Bridge.prefs(app).edit().putLong("seen_grp", now).apply();
-        GroupAlert.show(app, lastSender, lastText);
+        GroupAlert.show(app, "test".equals(slot) ? "בדיקה · " + chat : GroupAlert.group(app), lastSender, lastText);
     }
 
     private static boolean isSmsApp(String pkg) {

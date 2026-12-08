@@ -29,7 +29,6 @@ public class MainActivity extends Activity {
     private EditText fromField;
     private TextView backState;
     private TextView sweepState;
-    private EditText groupField;
     private TextView alertState;
 
     @Override
@@ -41,7 +40,7 @@ public class MainActivity extends Activity {
         col.setPadding(pad, pad, pad, pad);
         col.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
-        col.addView(text("ביקורת – קליטת SMS · גרסה 1.7", 22, true));
+        col.addView(text("ביקורת – קליטת SMS · גרסה 1.8", 22, true));
         col.addView(text("מעבירה למערכת \"ביקורת\" תשובות של תלמידים (SMS, צ'אט RCS ווואטסאפ) — רק בזמן ביקורת פנימית פתוחה. בשאר הזמן שום הודעה לא יוצאת מהטלפון.", 15, false));
 
         col.addView(text("1. הכתובת מ\"ביקורת\" (ניהול ← הודעות SMS ← העתק כתובת):", 15, true));
@@ -95,19 +94,10 @@ public class MainActivity extends Activity {
         col.addView(sweepState);
         col.addView(button("עצירת הקריאה הרציפה", v -> { Bridge.stopSweep(this); refresh(); }));
 
-        col.addView(text("7. קבוצת הוואטסאפ \"איפה הביקורת\": כל הודעה בקבוצה מדליקה את המסך (גם נעול), מהבהבת בחרדל עם משולש אזהרה ומציגה את הטקסט שנשלח. פועל תמיד, גם בלי ביקורת. צריך גישה להתראות (שלב 4).", 15, true));
-        LinearLayout row3 = new LinearLayout(this);
-        groupField = new EditText(this);
-        groupField.setText(GroupAlert.group(this));
-        groupField.setEms(9);
-        row3.addView(groupField);
-        row3.addView(button("שמירת שם הקבוצה", v -> {
-            Bridge.prefs(this).edit().putString("alert_group", groupField.getText().toString().trim()).apply();
-            groupField.setText(GroupAlert.group(this));
-            refresh();
-        }));
-        col.addView(row3);
-        col.addView(text("מספיק שהשם בוואטסאפ מכיל את המילים האלה (\"איפה הביקורת 2\" — גם נתפס).", 13, false));
+        col.addView(text("7. התראה דחופה מצ'אט בוואטסאפ: כל הודעה בצ'אט שנבחר מדליקה את המסך (גם נעול), מהבהבת בחרדל עם משולש אזהרה ומציגה את הטקסט שנשלח. פועל תמיד, גם בלי ביקורת. צריך גישה להתראות (שלב 4).", 15, true));
+        col.addView(text("מקלידים חלק מהשם ובוחרים מהרשימה. ברשימה מופיעים הצ'אטים שהגיעה מהם התראה מאז ההתקנה — צ'אט שלא מופיע: מחכים להודעה ממנו, או שומרים את מה שהוקלד (אז מספיק שהשם מכיל את המילים).", 13, false));
+        col.addView(chatPicker("alert_group", "הצ'אט הראשי:"));
+        col.addView(chatPicker("alert_test", "צ'אט לבדיקה (למשל שיחה פרטית עם חבר — שולחים ממנו הודעה ורואים שזה עובד):"));
         col.addView(button("אישור מסך מלא על מסך נעול", v -> {
             try {
                 if (android.os.Build.VERSION.SDK_INT >= 34)
@@ -147,6 +137,62 @@ public class MainActivity extends Activity {
         refresh();
     }
 
+    /** בחירת צ'אט: מה שנבחר עכשיו, חיפוש, ותוצאות מתוך הצ'אטים שנראו בהתראות */
+    private View chatPicker(final String slot, String label) {
+        final boolean main = "alert_group".equals(slot);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.addView(text(label, 14, true));
+        final TextView now = text("", 15, false);
+        box.addView(now);
+        final Runnable show = () -> {
+            String v = main ? GroupAlert.group(this) : GroupAlert.test(this);
+            now.setText(v.isEmpty() ? "— לא נבחר —" : "✓ " + v + (GroupAlert.exact(this, slot) ? "  (בדיוק הצ'אט הזה)" : "  (כל צ'אט שהשם שלו מכיל את המילים)"));
+        };
+        show.run();
+        final EditText q = new EditText(this);
+        q.setHint("חיפוש צ'אט לפי שם…");
+        q.setSingleLine(true);
+        box.addView(q);
+        final LinearLayout results = new LinearLayout(this);
+        results.setOrientation(LinearLayout.VERTICAL);
+        box.addView(results);
+        final Runnable fill = () -> {
+            results.removeAllViews();
+            String t = q.getText().toString().trim();
+            if (t.isEmpty()) return;
+            java.util.List<String> found = GroupAlert.chats(this, t);
+            if (found.isEmpty()) results.addView(text("לא נמצא צ'אט כזה ברשימה (עוד לא הגיעה ממנו התראה)", 13, false));
+            for (int i = 0; i < found.size() && i < 8; i++) {
+                final String name = found.get(i);
+                Button r = button(name, v -> {
+                    GroupAlert.set(this, slot, name, true);
+                    q.setText(""); show.run(); refresh();
+                });
+                r.setAllCaps(false);
+                results.addView(r);
+            }
+        };
+        q.addTextChangedListener(new android.text.TextWatcher() {
+            public void beforeTextChanged(CharSequence s, int a, int b, int c) {}
+            public void onTextChanged(CharSequence s, int a, int b, int c) {}
+            public void afterTextChanged(android.text.Editable e) { fill.run(); }
+        });
+        LinearLayout row = new LinearLayout(this);
+        row.addView(button("שמירה כפי שהוקלד", v -> {
+            String t = q.getText().toString().trim();
+            if (t.isEmpty()) return;
+            GroupAlert.set(this, slot, t, false);
+            q.setText(""); show.run(); refresh();
+        }));
+        row.addView(button(main ? "חזרה ל\"איפה הביקורת\"" : "ביטול צ'אט הבדיקה", v -> {
+            GroupAlert.set(this, slot, main ? GroupAlert.DEFAULT_GROUP : "", false);
+            show.run(); refresh();
+        }));
+        box.addView(row);
+        return box;
+    }
+
     private void openAppDetails() {
         try { startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName()))); }
         catch (Exception e) { startActivity(new Intent(Settings.ACTION_SETTINGS)); }
@@ -183,7 +229,8 @@ public class MainActivity extends Activity {
             + "\n" + (full ? "✓ מותר מסך מלא על מסך נעול" : "⚠ אין אישור למסך מלא")
             + "\n" + (over ? "✓ מותר להציג מעל אפליקציות אחרות" : "– אין אישור הצגה מעל אפליקציות אחרות")
             + (!full && !over ? "\n⚠ בלי אחד משני האישורים תופיע רק התראה רגילה (צליל ורטט), בלי המסך המהבהב" : "")
-            + "\nהקבוצה: " + GroupAlert.group(this)
+            + "\nהצ'אט הראשי: " + GroupAlert.group(this) + (GroupAlert.exact(this, "alert_group") ? " (מדויק)" : " (מכיל את המילים)")
+            + (GroupAlert.test(this).isEmpty() ? "" : "\nצ'אט לבדיקה: " + GroupAlert.test(this) + (GroupAlert.exact(this, "alert_test") ? " (מדויק)" : " (מכיל את המילים)"))
             + (seenGrp > 0 ? "\nהודעה אחרונה מהקבוצה: " + hm.format(new java.util.Date(seenGrp)) : ""));
         state.setText("בודק…");
         new Thread(() -> {
