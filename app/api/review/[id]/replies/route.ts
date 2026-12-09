@@ -1,5 +1,7 @@
 import { body, handler, HttpError } from '@/lib/http';
+import { after } from 'next/server';
 import { bridgeSeen, resolveReply, reviewReplies } from '@/lib/inbound';
+import { pingWaListen } from '@/lib/waListen';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 30;
@@ -10,6 +12,8 @@ const ALLOWED = ['נוכח', 'בישוב', 'חסר', 'נרשם'];
 /** תשובות ה-SMS שהגיעו בביקורת הזו */
 export const GET = handler<Ctx>(async (_req, _user, { params }) => {
   const id = Number((await params).id);
+  // while the screen is open: WhatsApp replies read straight through the secretariat app's WhatsApp link
+  after(() => pingWaListen(id).catch((e) => console.warn('[wa-listen]', e instanceof Error ? e.message : e)));
   return { replies: await reviewReplies(id), bridge: await bridgeSeen() };
 });
 
