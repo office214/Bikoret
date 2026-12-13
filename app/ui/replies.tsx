@@ -96,8 +96,11 @@ export function BridgeWarn({ rp }: { rp: RepliesState }) {
 }
 
 /** סיכום קטן למעלה: מי סומן לבד מתשובות */
+const RS_ORDER = ['נוכח', 'בישוב', 'חסר', 'נרשם', 'לא ענה'];
+
 export function RepliesBar({ rp, statusOf }: { rp: RepliesState; statusOf: (studentId: string) => string | undefined }) {
   const [open, setOpen] = useState(false);
+  const [only, setOnly] = useState<string | null>(null);   // סינון לפי הסטטוס הנוכחי
   const { applied, kept } = rp;
   if (!applied.length && !kept.length) return null;
   // לפי תלמיד: כל ההודעות שלו יחד, מהראשונה לאחרונה — רואים את ההיסטוריה (למשל "בדרך" ואחר כך "לא אגיע")
@@ -107,7 +110,14 @@ export function RepliesBar({ rp, statusOf }: { rp: RepliesState; statusOf: (stud
     by.set(k, [...(by.get(k) || []), r]);
   }
   const groups = [...by.entries()].map(([key, items]) => ({ key, items, name: items[items.length - 1].student || local(items[0].phone) }))
-    .sort((a, b) => b.items[b.items.length - 1].at.localeCompare(a.items[a.items.length - 1].at));
+    .sort((a, b) => b.items[b.items.length - 1].at.localeCompare(a.items[a.items.length - 1].at))
+    .map((g) => { const last = g.items[g.items.length - 1]; return { ...g, now: (g.items[0].student_id && statusOf(g.items[0].student_id)) || last.parsed || last.prev_status || '' }; });
+  // כמה בכל סטטוס (לפי מה שמסומן עכשיו)
+  const per = new Map<string, number>();
+  groups.forEach((g) => { if (g.now) per.set(g.now, (per.get(g.now) || 0) + 1); });
+  const kinds = [...per.keys()].sort((a, b) => (RS_ORDER.indexOf(a) + 1 || 99) - (RS_ORDER.indexOf(b) + 1 || 99));
+  const sel = only && per.has(only) ? only : null;
+  const shownGroups = sel ? groups.filter((g) => g.now === sel) : groups;
   return (
     <div className="replies">
       <div className="reply done">
@@ -117,11 +127,19 @@ export function RepliesBar({ rp, statusOf }: { rp: RepliesState; statusOf: (stud
           <span className="rs-n">{groups.length} {groups.length === 1 ? 'תלמיד' : 'תלמידים'}</span>
           <svg className="chev" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" style={{ transform: open ? 'rotate(180deg)' : undefined }}><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </button>
+        {open && kinds.length > 1 && (
+          <div className="rs-filter" role="group" aria-label="סינון לפי סטטוס">
+            <button type="button" aria-pressed={!sel} onClick={() => setOnly(null)}><b>{groups.length}</b>הכל</button>
+            {kinds.map((k) => (
+              <button type="button" key={k} aria-pressed={sel === k} onClick={() => setOnly(sel === k ? null : k)}><b>{per.get(k)}</b>{k}</button>
+            ))}
+          </div>
+        )}
         {open && (
           <ul className="sms-cards">
-            {groups.map((g) => {
+            {shownGroups.map((g) => {
               const last = g.items[g.items.length - 1];
-              const now = (g.items[0].student_id && statusOf(g.items[0].student_id)) || last.parsed || last.prev_status;
+              const now = g.now;
               return (
                 <li key={g.key} className="sms-card">
                   <div className="sc-top">

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { api, errMsg, useUi, Warn } from './kit';
-import { SendDot, WaGlyph } from './replies';
+import { SendDot, SmsGlyph, WaGlyph } from './replies';
 import type { ReactNode } from 'react';
 
 /** פותח את וואטסאפ עם ההודעה מוכנה — בוחרים את הקבוצה ולוחצים שלח */
@@ -129,25 +129,31 @@ function atOf(t: string) {
 }
 
 /** "לא ענו": שליחה עכשיו, או בשעה שבוחרים */
-function NoAnswerBody({ count, test, close }: { count: number; test: boolean; close: (v: unknown) => void }) {
+function NoAnswerBody({ count, test, close, onNow }: { count: number; test: boolean; close: (v: unknown) => void; onNow: () => Promise<Mark> }) {
   const [t, setT] = useState(() => hhmm(new Date(Date.now() + 30 * 60_000)));
+  const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState<Mark>(null);
+  const now = async () => { setBusy(true); setOut(await onNow()); };
   return (
     <>
       {test
         ? <p><Warn />מצב בדיקה: תישלח הודעה לדוגמה <b>רק למספר הבדיקה</b> (במקום ל-{count} תלמידים).</p>
         : <p>יישלח ל-<b>{count}</b> תלמידים שמסומנים &quot;לא ענה&quot;, בעברית או באנגלית לפי המסד.</p>}
-      <button type="button" className="btn solid sendb send-go" onClick={() => close('now')}>
-        שליחה עכשיו<span className="send-dots"><SendDot k="sms" /></span>
+      <button type="button" className={'btn solid sendb send-go' + (busy && !out ? ' busy' : '')} disabled={busy} aria-busy={busy && !out} onClick={now}>
+        {!busy ? 'שליחה עכשיו' : !out ? 'שולח…' : out === 'wait' ? 'ממשיך ברקע…' : out === 'ok' ? 'נשלח' : 'לא נשלח'}
+        <span className="send-dots"><span className="sdot sms" aria-hidden="true"><SmsGlyph /><Badge m={out} /></span></span>
       </button>
-      <div className="sched">
-        <span className="sched-t">או לתזמן לשעה:</span>
-        <input type="time" value={t} onChange={(e) => setT(e.target.value)} aria-label="שעת השליחה" />
-        <button type="button" className="btn" disabled={!/^\d{2}:\d{2}$/.test(t)} onClick={() => close({ at: t })}>⏰ תזמון</button>
-      </div>
-      <div className="sched-quick">
-        {[15, 30, 60].map((m) => <button type="button" key={m} onClick={() => setT(hhmm(new Date(Date.now() + m * 60_000)))}>בעוד {m === 60 ? 'שעה' : `${m} דק׳`}</button>)}
-      </div>
-      <p className="sub">בשעה שנבחרה ההודעה תצא לבד (גם כשהאפליקציה סגורה) — למי שעדיין &quot;לא ענה&quot; באותו רגע.</p>
+      <fieldset className="sched-box" disabled={busy}>
+        <div className="or-sep"><span>או בשעה מסוימת</span></div>
+        <div className="sched">
+          <input type="time" value={t} onChange={(e) => setT(e.target.value)} aria-label="שעת השליחה" />
+          <button type="button" className="btn" disabled={!/^\d{2}:\d{2}$/.test(t)} onClick={() => close({ at: t })}>⏰ תזמון</button>
+        </div>
+        <div className="sched-quick">
+          {[15, 30, 60].map((m) => <button type="button" key={m} onClick={() => setT(hhmm(new Date(Date.now() + m * 60_000)))}>בעוד {m === 60 ? 'שעה' : `${m} דק׳`}</button>)}
+        </div>
+        <p className="sub sched-note">ההודעה תצא לבד בשעה שנבחרה (גם כשהאפליקציה סגורה) — למי שעדיין &quot;לא ענה&quot; באותו רגע.</p>
+      </fieldset>
     </>
   );
 }
@@ -221,7 +227,17 @@ export function useSms(rv: ReviewState) {
 
     if (!count) { toast('אין תלמידים שמסומנים "לא ענה"'); return; }
     if (kind === 'noanswer') {
-      const choice = await dialog({ title: 'SMS למי שלא ענה', ok: false, cancel: 'ביטול', body: (close) => <NoAnswerBody count={count} test={rv.smsTest} close={close} /> });
+      // "שליחה עכשיו": החלון נשאר כמה רגעים והאייקון "נושם" עד שה-SMS יוצא, ואז ✓ — ואחר כך הדוח
+      let smsP: Promise<SmsRes> | null = null;
+      const choice = await dialog({ title: 'SMS למי שלא ענה', ok: false, cancel: 'ביטול', body: (close) => <NoAnswerBody count={count} test={rv.smsTest} close={close} onNow={async () => {
+        const p = rv.waitSaved().then(() => api<SmsRes>(`/api/review/${id}/sms`, { body: { kind, force: false } }));
+        smsP = p; p.catch(() => {});
+        const [m] = await Promise.all([Promise.race([p.then(() => 'ok' as const, () => 'no' as const), sleep(2800).then(() => 'wait' as const)]), sleep(1300)]);
+        setTimeout(() => close('now'), 800);
+        return m;
+      }} /> });
+      const running = smsP as Promise<SmsRes> | null;
+      if (running) return send(false, running);     // נשלח כבר (גם אם החלון נסגר באמצע) — מגיע לדוח
       if (!choice) return;
       if (typeof choice === 'object' && choice && 'at' in choice) {
         const t = String((choice as { at: string }).at);
