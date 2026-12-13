@@ -167,7 +167,7 @@ export function ScheduledChip({ rv }: { rv: ReviewState }) {
   );
 }
 
-type SmsRes = { target: number; sent: number; missing: string[]; errors: string[]; test?: { phone: string; messages: number }; groupText: string };
+type SmsRes = { answered?: number; target: number; sent: number; missing: string[]; errors: string[]; test?: { phone: string; messages: number }; groupText: string };
 
 export function useSms(rv: ReviewState) {
   const { dialog, toast } = useUi();
@@ -258,6 +258,7 @@ export function useSms(rv: ReviewState) {
                 <tr><td>נשלחו</td><td className="num">{r.sent}</td></tr>
                 <tr><td>ללא מספר נייד</td><td className="num">{r.missing.length}</td></tr>
                 <tr><td>שגיאות</td><td className="num">{r.errors.length}</td></tr>
+                {!!r.answered && <tr><td>ענו ומחכים לאישור שלך — לא נשלח להם</td><td className="num">{r.answered}</td></tr>}
               </tbody></table></div>
               {r.missing.length > 0 && <p className="sub">ללא מספר: {r.missing.join(' · ')}</p>}
               {r.errors.length > 0 && <p className="sub">{r.errors.join(' | ')}</p>}

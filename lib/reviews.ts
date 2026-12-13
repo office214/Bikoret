@@ -325,15 +325,20 @@ export async function sendReviewSms(reviewId: number, kind: SmsKind, force: bool
     and created_at > now() - interval '3 minutes' order by created_at desc limit 1`;
   if (recent && !force) throw new HttpError(409, 'הודעה זו כבר נשלחה לפני פחות מ-3 דקות', { recent: recent.created_at });
 
+  // הרשימה נבנית ברגע השליחה (גם בשליחה מתוזמנת): רק מי שעדיין "לא ענה" עכשיו. מי שכבר שלח תשובה בביקורת הזו —
+  // גם תשובה לא ברורה שעוד ממתינה לאישור — לא מקבל "לא ענית".
+  const replied = () => sql`exists (select 1 from sms_inbox i where i.review_id = ${reviewId} and i.student_id = entries.student_id and i.result not in ('duplicate', 'outside'))`;
+  const [{ answered }] = await sql`select count(*)::int as answered from entries where review_id = ${reviewId} and status = ${NO_ANSWER} and ${replied()}`;
   const targets = await sql`
     select student_id, last_name, first_name, phone, lang from entries
     where review_id = ${reviewId} and (status = ${NO_ANSWER} or (${review.type.startsWith('חיצונית')} and status = 'חסר'))
+      and not ${replied()}
     order by last_name, first_name`;
   // נוסח לקבוצת הוואטסאפ של הישיבה (עברית), נשלח ידנית מהטלפון
   // כמה ימים עברו מאז הביקורת (שעון ישראל) — להודעת "לא ענו" שנשלחת למחרת
   const [{ ago }] = await sql`select ((now() at time zone 'Asia/Jerusalem')::date - (${review.created_at}::timestamptz at time zone 'Asia/Jerusalem')::date)::int as ago`;
   const groupText = smsText(kind, 'HE', review.type, review.time, false, ago, review.date_heb);
-  if (!targets.length) return { target: 0, sent: 0, missing: [], errors: [], groupText };
+  if (!targets.length) return { target: 0, sent: 0, missing: [], errors: [], groupText, answered };
 
   const settings = await smsSettings();
   const label = kind === 'start' ? 'סמס התחלה' : 'סמס לא ענו';
@@ -374,7 +379,7 @@ export async function sendReviewSms(reviewId: number, kind: SmsKind, force: bool
       }
     }
     await audit(user, 'sms-test', { reviewId, kind, messages: sentTest, errors: errors.length });
-    return { target: targets.length, sent: 0, missing, errors, test: { phone: testPhone, messages: sentTest }, groupText };
+    return { target: targets.length, sent: 0, missing, errors, test: { phone: testPhone, messages: sentTest }, groupText, answered };
   }
 
   await adminReport(`↖️ מתחיל ${label} | יעד: ${targets.length}`);
@@ -397,7 +402,7 @@ export async function sendReviewSms(reviewId: number, kind: SmsKind, force: bool
   await adminReport(`${kind === 'start' ? '🟢' : '🔴'} דוח ${label}:\nנשלחו: ${sent}\nדולגו (חסר טלפון): ${missing.length}\n` +
     (errors.length ? `\nשגיאות:\n- ${errors.join('\n- ')}` : '\nללא שגיאות ✅'));
   await audit(user, 'sms', { reviewId, kind, sent, missing: missing.length, errors: errors.length });
-  return { target: targets.length, sent, missing, errors, groupText };
+  return { target: targets.length, sent, missing, errors, groupText, answered };
 }
 
 /* ---------- תוצאות ---------- */
