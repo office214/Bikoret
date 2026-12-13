@@ -1215,3 +1215,40 @@ section.fresh > .letter { animation: letter-in .3s ease-out; overflow: hidden; }
 /* טלפון הקליטה שותק */
 .bridge-warn { margin: 10px 0 0; padding: 10px 14px; border-radius: 14px; background: color-mix(in srgb, #D4A017 16%, var(--surface)); border: 1px solid color-mix(in srgb, #D4A017 55%, transparent); display: flex; flex-direction: column; gap: 2px; font-size: .9em; }
 .bridge-warn span { color: var(--muted); }
+
+/* יומן בקשות – שורה לכל בקשה, פירוט נפתח מתחת */
+.rlog { display: grid; gap: 6px; }
+.rlog-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.rlog-filter { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.rlog-filter button { border: 0; background: none; font: inherit; font-size: .82em; padding: 3px 12px; border-radius: 999px; cursor: pointer; color: var(--muted); }
+.rlog-filter button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.1); }
+.rlog-err { background: var(--warn-bg); color: var(--warn); padding: 8px 12px; border-radius: 8px; cursor: pointer; margin: 0; font-size: .88em; }
+.rlog-day h3 { margin: 12px 4px 6px; font-size: .78em; color: var(--muted); font-weight: 600; }
+.rlog-day ul { list-style: none; margin: 0; padding: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.rlog-row + .rlog-row { border-top: 1px solid var(--line); }
+.rlog-line { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px 12px; border: 0; background: none; font: inherit; text-align: start; color: inherit; cursor: pointer; min-height: 42px; }
+.rlog-line:disabled { cursor: default; color: inherit; opacity: 1; }
+.rlog-line:not(:disabled):hover { background: var(--surface-2); }
+.rlog-time { flex: none; width: 40px; font-size: .74em; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rlog-bulb { flex: none; font-size: .85em; }
+.rlog-text { flex: 1; min-width: 0; font-size: .88em; line-height: 1.35; }
+.rlog-pill { flex: none; font-size: .68em; font-weight: 700; padding: 2px 9px; border-radius: 999px; white-space: nowrap; }
+.rlog-pill.t-green { background: color-mix(in srgb, #137333 14%, transparent); color: #137333; }
+.rlog-pill.t-yellow { background: color-mix(in srgb, #b07a00 16%, transparent); color: #8a5a00; }
+.rlog-pill.t-blue { background: color-mix(in srgb, #2f6fae 15%, transparent); color: #2f6fae; }
+.rlog-pill.t-orange { background: color-mix(in srgb, #c2621e 15%, transparent); color: #b3541e; }
+.rlog-pill.t-red { background: var(--warn-bg); color: var(--warn); }
+.rlog-pill.t-grey { background: var(--surface-2); color: var(--muted); }
+.rlog-pill.t-purple { background: color-mix(in srgb, #7c3aed 14%, transparent); color: #6d28d9; }
+:root[data-theme="dark"] .rlog-pill { filter: brightness(1.6); }
+.rlog-chev { flex: none; width: 16px; display: inline-flex; color: var(--muted); transition: transform .3s cubic-bezier(.22,.9,.28,1); }
+.rlog-row.open .rlog-chev { transform: rotate(180deg); }
+.rlog-row.sug .rlog-line { background: color-mix(in srgb, #7c3aed 6%, transparent); }
+.rlog-more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .38s cubic-bezier(.22,.9,.28,1), opacity .28s ease; }
+.rlog-row.open .rlog-more { grid-template-rows: 1fr; opacity: 1; }
+.rlog-more-in { overflow: hidden; min-height: 0; }
+.rlog-more-body { padding: 0 62px 12px 14px; font-size: .84em; }
+.rlog-more-body p { margin: 0 0 8px; white-space: pre-line; }
+.rlog-ask { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 560px) { .rlog-more-body { padding: 0 14px 12px; } }
+@media (prefers-reduced-motion: reduce) { .rlog-more, .rlog-chev { transition: none; } }

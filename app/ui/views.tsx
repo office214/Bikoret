@@ -8,6 +8,8 @@ import { SendDot } from './replies';
 import { COUNT_OPTIONS, isLandscape, parseCount, PrintReport, REPORTS, type PrintCount, type PrintData } from './printReport';
 import { PushToggle } from './push';
 import { ADMIN_PUSH } from './requests';
+import { RequestsLog } from './requestsLog';
+import reqLog from '@/requests-log.json';
 
 type HistRow = {
   id: number; number: number; session: string; type: string; date_heb: string; time: string; total: number; present: number;
@@ -348,6 +350,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
     { key: 'sms', title: 'הודעות SMS', admin: true, sub: !st ? '…' : st.sms.testPhone ? `מצב בדיקה פעיל — רק ל-${st.sms.testPhone}` : st.sms.ready ? `מוגדר (${st.sms.username})` : 'עדיין לא מוגדר', warn: !!st && (!st.sms.ready || !!st.sms.testPhone) },
     { key: 'rosh', title: 'מסך ראש הישיבה', admin: true, sub: 'קישור קבוע, התראות, וואטסאפ ובקשות לביקורת' },
     { key: 'db', title: 'מסד התלמידים והיסטוריה', admin: true, sub: !st ? '…' : [st.sheetsEmail ? 'מחובר' : 'לא מחובר', st.reviews.gaps?.length ? `חסרים מספרים ברצף` : `רצף תקין עד #${st.reviews.last_number ?? '—'}`].join(' · '), warn: !!st && (!st.sheetsEmail || !!st.reviews.gaps?.length) },
+    { key: 'log', title: 'יומן בקשות לשינויים', admin: true, sub: (() => { const n = (reqLog as { status: string }[]).filter((x) => ['waiting', 'open', 'partial', 'failed', 'suggest'].includes(x.status)).length; return `${reqLog.length} בקשות${n ? ` · ${n} פתוחות` : ''}`; })() },
     { key: 'passwords', title: 'סיסמאות', admin: true, sub: !st ? '…' : st.passwords.user && st.passwords.admin ? 'סיסמת כניסה וסיסמת מנהל מוגדרות' : 'חסרה סיסמה', warn: !!st && !(st.passwords.user && st.passwords.admin) },
   ];
   const cur = items.find((i) => i.key === section);
@@ -402,6 +405,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
       )}
       {user.admin && st && section === 'db' && <div className="card"><DbSection st={st} reload={reloadAll} /></div>}
       {user.admin && st && section === 'passwords' && <div className="card"><Passwords st={st} reload={reloadAll} /></div>}
+      {user.admin && section === 'log' && <div className="card"><p className="sub">כל מה שביקשת לשנות באפליקציה – שורה לכל בקשה, ואיפה היא עומדת. שורה עם חץ נפתחת לפירוט.</p><RequestsLog /></div>}
     </>
   );
 
@@ -422,7 +426,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
   );
 }
 
-type AdminSection = 'review' | 'sms' | 'rosh' | 'db' | 'passwords';
+type AdminSection = 'review' | 'sms' | 'rosh' | 'db' | 'log' | 'passwords';
 
 const Line = ({ ok, children }: { ok: boolean; children: React.ReactNode }) => (
   <div className="okline"><span className={'dot ' + (ok ? 'on' : 'off')} aria-hidden="true" /><span>{ok ? '✓' : '⚠'} {children}</span></div>

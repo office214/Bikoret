@@ -12,3 +12,16 @@
 - **דף יציאות → "נרשם".** הרישומים נמצאים באפליקציית המזכירות (office214/mazkirut, lib/exits.js). בפתיחת ביקורת וכל דקה
   `syncExits` (lib/exitsSync.ts) שואל `${MAZKIRUT_URL}/api/exits/out` (כותרת x-exits-key = EXITS_API_KEY) ומסמן "נרשם" (updated_by 'דף יציאות')
   רק מי שעדיין בסטטוס ההתחלתי ולא סומן ידנית; יציאה שבוטלה מחזירה לסטטוס ההתחלתי. בשני סוגי הביקורת. בלי משתני הסביבה — לא עושה כלום.
+
+## Requests log — requests-log.json (keep it with every change)
+The admin screen shows requests-log.json (repo root) as "יומן בקשות": the user reads it to see what he asked for and where each request stands. It is documentation only.
+- Every change request from the user (in chat, or through the floating Claude button) gets an entry, committed together with the change. A message with several requests → one entry for each.
+- Entry: `{ "at": "YYYY-MM-DD HH:MM", "status": "...", "text": "...", "more": "..." }` – newest first.
+  - `at`: Israel time, when he asked.
+  - `text`: one short Hebrew line – what was asked (not how it was done).
+  - `more` (only for complex items): a few Hebrew lines – what was done, caveats, what is left for him.
+  - No personal data (ת"ז, students' phones, addresses).
+- `status`: `done` · `waiting` (needs him: an answer, a test, a setup) · `open` (not done yet) · `partial` · `failed` (why, in `more`) · `dropped` · `suggest`.
+- When a later step settles an earlier entry (a test passed, a setup was made, a fix replaced it), update that entry's status. Otherwise don't rewrite old entries.
+- A request that touches several of the Yeshiva Gedola apps (mazkirut, milgana, bikoret) gets an entry in each one's log.
+- Suggestions: `"status": "suggest"` plus a unique `"id"` (e.g. `"s-2026-12-14-mazkirut-1"`). The screen offers אישור / לא; an approved one reaches Claude through the floating-button routine with its id – do it, then set that entry to `done` (or `failed` with the reason).
