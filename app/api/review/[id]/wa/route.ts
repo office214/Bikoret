@@ -34,19 +34,19 @@ export const POST = handler<Ctx>(async (req, user, { params }) => {
     const g = await waGroup();
     if (!g) throw new HttpError(409, 'עוד לא נבחרה קבוצת וואטסאפ (ניהול ← מסך ראש הישיבה)');
     const text = smsText('start', 'HE', r.type, r.time, false);
-    // נשלח ברקע: המסך לא מחכה. אם נכשל — התראה לטלפון של המזכירות
-    after(async () => {
-      try {
-        if (testPhone) await relaySend({ phone: testPhone }, testNote(`הקבוצה "${g.name}"`) + text, 'ביקורת – בדיקה');
-        else await relaySend({ group: g.id }, text, `ביקורת – ${g.name}`);
-        await audit(user.email, testPhone ? 'wa-group-test' : 'wa-group-sent', { reviewId: id, group: g.name });
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        await audit(user.email, 'wa-group-failed', { reviewId: id, group: g.name, error: msg });
-        await trySendPush('admin', { title: 'ההודעה לקבוצת הוואטסאפ לא נשלחה', body: `${msg}\nאפשר לשלוח ידנית מהאפליקציה`, url: '/', tag: `wa-group-${id}` });
-      }
-    });
-    return { ok: true, queued: true, group: g.name, test: testPhone || undefined };
+    // התשובה חוזרת רק כשההודעה באמת יצאה (או נכשלה) — המסך מחכה כמה שניות ואז ממשיך ברקע ומציג ✓ כשהיא יוצאת.
+    // אם נכשל — גם התראה לטלפון של המזכירות (למקרה שהמסך כבר נסגר)
+    try {
+      if (testPhone) await relaySend({ phone: testPhone }, testNote(`הקבוצה "${g.name}"`) + text, 'ביקורת – בדיקה');
+      else await relaySend({ group: g.id }, text, `ביקורת – ${g.name}`);
+      await audit(user.email, testPhone ? 'wa-group-test' : 'wa-group-sent', { reviewId: id, group: g.name });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      await audit(user.email, 'wa-group-failed', { reviewId: id, group: g.name, error: msg });
+      after(() => trySendPush('admin', { title: 'ההודעה לקבוצת הוואטסאפ לא נשלחה', body: `${msg}\nאפשר לשלוח ידנית מהאפליקציה`, url: '/', tag: `wa-group-${id}` }));
+      throw new HttpError(502, msg);
+    }
+    return { ok: true, sent: true, group: g.name, test: testPhone || undefined };
   }
 
   if (r.status !== 'closed') throw new HttpError(409, 'הביקורת עוד לא נסגרה');

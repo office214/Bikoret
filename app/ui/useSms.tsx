@@ -30,7 +30,7 @@ export function GroupWa({ reviewId, text, close, className = 'btn sendb wa', lab
     setState('busy');
     try {
       await api(`/api/review/${reviewId}/wa`, { body: { kind: 'group' } });
-      setState('sent'); toast(cfg!.test ? `מצב בדיקה: נשלח ברקע רק למספר הבדיקה ${cfg!.test}` : `בדרך לקבוצה "${cfg!.group}" (נשלח ברקע)`);
+      setState('sent'); toast(<WaWent>{cfg!.test ? `מצב בדיקה: נשלח רק למספר הבדיקה ${cfg!.test}` : `נשלח לקבוצה "${cfg!.group}"`}</WaWent>);
     } catch (e) {
       setState('failed');
       toast(`${errMsg(e)} — אפשר לשלוח ידנית`, { label: 'פתיחה ב-WhatsApp', run: () => openWhatsApp(text, cfg?.test) });
