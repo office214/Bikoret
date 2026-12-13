@@ -4,7 +4,7 @@ import { UpdateBar, useUpdate } from './update';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, AsyncButton, columnOf, errMsg, Icon, ISHPUZ, MILUIM, NO_ANSWER, PRESENT_SUBS, WEDDING, STATUSES, UiProvider, useUi, Warn, type Status } from './kit';
 import { AdminView, HistoryView, PrintView } from './views';
-import { useSms } from './useSms';
+import { useSms, ScheduledChip } from './useSms';
 import { typeLabel } from './kit';
 import { LockGate } from './lock';
 import { useSoftOverscroll } from './overscroll';
@@ -46,6 +46,7 @@ function useReview() {
   entriesRef.current = entries;
   const [loaded, setLoaded] = useState(false);
   const [smsTest, setSmsTest] = useState(false);
+  const [smsAt, setSmsAt] = useState<string | null>(null);   // SMS ל"לא ענו" שמתוזמן לשעה הזו
   const [session, setSession] = useState('');
   const [groupText, setGroupText] = useState('');
   const [hamal, setHamal] = useState<ReadonlyMap<string, HamalCall>>(new Map());
@@ -62,8 +63,9 @@ function useReview() {
 
   const load = useCallback(async (full = false) => {
     const q = !full && since.current && reviewId.current ? `?since=${encodeURIComponent(since.current)}` : '';
-    const r = await api<{ review: Review | null; entries: Entry[]; full: boolean; now: string; smsTest: boolean; session: string; groupText?: string; hamal?: HamalCall[] }>(`/api/review${q}`);
+    const r = await api<{ review: Review | null; entries: Entry[]; full: boolean; now: string; smsTest: boolean; session: string; groupText?: string; hamal?: HamalCall[]; smsAt?: string | null }>(`/api/review${q}`);
     since.current = r.now;
+    setSmsAt(r.smsAt || null);
     setSmsTest(r.smsTest);
     setSession(r.session);
     setGroupText(r.groupText || '');
@@ -212,7 +214,7 @@ function useReview() {
   /** סימון שעוד לא נשמר — אז לא מרעננים לגרסה חדשה */
   const unsaved = useCallback(() => !!(pending.current.size || inflight.current || noteSaving.current), []);
 
-  return { review, entries, loaded, sync, smsTest, session, groupText, hamal, mark, markAll, setNote, reload: () => load(true), waitSaved, unsaved, incoming, incomingFrom: incomingFrom.current };
+  return { review, entries, loaded, sync, smsTest, smsAt, session, groupText, hamal, mark, markAll, setNote, reload: () => load(true), waitSaved, unsaved, incoming, incomingFrom: incomingFrom.current };
 }
 export type ReviewState = ReturnType<typeof useReview>;
 
@@ -789,12 +791,13 @@ function memoRow<T extends { e: Entry; cols?: readonly Status[]; call?: HamalCal
 
 function NoAnswerButton({ rv, count }: { rv: ReviewState; count: number }) {
   const sms = useSms(rv);
-  return (
+  return (<>
+    <ScheduledChip rv={rv} />
     <AsyncButton className="btn sendb" busyText="שולח…" disabled={!count} onClick={() => sms('noanswer', count)}
       aria-label={`שליחת SMS ל-${count} תלמידים שלא ענו`}>
       <SendDot k="sms" /> ללא ענו ({count})
     </AsyncButton>
-  );
+  </>);
 }
 
 /* ---------- מסך הבית: בחירת סוג ביקורת ---------- */

@@ -164,6 +164,16 @@ create table if not exists hamal_calls (
   primary key (review_id, student_id)
 );
 update hamal_calls set state = 'cant' where state in ('bishuv', 'away');
+-- SMS ל"לא ענו" בשעה שנבחרה (אחד לכל ביקורת; נשלח פעם אחת — done_at מתעדכן לפני השליחה)
+create table if not exists sms_schedule (
+  review_id  integer primary key references reviews(id) on delete cascade,
+  kind       text not null default 'noanswer',
+  at         timestamptz not null,
+  by_user    text not null,
+  created_at timestamptz not null default now(),
+  done_at    timestamptz,
+  result     text
+);
 create table if not exists hamal_tries (ip text not null, at timestamptz not null default now(), ok boolean not null);
 
 create table if not exists audit_log (

@@ -8,6 +8,7 @@ type Rec = { stop: () => void; start: () => void; lang: string; continuous: bool
   onresult: ((e: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null; onend: (() => void) | null; onerror: ((e: { error: string }) => void) | null };
 
 const ORANGE = '#C96442';
+const CLAUDE = '#D97757';   // the orange of Claude's icon
 const card: React.CSSProperties = { position: 'fixed', zIndex: 95, left: 14, bottom: 'calc(70px + env(safe-area-inset-bottom))', width: 'min(360px, calc(100vw - 28px))',
   background: '#fff', color: '#1d2420', borderRadius: 18, boxShadow: '0 18px 48px -12px rgba(20,30,25,.45), 0 0 0 1px rgba(20,30,25,.06)', padding: 14, direction: 'rtl',
   fontFamily: 'inherit', fontSize: 15, animation: 'ce-in .18s cubic-bezier(.2,.9,.3,1) both' };
@@ -16,9 +17,9 @@ const field: React.CSSProperties = { width: '100%', boxSizing: 'border-box', bor
 
 /** a plain sparkle, drawn here */
 const Spark = ({ size = 22 }: { size?: number }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <path d="M12 2.5c.5 4.6 2.6 7 7.6 7.6-5 .6-7.1 3-7.6 7.6-.5-4.6-2.6-7-7.6-7.6 5-.6 7.1-3 7.6-7.6Z" />
-    <path d="M19 15.5c.25 2 1.1 2.9 3 3.1-1.9.25-2.75 1.1-3 3.1-.25-2-1.1-2.85-3-3.1 1.9-.2 2.75-1.1 3-3.1Z" opacity=".75" />
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <path d="M12.0 9.8L12.0 1.8M13.0 10.0L15.9 4.3M13.9 10.8L21.0 6.4M14.2 11.9L20.2 11.7M13.9 13.0L20.8 16.7M13.0 13.9L16.2 19.9M12.0 14.2L12.0 22.4M11.0 13.9L8.1 19.4M10.1 13.1L2.8 17.3M9.8 12.0L3.2 12.0M10.1 10.9L3.5 7.1M10.9 10.1L7.7 4.6" stroke={CLAUDE} strokeWidth="2.5" strokeLinecap="round" />
+    <circle cx="12" cy="12" r="2.6" fill={CLAUDE} />
   </svg>
 );
 const Mic = ({ on }: { on: boolean }) => (
@@ -104,9 +105,9 @@ export default function ClaudeEdit({ endpoint = '/api/claude-edit', only, above 
         @keyframes ce-pulse{0%,100%{box-shadow:0 0 0 0 rgba(201,100,66,.45)}50%{box-shadow:0 0 0 8px rgba(201,100,66,0)}}
         .ce-fab{transition:transform .15s}.ce-fab:active{transform:scale(.92)}@media print{.ce-fab,.ce-card{display:none!important}}`}</style>
       {open && (
-        <div className="ce-card" style={{ ...card, bottom: lift ? lift + 66 : card.bottom }} role="dialog" aria-label="תיקון באפליקציה">
+        <div className="ce-card" style={{ ...card, bottom: lift ? lift + 10 : card.bottom }} role="dialog" aria-label="תיקון באפליקציה">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-            <span style={{ color: ORANGE, display: 'flex' }}><Spark size={20} /></span>
+            <span style={{ display: 'flex' }}><Spark size={20} /></span>
             <b style={{ flex: 1 }}>מה לתקן כאן?</b>
             <button type="button" onClick={() => setOpen(false)} aria-label="סגירה" style={{ ...btn, padding: '4px 8px', background: 'transparent', color: '#7a827d', fontSize: 18 }}>✕</button>
           </div>
@@ -144,9 +145,9 @@ export default function ClaudeEdit({ endpoint = '/api/claude-edit', only, above 
         </div>
       )}
       <button type="button" className="ce-fab" onClick={() => setOpen((o) => !o)} aria-label="תיקון באפליקציה עם Claude" title="תיקון באפליקציה עם Claude"
-        style={{ position: 'fixed', zIndex: 95, left: 14, bottom: lift ? lift + 10 : 'calc(14px + env(safe-area-inset-bottom))', width: 44, height: 44, borderRadius: '50%', border: 0, display: 'grid', placeItems: 'center',
-          background: ORANGE, color: '#fff', boxShadow: '0 8px 22px -8px rgba(120,50,25,.6)', cursor: 'pointer', opacity: open ? 1 : 0.92 }}>
-        <Spark />
+        style={{ position: 'fixed', zIndex: 95, left: lift ? 4 : 12, bottom: lift ? lift - 34 : 'calc(12px + env(safe-area-inset-bottom))', width: lift ? 28 : 38, height: lift ? 28 : 38, borderRadius: '50%', border: 0, display: 'grid', placeItems: 'center',
+          background: '#fff', color: CLAUDE, boxShadow: '0 6px 18px -6px rgba(20,30,40,.28), 0 2px 5px rgba(20,30,40,.08), 0 0 0 1px rgba(20,30,40,.05)', cursor: 'pointer' }}>
+        <Spark size={lift ? 18 : 22} />
       </button>
     </>
   );

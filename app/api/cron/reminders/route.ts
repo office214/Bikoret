@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import { sendDueReminders } from '@/lib/requests';
+import { runDueSms } from '@/lib/smsSchedule';
 
 export const dynamic = 'force-dynamic';
+export const maxDuration = 60;
 
 /*
  * בדיקה תקופתית של תזכורות (נקראת מבחוץ כל כמה דקות, וגם בכל טעינה של האפליקציה).
@@ -9,7 +11,8 @@ export const dynamic = 'force-dynamic';
  */
 export async function GET() {
   try {
-    return NextResponse.json({ sent: await sendDueReminders(true) }, { headers: { 'Cache-Control': 'no-store' } });
+    const sms = await runDueSms(true).catch((e) => { console.error('[sms-schedule]', e); return 0; });
+    return NextResponse.json({ sent: await sendDueReminders(true), sms }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: 'שגיאה' }, { status: 500 });

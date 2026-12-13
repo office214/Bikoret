@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, AsyncButton, errMsg, NO_ANSWER, pctText, Result, STATUSES, TYPES, typeLabel, useUi, Warn } from './kit';
 import type { ReviewState } from './App';
-import { GroupWa, useSms } from './useSms';
+import { GroupWa, useSms, ScheduledChip } from './useSms';
 import { SendDot } from './replies';
 import { COUNT_OPTIONS, isLandscape, parseCount, PrintReport, REPORTS, type PrintCount, type PrintData } from './printReport';
 import { PushToggle } from './push';
@@ -370,7 +370,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
             <p className="sub">נשלח רק למי שמסומן &quot;לא ענה&quot; ({counts[NO_ANSWER]}).</p>
             <div className="actions">
               <AsyncButton className="btn sendb solid" busyText="שולח…" onClick={() => sms('start', counts[NO_ANSWER])}><SendDot k="sms" />סמס התחלה</AsyncButton>
-              <AsyncButton className="btn sendb" busyText="שולח…" onClick={() => sms('noanswer', counts[NO_ANSWER])}><SendDot k="sms" />סמס לא ענו</AsyncButton>
+              <AsyncButton className="btn sendb" busyText="שולח…" onClick={() => sms('noanswer', counts[NO_ANSWER])}><SendDot k="sms" />סמס לא ענו</AsyncButton><ScheduledChip rv={rv} />
               <GroupWa reviewId={r.id} text={rv.groupText} />
             </div>
           </div>

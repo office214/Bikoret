@@ -73,9 +73,9 @@ export function Icon({ name, size }: { name: keyof typeof paths | string; size?:
 
 /* ---------- הודעה קופצת + דיאלוג ---------- */
 
-type ToastState = { msg: string; action?: { label: string; run: () => void } } | null;
+type ToastState = { msg: ReactNode; action?: { label: string; run: () => void } } | null;
 type DialogOpts = { title: string; body: ReactNode | ((close: (v: unknown) => void) => ReactNode); ok?: string | false; cancel?: string | false; onOk?: () => unknown };
-type UiCtx = { toast: (msg: string, action?: { label: string; run: () => void }) => void; dialog: (o: DialogOpts) => Promise<unknown> };
+type UiCtx = { toast: (msg: ReactNode, action?: { label: string; run: () => void }) => void; dialog: (o: DialogOpts) => Promise<unknown> };
 
 const Ctx = createContext<UiCtx>(null as never);
 export const useUi = () => useContext(Ctx);
@@ -86,7 +86,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [dlg, setDlg] = useState<(DialogOpts & { resolve: (v: unknown) => void }) | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
 
-  const showToast = useCallback((msg: string, action?: { label: string; run: () => void }) => {
+  const showToast = useCallback((msg: ReactNode, action?: { label: string; run: () => void }) => {
     setToast({ msg, action });
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setToast(null), action ? 6000 : 4000);

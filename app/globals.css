@@ -1252,3 +1252,23 @@ section.fresh > .letter { animation: letter-in .3s ease-out; overflow: hidden; }
 .rlog-ask { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 @media (max-width: 560px) { .rlog-more-body { padding: 0 14px 12px; } }
 @media (prefers-reduced-motion: reduce) { .rlog-more, .rlog-chev { transition: none; } }
+
+/* שליחה: האייקונים "נושמים" עד שיוצא, ואז ✓ קטן (כמו בשירותי המזכירות) */
+@keyframes sd-breathe { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.28); } }
+.checklist.busy .ic, .send-go.busy .sdot { animation: sd-breathe .9s ease-in-out infinite; }
+.checklist .ic, .wa-went .sdot { position: relative; }
+.sd-badge { position: absolute; bottom: -5px; inset-inline-start: -5px; width: 14px; height: 14px; border-radius: 50%; display: grid; place-items: center;
+  font-size: 9px; font-weight: 900; line-height: 1; color: #fff; box-shadow: 0 0 0 1.5px #fff; animation: done-pop .25s cubic-bezier(.2,1.4,.4,1) both; }
+.sd-badge.ok { background: #1E8E3E; }
+.sd-badge.no { background: #C5221F; }
+.wa-went { display: inline-flex; align-items: center; gap: 10px; }
+.wa-went .sdot { width: 24px; height: 24px; }
+
+/* "לא ענו": תזמון לשעה */
+.sched { display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.sched-t { font-weight: 700; }
+.sched input[type="time"] { height: 42px; padding: 0 10px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: 1.05em; direction: ltr; }
+.sched-quick { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.sched-quick button { border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 5px 12px; font: inherit; font-size: .85em; cursor: pointer; }
+.sched-chip { border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 10%, var(--surface)); color: var(--text);
+  border-radius: 999px; padding: 0 10px; height: 36px; font: inherit; font-weight: 700; font-size: .85em; cursor: pointer; white-space: nowrap; flex: none; }

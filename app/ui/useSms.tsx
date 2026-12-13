@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { api, errMsg, useUi, Warn } from './kit';
 import { SendDot, WaGlyph } from './replies';
+import type { ReactNode } from 'react';
 
 /** פותח את וואטסאפ עם ההודעה מוכנה — בוחרים את הקבוצה ולוחצים שלח */
 export function openWhatsApp(text: string, phone?: string | null) {
@@ -49,9 +50,13 @@ import type { ReviewState } from './App';
 /* ---------- בורר "לאן לשלוח" — כמו בשירותי המזכירות: עיגול סימון, אריח אייקון, שם ---------- */
 
 /** אריח האייקון (26px) — וואטסאפ ירוק, SMS סגול */
-function WayIcon({ k }: { k: 'wa' | 'sms' }) {
+type Mark = 'ok' | 'no' | 'wait' | null;
+function Badge({ m }: { m: Mark }) {
+  return m && m !== 'wait' ? <span className={'sd-badge ' + m}>{m === 'ok' ? '✓' : '✕'}</span> : null;
+}
+function WayIcon({ k, mark = null }: { k: 'wa' | 'sms'; mark?: Mark }) {
   return (
-    <span className={'ic ' + k} aria-hidden="true">
+    <span className={'ic ' + k} aria-hidden="true"><Badge m={mark} />
       {k === 'wa' ? <WaGlyph size={16} /> : (
         <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
           <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /><path d="M7 11h10" /><path d="M7 15h6" /><path d="M7 7h8" />
@@ -76,33 +81,93 @@ function CheckRow({ on, disabled, onToggle, icon, label, sub }: { on: boolean; d
  * פתיחת ביקורת: כפתור שליחה אחד (כמו בשירותי המזכירות) — SMS לתלמידים ו/או הודעה לקבוצת הוואטסאפ.
  * שתי האפשרויות מסומנות; אפשר לבטל אחת. הבחירה נכתבת ל-pick, ו"שליחה" סוגרת את החלון.
  */
+type Outcome = { sms: Mark; wa: Mark };
 function StartSend({ reviewId, count, test, pick, onSend }: {
-  reviewId: number; count: number; test: boolean; pick: { sms: boolean; wa: boolean; direct: boolean; group: string | null }; onSend: () => void;
+  reviewId: number; count: number; test: boolean; pick: { sms: boolean; wa: boolean; direct: boolean; group: string | null }; onSend: () => Promise<Outcome>;
 }) {
   const [cfg, setCfg] = useState<{ direct: boolean; group: string | null } | null>(null);
   const [sel, setSel] = useState({ sms: count > 0, wa: true });
+  const [busy, setBusy] = useState(false);
+  const [out, setOut] = useState<Outcome | null>(null);
   useEffect(() => {
     api<{ direct: boolean; group: string | null }>(`/api/review/${reviewId}/wa`).then(setCfg).catch(() => setCfg({ direct: false, group: null }));
   }, [reviewId]);
   useEffect(() => { Object.assign(pick, sel, { direct: !!(cfg?.direct && cfg.group), group: cfg?.group || null }); }, [sel, cfg, pick]);
-  const toggle = (k: 'sms' | 'wa') => setSel((s) => ({ ...s, [k]: !s[k] }));
+  const toggle = (k: 'sms' | 'wa') => !busy && setSel((s) => ({ ...s, [k]: !s[k] }));
   const waDirect = !!(cfg?.direct && cfg.group);
+  const go = async () => { setBusy(true); setOut(await onSend()); };
   return (
     <>
       {test && <p><Warn />מצב בדיקה: ה-SMS ייצא רק למספר הבדיקה, וגם הוואטסאפ.</p>}
-      <div className="checklist" role="group" aria-label="לאן לשלוח">
-        <CheckRow on={sel.sms} disabled={!count} onToggle={() => toggle('sms')} icon={<WayIcon k="sms" />}
+      <div className={'checklist' + (busy && !out ? ' busy' : '')} role="group" aria-label="לאן לשלוח">
+        <CheckRow on={sel.sms} disabled={!count || busy} onToggle={() => toggle('sms')} icon={<WayIcon k="sms" mark={sel.sms ? out?.sms ?? null : null} />}
           label={`סמס לכולם (${count})`} />
-        <CheckRow on={sel.wa} onToggle={() => toggle('wa')} icon={<WayIcon k="wa" />}
+        <CheckRow on={sel.wa} disabled={busy} onToggle={() => toggle('wa')} icon={<WayIcon k="wa" mark={sel.wa ? out?.wa ?? null : null} />}
           label="וואטסאפ" sub={!cfg ? '…' : waDirect ? cfg.group! : 'לקבוצה'} />
       </div>
-      <button type="button" className="btn solid sendb send-go" disabled={!cfg || (!sel.sms && !sel.wa)} onClick={onSend}>
-        שליחה
+      <button type="button" className={'btn solid sendb send-go' + (busy && !out ? ' busy' : '')} disabled={!cfg || (!sel.sms && !sel.wa) || busy} aria-busy={busy && !out} onClick={go}>
+        {!busy ? 'שליחה' : !out ? 'שולח…' : out.wa === 'wait' ? 'הוואטסאפ ממשיך ברקע' : 'נשלח'}
         <span className="send-dots">{sel.sms && <SendDot k="sms" />}{sel.wa && <SendDot k="wa" />}</span>
       </button>
     </>
   );
 }
+
+/** אישור: אייקון הוואטסאפ עם ✓ קטן — כמו בשירותי המזכירות */
+export function WaWent({ children }: { children: ReactNode }) {
+  return <span className="wa-went"><span className="sdot wa"><WaGlyph /><span className="sd-badge ok">✓</span></span>{children}</span>;
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+/** "21:30" → היום ב-21:30 (ואם השעה כבר עברה — מחר) */
+function atOf(t: string) {
+  const [h, m] = t.split(':').map(Number);
+  const d = new Date(); d.setHours(h, m, 0, 0);
+  if (d.getTime() < Date.now() - 30_000) d.setDate(d.getDate() + 1);
+  return d;
+}
+
+/** "לא ענו": שליחה עכשיו, או בשעה שבוחרים */
+function NoAnswerBody({ count, test, close }: { count: number; test: boolean; close: (v: unknown) => void }) {
+  const [t, setT] = useState(() => hhmm(new Date(Date.now() + 30 * 60_000)));
+  return (
+    <>
+      {test
+        ? <p><Warn />מצב בדיקה: תישלח הודעה לדוגמה <b>רק למספר הבדיקה</b> (במקום ל-{count} תלמידים).</p>
+        : <p>יישלח ל-<b>{count}</b> תלמידים שמסומנים &quot;לא ענה&quot;, בעברית או באנגלית לפי המסד.</p>}
+      <button type="button" className="btn solid sendb send-go" onClick={() => close('now')}>
+        שליחה עכשיו<span className="send-dots"><SendDot k="sms" /></span>
+      </button>
+      <div className="sched">
+        <span className="sched-t">או לתזמן לשעה:</span>
+        <input type="time" value={t} onChange={(e) => setT(e.target.value)} aria-label="שעת השליחה" />
+        <button type="button" className="btn" disabled={!/^\d{2}:\d{2}$/.test(t)} onClick={() => close({ at: t })}>⏰ תזמון</button>
+      </div>
+      <div className="sched-quick">
+        {[15, 30, 60].map((m) => <button type="button" key={m} onClick={() => setT(hhmm(new Date(Date.now() + m * 60_000)))}>בעוד {m === 60 ? 'שעה' : `${m} דק׳`}</button>)}
+      </div>
+      <p className="sub">בשעה שנבחרה ההודעה תצא לבד (גם כשהאפליקציה סגורה) — למי שעדיין &quot;לא ענה&quot; באותו רגע.</p>
+    </>
+  );
+}
+
+/** "⏰ 21:30" ליד כפתור "לא ענו" — לחיצה מאפשרת לבטל */
+export function ScheduledChip({ rv }: { rv: ReviewState }) {
+  const { dialog, toast } = useUi();
+  if (!rv.smsAt || !rv.review) return null;
+  const t = hhmm(new Date(rv.smsAt));
+  const id = rv.review.id;
+  return (
+    <button type="button" className="sched-chip" aria-label={`SMS ל"לא ענו" מתוזמן ל-${t}. לחיצה לביטול`} onClick={async () => {
+      const ok = await dialog({ title: 'SMS מתוזמן', body: <p>ה-SMS ל&quot;לא ענו&quot; ייצא לבד בשעה <b>{t}</b>. לבטל?</p>, ok: 'ביטול התזמון', cancel: 'להשאיר' });
+      if (!ok) return;
+      try { await api(`/api/review/${id}/sms`, { method: 'DELETE' }); toast('התזמון בוטל'); rv.reload(); } catch (e) { toast(errMsg(e)); }
+    }}>⏰ {t}</button>
+  );
+}
+
+type SmsRes = { target: number; sent: number; missing: string[]; errors: string[]; test?: { phone: string; messages: number }; groupText: string };
 
 export function useSms(rv: ReviewState) {
   const { dialog, toast } = useUi();
@@ -111,26 +176,57 @@ export function useSms(rv: ReviewState) {
     if (!id) return;
     const label = kind === 'start' ? 'סמס התחלה' : 'סמס לא ענו';
 
-    // פתיחת ביקורת — חלון אחד עם SMS + וואטסאפ
-    let waSent = false;
+    // פתיחת ביקורת — חלון אחד עם SMS + וואטסאפ. אחרי "שליחה" החלון נשאר כמה רגעים והאייקונים "נושמים";
+    // מה שהספיק — מקבל ✓. וואטסאפ שעוד לא יצא ממשיך ברקע, ואישור קופץ כשהוא יוצא.
     if (kind === 'start' && opts.combined) {
       const pick = { sms: count > 0, wa: true, direct: false, group: null as string | null };
+      let smsP: Promise<SmsRes> | null = null;
+      let waP: Promise<true | Error> | null = null;
+      let waNow: Mark = null;
       const go = await dialog({
         title: 'הודעת פתיחת ביקורת', ok: false, cancel: 'לא עכשיו',
-        body: (close) => <StartSend reviewId={id} count={count} test={rv.smsTest} pick={pick} onSend={() => close(true)} />,
+        body: (close) => <StartSend reviewId={id} count={count} test={rv.smsTest} pick={pick} onSend={async () => {
+          if (pick.wa) {
+            if (pick.direct) waP = api(`/api/review/${id}/wa`, { body: { kind: 'group' } }).then(() => true as const, (e) => (e instanceof Error ? e : new Error(errMsg(e))));
+            else openWhatsApp(rv.groupText);
+          }
+          if (pick.sms) { smsP = rv.waitSaved().then(() => api<SmsRes>(`/api/review/${id}/sms`, { body: { kind, force: false } })); smsP.catch(() => {}); }
+          const deadline = sleep(2800).then(() => 'wait' as const);
+          const smsM: Promise<Mark> = smsP ? Promise.race([smsP.then(() => 'ok' as const, () => 'no' as const), deadline]) : Promise.resolve(null);
+          const waM: Promise<Mark> = waP ? Promise.race([waP.then((v) => (v === true ? 'ok' as const : 'no' as const)), deadline]) : Promise.resolve(pick.wa ? 'ok' : null);
+          const [sm, wm] = await Promise.all([smsM, waM, sleep(1300)]);
+          waNow = wm;
+          setTimeout(() => close(true), 800);     // רגע לראות את ה-✓
+          return { sms: sm, wa: wm };
+        }} />,
       });
       if (!go) return;
-      if (pick.wa) {
-        if (pick.direct) {
-          try { await api(`/api/review/${id}/wa`, { body: { kind: 'group' } }); waSent = true; }
-          catch (e) { toast(`וואטסאפ: ${errMsg(e)} — אפשר לשלוח ידנית`, { label: 'פתיחה ב-WhatsApp', run: () => openWhatsApp(rv.groupText) }); }
-        } else openWhatsApp(rv.groupText);
+      const groupName = rv.smsTest ? 'מספר הבדיקה' : `הקבוצה "${pick.group}"`;
+      if (waP) {
+        (waP as Promise<true | Error>).then((v) => {
+          if (v === true) { if (waNow !== 'ok' || !smsP) toast(<WaWent>הוואטסאפ ל{groupName} יצא</WaWent>); }
+          else toast(`וואטסאפ: ${v.message} — אפשר לשלוח ידנית`, { label: 'פתיחה ב-WhatsApp', run: () => openWhatsApp(rv.groupText) });
+        });
       }
-      if (!pick.sms) { if (waSent) toast(rv.smsTest ? 'מצב בדיקה: נשלח ברקע רק למספר הבדיקה' : `בדרך לקבוצה "${pick.group}" (נשלח ברקע)`); return; }
-      return sendSms(false);
+      if (!smsP) return;
+      return send(false, smsP, waNow === 'ok');
     }
 
     if (!count) { toast('אין תלמידים שמסומנים "לא ענה"'); return; }
+    if (kind === 'noanswer') {
+      const choice = await dialog({ title: 'SMS למי שלא ענה', ok: false, cancel: 'ביטול', body: (close) => <NoAnswerBody count={count} test={rv.smsTest} close={close} /> });
+      if (!choice) return;
+      if (typeof choice === 'object' && choice && 'at' in choice) {
+        const t = String((choice as { at: string }).at);
+        try {
+          await api(`/api/review/${id}/sms`, { body: { kind, at: atOf(t).toISOString() } });
+          toast(`⏰ ה-SMS ל"לא ענו" ייצא לבד ב-${t}`);
+          rv.reload();
+        } catch (e) { toast(errMsg(e)); }
+        return;
+      }
+      return send(false);
+    }
     const ok = await dialog({
       title: kind === 'start' ? 'לשלוח הודעת פתיחת ביקורת?' : 'לשלוח הודעה למי שלא ענה?',
       body: rv.smsTest
@@ -139,21 +235,17 @@ export function useSms(rv: ReviewState) {
       ok: 'שלח', cancel: kind === 'start' ? 'לא עכשיו' : 'ביטול',
     });
     if (!ok) return;
-    return sendSms(false);
+    return send(false);
 
-    async function sendSms(force: boolean): Promise<void> {
-      return send(force);
-    }
-    async function send(force: boolean): Promise<void> {
+    async function send(force: boolean, running?: Promise<SmsRes>, waSent = false): Promise<void> {
       try {
-        await rv.waitSaved();
-        const r = await api<{ target: number; sent: number; missing: string[]; errors: string[]; test?: { phone: string; messages: number }; groupText: string }>(`/api/review/${id}/sms`, { body: { kind, force } });
+        const r = await (running ?? rv.waitSaved().then(() => api<SmsRes>(`/api/review/${id}/sms`, { body: { kind, force } })));
         if (r.test) {
           await dialog({ title: 'בדיקת SMS', cancel: false, ok: 'סגור', body: (close) => (
             <>
               <p>נשלחו {r.test!.messages} הודעות לדוגמה ל-{r.test!.phone}.{r.errors.length ? ` שגיאה: ${r.errors.join(' | ')}` : ''}<br />לתלמידים לא נשלח דבר.</p>
               {kind === 'start' && !opts.combined && <GroupWa reviewId={id} text={r.groupText} close={close} label="שלח גם לקבוצת הוואטסאפ" />}
-              {waSent && <p className="okline"><SendDot k="wa" /> ✓ ההודעה לקבוצת הוואטסאפ בדרך (נשלחת ברקע)</p>}
+              {waSent && <p className="okline"><WaWent>ההודעה לקבוצת הוואטסאפ יצאה</WaWent></p>}
             </>
           ) });
           return;
@@ -170,7 +262,7 @@ export function useSms(rv: ReviewState) {
               {r.missing.length > 0 && <p className="sub">ללא מספר: {r.missing.join(' · ')}</p>}
               {r.errors.length > 0 && <p className="sub">{r.errors.join(' | ')}</p>}
               {kind === 'start' && !opts.combined && <GroupWa reviewId={id} text={r.groupText} close={close} label="שלח גם לקבוצת הוואטסאפ" />}
-              {waSent && <p className="okline"><SendDot k="wa" /> ✓ ההודעה לקבוצת הוואטסאפ בדרך (נשלחת ברקע)</p>}
+              {waSent && <p className="okline"><WaWent>ההודעה לקבוצת הוואטסאפ יצאה</WaWent></p>}
             </>
           ),
         });

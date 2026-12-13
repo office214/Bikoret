@@ -1,13 +1,17 @@
 import { body, handler } from '@/lib/http';
 import { currentReview, prepareReview } from '@/lib/reviews';
 import { markDoneNearNow } from '@/lib/requests';
+import { after } from 'next/server';
+import { runDueSms, scheduledSms } from '@/lib/smsSchedule';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
 export const GET = handler(async (req) => {
   const since = new URL(req.url).searchParams.get('since') || undefined;
-  return currentReview(since);
+  after(() => runDueSms().catch((e) => console.error('[sms-schedule]', e)));   // SMS מתוזמן שהגיע זמנו — אחרי התשובה
+  const r = await currentReview(since);
+  return { ...r, smsAt: r.review ? (await scheduledSms(r.review.id))?.at ?? null : null };
 });
 
 export const POST = handler(async (req, user) => {
