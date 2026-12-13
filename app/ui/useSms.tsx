@@ -167,6 +167,13 @@ export function ScheduledChip({ rv }: { rv: ReviewState }) {
   );
 }
 
+/** כמה יקבלו "לא ענו": מסומנים "לא ענה" שעוד לא שלחו שום תשובה */
+export function toNoAnswer(rv: ReviewState) {
+  let n = 0;
+  rv.entries.forEach((e) => { if (e.status === 'לא ענה' && !rv.replied.has(e.id)) n++; });
+  return n;
+}
+
 type SmsRes = { answered?: number; target: number; sent: number; missing: string[]; errors: string[]; test?: { phone: string; messages: number }; groupText: string };
 
 export function useSms(rv: ReviewState) {

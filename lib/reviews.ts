@@ -34,7 +34,10 @@ export async function currentReview(since?: string) {
   const groupText = smsText('start', 'HE', review.type, review.time, false);
   // ביקורת אמת: עדכוני החמ"ל (מי מתקשר למי ומה הוא אמר)
   const hamal = review.type.startsWith('חיצונית') ? await hamalCalls(review.id) : [];
-  return { review, entries, full, now, smsTest, session: autoSession(), groupText, hamal };
+  // ביקורת פנימית: מי כבר שלח תשובה (גם לא ברורה) — לא נספר בכפתור "לא ענו" ולא מקבל את ההודעה
+  const replied = review.type.startsWith('חיצונית') ? [] : (await sql`
+    select distinct student_id from sms_inbox where review_id = ${review.id} and student_id is not null and result not in ('duplicate', 'outside')`).map((r) => r.student_id as string);
+  return { review, entries, full, now, smsTest, session: autoSession(), groupText, hamal, replied };
 }
 
 export const SMS_TEST_KEY = 'sms_test_phone';

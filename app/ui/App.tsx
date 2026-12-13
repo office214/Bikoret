@@ -4,7 +4,7 @@ import { UpdateBar, useUpdate } from './update';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, AsyncButton, columnOf, errMsg, Icon, ISHPUZ, MILUIM, NO_ANSWER, PRESENT_SUBS, WEDDING, STATUSES, UiProvider, useUi, Warn, type Status } from './kit';
 import { AdminView, HistoryView, PrintView } from './views';
-import { useSms, ScheduledChip } from './useSms';
+import { useSms, ScheduledChip, toNoAnswer } from './useSms';
 import { typeLabel } from './kit';
 import { LockGate } from './lock';
 import { useSoftOverscroll } from './overscroll';
@@ -46,7 +46,8 @@ function useReview() {
   entriesRef.current = entries;
   const [loaded, setLoaded] = useState(false);
   const [smsTest, setSmsTest] = useState(false);
-  const [smsAt, setSmsAt] = useState<string | null>(null);   // SMS ל"לא ענו" שמתוזמן לשעה הזו
+  const [smsAt, setSmsAt] = useState<string | null>(null);
+  const [replied, setReplied] = useState<ReadonlySet<string>>(new Set());   // מי כבר שלח תשובה בביקורת הזו   // SMS ל"לא ענו" שמתוזמן לשעה הזו
   const [session, setSession] = useState('');
   const [groupText, setGroupText] = useState('');
   const [hamal, setHamal] = useState<ReadonlyMap<string, HamalCall>>(new Map());
@@ -63,9 +64,10 @@ function useReview() {
 
   const load = useCallback(async (full = false) => {
     const q = !full && since.current && reviewId.current ? `?since=${encodeURIComponent(since.current)}` : '';
-    const r = await api<{ review: Review | null; entries: Entry[]; full: boolean; now: string; smsTest: boolean; session: string; groupText?: string; hamal?: HamalCall[]; smsAt?: string | null }>(`/api/review${q}`);
+    const r = await api<{ review: Review | null; entries: Entry[]; full: boolean; now: string; smsTest: boolean; session: string; groupText?: string; hamal?: HamalCall[]; smsAt?: string | null; replied?: string[] }>(`/api/review${q}`);
     since.current = r.now;
     setSmsAt(r.smsAt || null);
+    setReplied((prev) => { const l = r.replied || []; return l.length === prev.size && l.every((x) => prev.has(x)) ? prev : new Set(l); });
     setSmsTest(r.smsTest);
     setSession(r.session);
     setGroupText(r.groupText || '');
@@ -214,7 +216,7 @@ function useReview() {
   /** סימון שעוד לא נשמר — אז לא מרעננים לגרסה חדשה */
   const unsaved = useCallback(() => !!(pending.current.size || inflight.current || noteSaving.current), []);
 
-  return { review, entries, loaded, sync, smsTest, smsAt, session, groupText, hamal, mark, markAll, setNote, reload: () => load(true), waitSaved, unsaved, incoming, incomingFrom: incomingFrom.current };
+  return { review, entries, loaded, sync, smsTest, smsAt, replied, session, groupText, hamal, mark, markAll, setNote, reload: () => load(true), waitSaved, unsaved, incoming, incomingFrom: incomingFrom.current };
 }
 export type ReviewState = ReturnType<typeof useReview>;
 
@@ -326,7 +328,7 @@ function Shell({ user }: { user: User }) {
               <input id="search" className="search" type="search" placeholder="חיפוש תלמיד" autoComplete="off" enterKeyHint="search"
                 value={query} onChange={(e) => setQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
-              {!isReal(r) && <NoAnswerButton rv={rv} count={counts[NO_ANSWER]} />}
+              {!isReal(r) && <NoAnswerButton rv={rv} count={toNoAnswer(rv)} />}
               {/* נפתח בלשונית נפרדת — הביקורת נשארת פתוחה כאן ולא יוצאים ממנה בטעות */}
               {isReal(r) && <a className="btn hamal-go" href="/hamal" target="_blank" rel="noopener" aria-label='פתיחת החמ"ל בלשונית חדשה'>חמ״ל<span aria-hidden="true">↗</span></a>}
             </div>
