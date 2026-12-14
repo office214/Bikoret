@@ -416,14 +416,15 @@ fieldset.kinds legend { padding: 0 4px; }
 .stu-name:has(.stu-note), .stu-name:has(.stu-hamal) { -webkit-line-clamp: unset; display: block; }
 .note-input { font-size: 16px; } /* 16px — בלי זום אוטומטי באייפון */
 .ptable td.has-note { background: #fff6cc; padding-top: 1px; padding-bottom: 1px; }
-/* ההערה בתוך התא בלי להגביה את השורה: גופן קטן יותר ככל שההערה ארוכה, עד 3 שורות */
+/* תא עם הערה: הסטטוס למעלה (כמו בטבלה במסך), וההערה מתחתיו בגופן קטן — שורה או שתיים */
+.ptable .pst { display: block; line-height: 1.05; }
 .ptable .pnote {
   display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; white-space: normal; width: 100%; margin: 0 auto;
   color: #4a3a00; font-weight: 600; word-break: break-word;
 }
-.ptable .pnote.n1 { font-size: .76em; line-height: 1.1; -webkit-line-clamp: 1; }
-.ptable .pnote.n2 { font-size: .62em; line-height: 1.12; -webkit-line-clamp: 2; }
-.ptable .pnote.n3 { font-size: .5em; line-height: 1.08; -webkit-line-clamp: 3; }
+.ptable .pnote.n1 { font-size: .62em; line-height: 1.1; -webkit-line-clamp: 1; }
+.ptable .pnote.n2 { font-size: .55em; line-height: 1.1; -webkit-line-clamp: 2; }
+.ptable .pnote.n3 { font-size: .48em; line-height: 1.08; -webkit-line-clamp: 3; }
 .plegend { text-align: center; margin: -4px 0 6px; font-size: .8em; color: var(--muted); }
 .pswatch { display: inline-block; width: 1.1em; height: .8em; vertical-align: -1px; background: #fff3b8; border: 1px solid #c9b25a; }
 @media print {

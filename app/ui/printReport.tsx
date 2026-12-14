@@ -65,7 +65,7 @@ export function PrintReport({ kind, data, landscape }: { kind: string; data: Pri
       {pages.map(({ cols, rows: chunk, part }, pi) => (
         <div className="ppage" key={pi}>
           <h2>{title}{part && <small className="ppno"> · {part}</small>}{pages.length > 1 && <small className="ppno"> · עמוד {pi + 1} מתוך {pages.length}</small>}</h2>
-          {!cover && data.rows.some((r) => r.notes?.some(Boolean)) && <p className="plegend"><span className="pswatch" /> חסר עם הערה (ההערה כתובה בתא)</p>}
+          {!cover && data.rows.some((r) => r.notes?.some(Boolean)) && <p className="plegend"><span className="pswatch" /> עם הערה (ההערה כתובה מתחת לסטטוס)</p>}
           <div className="twrap">
             {/* כותרות ושמות על אפור (שמות מודגשים), הסטטוסים על לבן */}
             <table className={'ptable' + (cols.length > 7 ? ' wide' : '')}>
@@ -81,10 +81,10 @@ export function PrintReport({ kind, data, landscape }: { kind: string; data: Pri
                     {cols.map((j) => {
                       const st = row.statuses[j];
                       const note = row.notes?.[j];
-                      // "חסר" עם הערה: רקע צהוב, ובמקום המילה — ההערה עצמה, בגופן שקטן ככל שהיא ארוכה,
-                      // כך שהשורה נשארת בגובה רגיל
+                      // סטטוס עם הערה: רקע צהוב, הסטטוס (למשל "חסר") ומתחתיו ההערה, בגופן שקטן ככל שהיא ארוכה,
+                      // כך שהשורה נשארת כמעט בגובה רגיל
                       return note
-                        ? <td key={j} className="pcol has-note" title={note}><span className={'pnote ' + (note.length <= 16 ? 'n1' : note.length <= 40 ? 'n2' : 'n3')}>{note}</span></td>
+                        ? <td key={j} className="pcol has-note" title={note}><span className="pst">{st}</span><span className={'pnote ' + (note.length <= 20 ? 'n1' : note.length <= 44 ? 'n2' : 'n3')}>{note}</span></td>
                         : <td key={j} className="pcol">{st}</td>;
                     })}
                   </tr>
