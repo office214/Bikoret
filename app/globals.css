@@ -1346,3 +1346,35 @@ ul.cpanel { list-style: none; margin: 0; padding: 4px 14px 10px; }
 /* בתוך כרטיס: הלוח הוא הכרטיס עצמו — בלי מסגרת */
 .cpanel.flat { border: 0; border-radius: 0; }
 .rcard .ctabs { margin: 0 10px; padding: 0; }
+
+/* ======== שני כרטיסים מתקפלים: "הביקורת האחרונה" ו"תופעות חוזרות" ======== */
+.folds { display: grid; gap: 12px; max-width: 760px; margin: 0 auto; padding: 12px 12px 0; }
+.fold { border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); scroll-margin-top: 70px; }
+.fold-h {
+  width: 100%; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; border-radius: 20px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px;
+  min-height: max(150px, calc(50dvh - 120px)); transition: min-height .45s cubic-bezier(.2,.8,.2,1), padding .3s;
+}
+.folds.has-open .fold-h { min-height: 64px; padding: 12px 16px; }
+.fold-t { font-size: 1.35em; font-weight: 800; transition: font-size .3s; }
+.folds.has-open .fold-t { font-size: 1.08em; }
+.fold-s { color: var(--muted); font-size: .9em; }
+.fold-chev { color: var(--muted); transition: transform .35s ease; }
+.fold.open .fold-chev { transform: rotate(180deg); }
+.fold-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s cubic-bezier(.2,.8,.2,1); }
+.fold.open .fold-body { grid-template-rows: 1fr; }
+.fold-in { min-height: 0; overflow: hidden; padding: 0 10px; opacity: 0; transition: opacity .3s ease, padding .3s; }
+.fold.open .fold-in { opacity: 1; padding: 0 10px 14px; transition-delay: .1s; }
+.fold .rosh-sel { margin: 0 auto; }
+.fold .rosh-sub { text-align: center; margin-bottom: 10px; }
+@media (prefers-reduced-motion: reduce) { .fold-h, .fold-body, .fold-in, .fold-chev { transition: none; } }
+/* כפתור צף: מעביר לכרטיס השני */
+.fold-jump {
+  position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom));
+  border: 0; border-radius: 999px; padding: 10px 18px; background: var(--accent); color: var(--on-accent); font: inherit; font-weight: 800; font-size: .92em;
+  box-shadow: 0 10px 24px -8px rgb(0 0 0 / .45); cursor: pointer; animation: fold-jump-in .35s cubic-bezier(.2,.9,.3,1.2) both; white-space: nowrap;
+}
+.rosh.embedded .fold-jump { bottom: calc(80px + env(safe-area-inset-bottom)); }
+@keyframes fold-jump-in { from { opacity: 0; transform: translate(-50%, 14px) scale(.92); } to { opacity: 1; transform: translateX(-50%); } }
+.rosh { padding-bottom: 80px; }
+@media print { .fold-jump { display: none !important; } }

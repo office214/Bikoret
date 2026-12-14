@@ -40,6 +40,14 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   }, []);
   const pickWin = (w: Win) => { setWin(w); try { localStorage.setItem('bk_rosh_win', String(w)); } catch {} };
   const pickTab = (t: string) => { setTab(t); try { localStorage.setItem('bk_rosh_tab', t); } catch {} };
+  // שני כרטיסים מתקפלים — אחד פתוח בכל פעם; כפתור צף מעביר לשני
+  const [fold, setFold] = useState<'last' | 'rep' | null>(null);
+  const toggle = (k: 'last' | 'rep') => setFold((f) => (f === k ? null : k));
+  const jump = (k: 'last' | 'rep') => {
+    setFold(k);
+    // אחרי שהכרטיס הקודם התקפל — גלילה לראש הכרטיס שנפתח
+    setTimeout(() => document.getElementById('fold-' + k)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
   const [base, setBase] = useState<Data | null>(null);   // 30 הביקורות האחרונות
   const [zdata, setZdata] = useState<Data | null>(null); // מתחילת הזמן
   const [card, setCard] = useState<Card | null>(null);
@@ -100,16 +108,25 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
         : !base.reviews.length ? <div className="empty">אין ביקורות סגורות.</div>
         : (
           <>
-            <LastReview data={base} onOpen={() => openCard({ kind: 'review', col: 0, last: true })} onStudent={student} />
-            <section className="rsec">
-              <h2 className="rsec-h">תופעות חוזרות</h2>
-              <WinPick win={win} setWin={pickWin} zman={zdata?.zman} total={view?.reviews.length} />
-              {!view ? <div className="loading">טוען…</div>
-                : !view.reviews.length ? <div className="empty">עוד לא נערכו ביקורות בזמן הזה.</div>
-                : <Repeats data={view} tab={tab} setTab={pickTab}
-                    onReview={(j) => openCard({ kind: 'review', col: j })} onStudent={student}
-                    onNote={(c) => openCard({ kind: 'note', ...c })} />}
-            </section>
+            <div className={'folds' + (fold ? ' has-open' : '')}>
+              <Fold id="last" open={fold === 'last'} onToggle={() => toggle('last')} title="הביקורת האחרונה"
+                sub={<>#{base.reviews[0].number} · {typeLabel(base.reviews[0].type)} · {base.reviews[0].date_heb}{base.reviews[0].pct !== null && <> · נוכחות <bdi dir="ltr">{pct(base.reviews[0].pct)}</bdi></>}</>}>
+                <LastReview data={base} onOpen={() => openCard({ kind: 'review', col: 0, last: true })} onStudent={student} />
+              </Fold>
+              <Fold id="rep" open={fold === 'rep'} onToggle={() => toggle('rep')} title="תופעות חוזרות" sub="מי חוזר שוב ושוב על אותו סטטוס · והטבלה המלאה">
+                <WinPick win={win} setWin={pickWin} zman={zdata?.zman} total={view?.reviews.length} />
+                {!view ? <div className="loading">טוען…</div>
+                  : !view.reviews.length ? <div className="empty">עוד לא נערכו ביקורות בזמן הזה.</div>
+                  : <Repeats data={view} tab={tab} setTab={pickTab}
+                      onReview={(j) => openCard({ kind: 'review', col: j })} onStudent={student}
+                      onNote={(c) => openCard({ kind: 'note', ...c })} />}
+              </Fold>
+            </div>
+            {fold && (
+              <button key={fold} className="fold-jump" onClick={() => jump(fold === 'last' ? 'rep' : 'last')}>
+                {fold === 'last' ? '↓ לתופעות חוזרות' : '↑ לביקורת האחרונה'}
+              </button>
+            )}
           </>
         )}
       {cardData && card?.kind === 'review' && cardData.reviews[card.col] && <ReviewCard data={cardData} col={card.col} onClose={closeReview} onStudent={student}
@@ -165,7 +182,21 @@ function ChromeTabs({ tabs, cur, onPick, label }: { tabs: { key: string; label: 
   );
 }
 
-/* ---------- למעלה: הביקורת האחרונה ---------- */
+/** כרטיס מתקפל: כפתור גדול; לחיצה פותחת (ומקפלת) בהנפשה */
+function Fold({ id, open, onToggle, title, sub, children }: { id: string; open: boolean; onToggle: () => void; title: string; sub: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section id={'fold-' + id} className={'fold' + (open ? ' open' : '')}>
+      <button className="fold-h" aria-expanded={open} onClick={onToggle}>
+        <span className="fold-t">{title}</span>
+        <span className="fold-s">{sub}</span>
+        <svg className="fold-chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      </button>
+      <div className="fold-body" inert={!open}><div className="fold-in">{children}</div></div>
+    </section>
+  );
+}
+
+/* ---------- הביקורת האחרונה ---------- */
 
 function LastReview({ data, onOpen, onStudent }: { data: Data; onOpen: () => void; onStudent: (id: string, name: string) => void }) {
   const r = data.reviews[0];
@@ -175,8 +206,7 @@ function LastReview({ data, onOpen, onStudent }: { data: Data; onOpen: () => voi
   const cur = sts.includes(tab) ? tab : 'חסר';
   const list = people.filter((p) => p.s === cur);
   return (
-    <section className="rsec">
-      <h2 className="rsec-h">הביקורת האחרונה</h2>
+    <>
       <button className="rlast-h" onClick={onOpen}>
         <b>#{r.number} · {typeLabel(r.type)}</b> · {r.date_heb} · {r.time}
         {r.pct !== null && <> · נוכחות <bdi dir="ltr">{pct(r.pct)}</bdi></>}
@@ -194,7 +224,7 @@ function LastReview({ data, onOpen, onStudent }: { data: Data; onOpen: () => voi
           </li>
         )) : <li className="empty-li">אין תלמידים בסטטוס הזה</li>}
       </ul>
-    </section>
+    </>
   );
 }
 
