@@ -26,7 +26,8 @@ const SUMMARY: [string, (r: Review) => React.ReactNode][] = [
 ];
 
 /** מסך ראש הישיבה: בורר כמה ביקורות אחורה (או מתחילת הזמן) וטבלה מלאה — צפייה בלבד */
-export default function RoshView({ token }: { token: string }) {
+/** embedded: בתוך אפליקציית המזכירות (לשונית "תוצאות") — בלי התראות ובקשות של ראש הישיבה; onDelete: מחיקת ביקורת (מנהלים) */
+export default function RoshView({ token, embedded = false, onDelete }: { token: string; embedded?: boolean; onDelete?: (r: { id: number; number: number; date_heb: string; total: number }) => Promise<boolean> }) {
   useSoftOverscroll(); // רענון במשיכה (של כרום) בראש הדף
   const [sel, setSel] = useState<Sel>(3);
   const [mode, setMode] = useState<'table' | 'streak'>('table');
@@ -79,7 +80,7 @@ export default function RoshView({ token }: { token: string }) {
 
   const n = data?.reviews.length ?? 0;
   return (
-    <div className="rosh">
+    <div className={'rosh' + (embedded ? ' embedded' : '')}>
       <header className="rosh-top">
         <h1>ביקורות נוכחות</h1>
         <div className="rosh-mode" role="tablist" aria-label="תצוגה">
@@ -102,12 +103,12 @@ export default function RoshView({ token }: { token: string }) {
         </p>
         </>}
         <div className="rosh-actions">
-          <PushToggle api={`/api/rosh/${token}/push`} onLabel="התראות פעילות במחשב הזה" offLabel="הפעלת התראות במחשב הזה"
-            testMsg="נשלחה התראת בדיקה — היא אמורה להופיע בפינת המסך" onRefresh={() => { load(sel); reqs.reload(); }} />
-          <button className="rreq-btn" onClick={() => setAsk({ mode: 'create' })}><CalIcon /> בקשה לבצע ביקורת</button>
+          {!embedded && <PushToggle api={`/api/rosh/${token}/push`} onLabel="התראות פעילות במחשב הזה" offLabel="הפעלת התראות במחשב הזה"
+            testMsg="נשלחה התראת בדיקה — היא אמורה להופיע בפינת המסך" onRefresh={() => { load(sel); reqs.reload(); }} />}
+          {!embedded && <button className="rreq-btn" onClick={() => setAsk({ mode: 'create' })}><CalIcon /> בקשה לבצע ביקורת</button>}
           <button className="rreq-btn" onClick={() => openCard({ kind: 'print' })}><PrintIcon /> הדפסה</button>
         </div>
-        <RequestsStrip reqs={reqs} onPick={(r) => setAsk({ mode: 'repropose', req: r })} />
+        {!embedded && <RequestsStrip reqs={reqs} onPick={(r) => setAsk({ mode: 'repropose', req: r })} />}
       </header>
 
       {mode === 'streak' ? <StreakView token={token} min={min} onStudent={(id, name) => openCard({ kind: 'student', id, name })} />
@@ -155,7 +156,8 @@ export default function RoshView({ token }: { token: string }) {
             </table>
           </div>
         )}
-      {data && card?.kind === 'review' && data.reviews[card.col] && <ReviewCard data={data} col={card.col} onClose={closeReview} onStudent={(id, name) => openCard({ kind: 'student', id, name })} />}
+      {data && card?.kind === 'review' && data.reviews[card.col] && <ReviewCard data={data} col={card.col} onClose={closeReview} onStudent={(id, name) => openCard({ kind: 'student', id, name })}
+        onDelete={onDelete && (async () => { const r = data.reviews[card.col]; if (await onDelete(r)) { closeReview(); load(sel); } })} />}
       {ask && (
         <WhenDialog
           title={ask.mode === 'create' ? 'בקשה לבצע ביקורת' : 'בחירת מועד אחר'}
@@ -191,7 +193,7 @@ const TABS: { key: string; label: string; match: (s: string) => boolean }[] = [
   { key: 'all', label: 'הכל', match: () => true },
 ];
 
-function ReviewCard({ data, col, onClose, onStudent }: { data: Data; col: number; onClose: () => void; onStudent: (id: string, name: string) => void }) {
+function ReviewCard({ data, col, onClose, onStudent, onDelete }: { data: Data; col: number; onClose: () => void; onStudent: (id: string, name: string) => void; onDelete?: () => void }) {
   const r = data.reviews[col];
   const [tab, setTab] = useState('chaser');
   // תא ריק בטבלה = נוכח
@@ -229,6 +231,7 @@ function ReviewCard({ data, col, onClose, onStudent }: { data: Data; col: number
             </li>
           )) : <li className="empty-li">אין תלמידים בקטגוריה הזו</li>}
         </ul>
+        {onDelete && <button type="button" className="rcard-del" onClick={onDelete}>מחיקת ביקורת זו מהתוצאות</button>}
       </section>
     </div>
   );

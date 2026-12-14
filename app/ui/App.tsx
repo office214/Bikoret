@@ -3,7 +3,8 @@
 import { UpdateBar, useUpdate } from './update';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, AsyncButton, columnOf, errMsg, Icon, ISHPUZ, MILUIM, NO_ANSWER, PRESENT_SUBS, WEDDING, STATUSES, UiProvider, useUi, Warn, type Status } from './kit';
-import { AdminView, HistoryView, PrintView } from './views';
+import { AdminView } from './views';
+import { ClaudeTab, Results } from './results';
 import { useSms, ScheduledChip, toNoAnswer } from './useSms';
 import { typeLabel } from './kit';
 import { LockGate } from './lock';
@@ -31,7 +32,7 @@ const LEAVE_MS = 280;
 const ARRIVE_MS = 1500; // פס החרדל במקום שבו שורה עומדת להיכנס
 const ENTER_MS = 300;   // השורה נפתחת (globals.css: row-in)
 type Phase = 'stay' | 'leave' | 'arrive' | 'enter'; // אורך אנימציית היציאה (globals.css: row-out)
-type Tab = 'review' | 'history' | 'print' | 'admin';
+type Tab = 'review' | 'history' | 'admin';
 
 export default function App({ user }: { user: User }) {
   return <LockGate><UiProvider><Shell user={user} /></UiProvider></LockGate>;
@@ -370,15 +371,15 @@ function Shell({ user }: { user: User }) {
         {tab === 'review' && rv.review && <RepliesBar rp={rp} statusOf={(id) => rv.entries.get(id)?.status} />}
         {tab === 'review' && rv.review && <RepliesJump rp={rp} />}
         {repOpen && rv.review && <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies} />}
-        {tab === 'history' && <HistoryView admin={user.admin} />}
-        {tab === 'print' && <PrintView />}
+        {tab === 'history' && <Results admin={user.admin} />}
         {tab === 'admin' && <AdminView user={user} rv={rv} counts={counts} goReview={() => go('review')} />}
       </main>
 
       <nav className="tabs" role="tablist" aria-label="מסכים">
-        {([['review', 'check', 'ביקורת'], ['history', 'chart', 'תוצאות'], ['print', 'print', 'הדפסה'], ['admin', 'gear', 'ניהול']] as const).map(([t, ic, label]) => (
+        {([['review', 'check', 'ביקורת'], ['history', 'chart', 'תוצאות'], ['admin', 'gear', 'ניהול']] as const).map(([t, ic, label]) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => go(t)}><Icon name={ic} />{label}</button>
         ))}
+        <ClaudeTab />
       </nav>
     </div>
   );

@@ -16,7 +16,7 @@ const btn: React.CSSProperties = { border: 0, borderRadius: 12, padding: '9px 14
 const field: React.CSSProperties = { width: '100%', boxSizing: 'border-box', border: '1px solid #d9ddd8', borderRadius: 12, padding: '10px 12px', font: 'inherit', fontSize: 15, background: '#fafaf8', color: 'inherit', outline: 'none' };
 
 /** a plain sparkle, drawn here */
-const Spark = ({ size = 22 }: { size?: number }) => (
+export const Spark = ({ size = 22 }: { size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" aria-hidden="true">
     <path d="M12.0 9.8L12.0 1.8M13.0 10.0L15.9 4.3M13.9 10.8L21.0 6.4M14.2 11.9L20.2 11.7M13.9 13.0L20.8 16.7M13.0 13.9L16.2 19.9M12.0 14.2L12.0 22.4M11.0 13.9L8.1 19.4M10.1 13.1L2.8 17.3M9.8 12.0L3.2 12.0M10.1 10.9L3.5 7.1M10.9 10.1L7.7 4.6" stroke={CLAUDE} strokeWidth="2.5" strokeLinecap="round" />
     <circle cx="12" cy="12" r="2.6" fill={CLAUDE} />
@@ -42,13 +42,25 @@ export default function ClaudeEdit({ endpoint = '/api/claude-edit', only, above 
   const [rec, setRec] = useState(false);
   const [setup, setSetup] = useState({ url: '', token: '' });
   const [lift, setLift] = useState(0);
+  const [tabbed, setTabbed] = useState(false);   // יש לשונית Claude בסרגל למטה — אז אין כפתור צף
   const recRef = useRef<Rec | null>(null);
   const ta = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
     if (only && !only.some((p) => location.pathname.startsWith(p))) return;
-    fetch(endpoint, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => j && setSt(j)).catch(() => {});
+    fetch(endpoint, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+      if (!j) return;
+      setSt(j);
+      (window as unknown as { __ceReady?: boolean }).__ceReady = true;
+      dispatchEvent(new Event('claude-edit:ready'));     // הלשונית "Claude" בסרגל למטה מופיעה
+    }).catch(() => {});
   }, [endpoint]);
+  // לחיצה על הלשונית "Claude" פותחת / סוגרת את החלון
+  useEffect(() => {
+    const t = () => setOpen((o) => !o);
+    addEventListener('claude-edit:toggle', t); return () => removeEventListener('claude-edit:toggle', t);
+  }, []);
+  useEffect(() => { dispatchEvent(new CustomEvent('claude-edit:state', { detail: open })); }, [open]);
   useEffect(() => { if (open && st?.ready) setTimeout(() => ta.current?.focus(), 60); if (!open) recRef.current?.stop(); }, [open, st?.ready]);
   useEffect(() => { if (err) setErr(''); }, [text, setup.url, setup.token]);
   useEffect(() => {
@@ -58,7 +70,10 @@ export default function ClaudeEdit({ endpoint = '/api/claude-edit', only, above 
   }, [open]);
   useEffect(() => {
     if (!above || !st) return;
-    const m = () => { const el = document.querySelector(above); const h = el ? Math.max(0, innerHeight - el.getBoundingClientRect().top) : 0; setLift((x) => (x === h ? x : h)); };
+    const m = () => {
+      const el = document.querySelector(above); const h = el ? Math.max(0, innerHeight - el.getBoundingClientRect().top) : 0; setLift((x) => (x === h ? x : h));
+      const tb = !!document.querySelector('[data-claude-tab]'); setTabbed((x) => (x === tb ? x : tb));
+    };
     m(); const t = setInterval(m, 800); addEventListener('resize', m);
     return () => { clearInterval(t); removeEventListener('resize', m); };
   }, [above, st]);
@@ -144,11 +159,11 @@ export default function ClaudeEdit({ endpoint = '/api/claude-edit', only, above 
           )}
         </div>
       )}
-      <button type="button" className="ce-fab" onClick={() => setOpen((o) => !o)} aria-label="תיקון באפליקציה עם Claude" title="תיקון באפליקציה עם Claude"
+      {!tabbed && <button type="button" className="ce-fab" onClick={() => setOpen((o) => !o)} aria-label="תיקון באפליקציה עם Claude" title="תיקון באפליקציה עם Claude"
         style={{ position: 'fixed', zIndex: 95, left: lift ? 4 : 12, bottom: lift ? lift - 34 : 'calc(12px + env(safe-area-inset-bottom))', width: lift ? 28 : 38, height: lift ? 28 : 38, borderRadius: '50%', border: 0, display: 'grid', placeItems: 'center',
           background: '#fff', color: CLAUDE, boxShadow: '0 6px 18px -6px rgba(20,30,40,.28), 0 2px 5px rgba(20,30,40,.08), 0 0 0 1px rgba(20,30,40,.05)', cursor: 'pointer' }}>
         <Spark size={lift ? 18 : 22} />
-      </button>
+      </button>}
     </>
   );
 }

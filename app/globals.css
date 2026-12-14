@@ -188,7 +188,7 @@ tbody tr.click:hover, tbody tr.click:focus-visible { background: var(--surface-2
 .pass { font-weight: 800; color: var(--ok); }
 
 /* ניווט תחתון */
-nav.tabs { position: fixed; bottom: 0; inset-inline: 0; z-index: 30; display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+nav.tabs { position: fixed; bottom: 0; inset-inline: 0; z-index: 30; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
 nav.tabs button { height: 64px; border: 0; background: none; cursor: pointer; color: var(--muted); font-weight: 600; font-size: .82em; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; }
 nav.tabs svg { width: 22px; height: 22px; }
 nav.tabs button { position: relative; }
@@ -1289,3 +1289,13 @@ section.fresh > .letter { animation: letter-in .3s ease-out; overflow: hidden; }
 .rs-filter button b { color: var(--text); font-weight: 800; font-variant-numeric: tabular-nums; }
 .rs-filter button[aria-pressed="true"] { background: var(--sel-bg); border-color: var(--sel-line); color: var(--sel-text); }
 .rs-filter button[aria-pressed="true"] b { color: inherit; }
+
+/* הלשונית "Claude" — עיגול לבן עם הסמל, כמו שאר הלשוניות בגודל */
+nav.tabs .claude-tab .ct-ic { width: 26px; height: 26px; border-radius: 50%; background: #fff; display: grid; place-items: center;
+  box-shadow: 0 3px 10px -3px rgba(20,30,40,.3), 0 0 0 1px rgba(20,30,40,.06); }
+nav.tabs .claude-tab .ct-ic svg { width: 17px; height: 17px; }
+/* "תוצאות" בתוך האפליקציה: הכותרת לא דביקה (יש כותרת לאפליקציה), ומקום לסרגל הלשוניות */
+.rosh.embedded .rosh-top { position: static; border-radius: 0; }
+.rosh.embedded { padding-bottom: 12px; }
+.rcard-del { display: block; margin: 14px auto 4px; border: 1px solid color-mix(in srgb, var(--bad, #c5221f) 40%, var(--line)); background: none; color: var(--bad, #c5221f);
+  border-radius: 999px; padding: 8px 16px; font: inherit; font-size: .88em; font-weight: 700; cursor: pointer; }
