@@ -1379,4 +1379,4 @@ ul.cpanel { list-style: none; margin: 0; padding: 4px 14px 10px; }
 .rosh { padding-bottom: 80px; }
 @media print { .fold-jump { display: none !important; } }
 /* קו הפרדה דק בין שלוש הלשוניות לבין Claude — צף באמצע הגובה, לא נוגע בקצוות */
-nav.tabs .claude-tab .ct-sep { position: absolute; inset-inline-start: 0; top: 24%; bottom: 24%; width: 1px; border-radius: 1px; background: var(--line); pointer-events: none; }
+nav.tabs .claude-tab .ct-sep { position: absolute; inset-inline-start: 0; top: 22%; bottom: 22%; width: 2px; border-radius: 2px; background: var(--muted); opacity: .45; pointer-events: none; }
