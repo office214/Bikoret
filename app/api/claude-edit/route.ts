@@ -19,10 +19,10 @@ export const GET = handler(async () => {
 }, { admin: true });
 
 export const POST = handler(async (req, user) => {
-  const b = await body<{ text?: string; page?: string; device?: string; width?: number; action?: string; audio?: string; mime?: string }>(req);
+  const b = await body<{ text?: string; page?: string; device?: string; width?: number; action?: string; audio?: string; mime?: string; partial?: boolean }>(req);
   if (b.action === 'transcribe') {
     if (!b.audio || b.audio.length > 4_000_000) throw new HttpError(413, 'ההקלטה ארוכה מדי');
-    const text = await transcribeAudio(b.audio, b.mime || '').catch((e) => { throw new HttpError(502, (e as Error).message); });
+    const text = await transcribeAudio(b.audio, b.mime || '', !!b.partial).catch((e) => { throw new HttpError(502, (e as Error).message); });
     if (text === null) throw new HttpError(409, 'התמלול לא מוגדר (אין מפתח Gemini)');
     return { text };
   }

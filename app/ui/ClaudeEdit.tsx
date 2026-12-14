@@ -144,7 +144,22 @@ export default function ClaudeEdit({ endpoint = '/api/claude-edit', only, above 
     };
     const chunks: Blob[] = [];
     r.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    // live text while still talking: every few seconds the audio so far is transcribed again (one request at a time; slower after an error)
+    const pre = text.trim() ? text.trim() + ' ' : '';
+    let gap = 3500, next = Date.now() + 2500, inflight = false;
+    const liveT = setInterval(async () => {
+      if (inflight || Date.now() < next || !chunks.length || mr.current?.r !== r) return;
+      inflight = true;
+      try {
+        const blob = new Blob(chunks.slice(), { type: r.mimeType || mime || 'audio/webm' });
+        const j = await post({ action: 'transcribe', audio: await toB64(blob), mime: blob.type, partial: true });
+        if (mr.current?.r === r && j.text) setText(pre + j.text);
+        gap = 3500;
+      } catch { gap = Math.min(gap * 2, 15000); }
+      inflight = false; next = Date.now() + gap;
+    }, 250);
     r.onstop = async () => {
+      clearInterval(liveT);
       const m = mr.current; mr.current = null;
       if (m) { cancelAnimationFrame(m.raf); m.stream.getTracks().forEach((x) => x.stop()); m.ctx.close().catch(() => {}); }
       setRec(false); setLevels([]);
@@ -154,7 +169,7 @@ export default function ClaudeEdit({ endpoint = '/api/claude-edit', only, above 
       try {
         const blob = new Blob(chunks, { type: r.mimeType || mime || 'audio/webm' });
         const j = await post({ action: 'transcribe', audio: await toB64(blob), mime: blob.type });
-        const full = (base.current.trim() ? base.current.trim() + ' ' : '') + (j.text || '');
+        const full = pre + (j.text || '');
         setText(full);
         setTxing(false);
         if (how === 'send') send(full);
@@ -162,7 +177,7 @@ export default function ClaudeEdit({ endpoint = '/api/claude-edit', only, above 
     };
     mr.current = { r, stream, ctx, raf: requestAnimationFrame(tick) };
     base.current = text; after.current = 'keep';
-    r.start(); setRec(true);
+    r.start(1000); setRec(true);   // 1s pieces, so the live text has audio to work on
     setTimeout(() => { if (mr.current?.r === r && r.state !== 'inactive') r.stop(); }, 4 * 60_000);   // cap: 4 minutes
   }
   function talk() {
@@ -174,7 +189,13 @@ export default function ClaudeEdit({ endpoint = '/api/claude-edit', only, above 
     base.current = text;
     const pre = text.trim() ? text.trim() + ' ' : '';
     r.onresult = (e) => { let s = ''; for (let i = 0; i < e.results.length; i++) s += e.results[i][0].transcript; setText(pre + s); };
-    r.onend = () => { if (recRef.current === r) recRef.current = null; setRec(false); };
+    r.onend = () => {
+      if (recRef.current !== r) { setRec(false); return; }
+      // the browser ended it by itself (a pause) – carry on from the text so far
+      const pre2 = textNow.current.trim() ? textNow.current.trim() + ' ' : '';
+      r.onresult = (e) => { let s = ''; for (let i = 0; i < e.results.length; i++) s += e.results[i][0].transcript; setText(pre2 + s); };
+      try { r.start(); } catch { recRef.current = null; setRec(false); }
+    };
     r.onerror = (e) => { setRec(false); if (e.error === 'not-allowed' || e.error === 'service-not-allowed') setErr('אין הרשאה למיקרופון בדפדפן'); };
     try { r.start(); recRef.current = r; setRec(true); } catch { setRec(false); }
   }
@@ -243,8 +264,11 @@ export default function ClaudeEdit({ endpoint = '/api/claude-edit', only, above 
                 {err && <div style={{ ...pill, padding: '8px 14px', color: '#b42318', fontSize: 14 }}>{err}</div>}
                 {/* the composer pill */}
                 <div style={pill}>
+                  {live && text.trim() && (
+                    <div ref={(el) => { if (el) el.scrollTop = el.scrollHeight; }} style={{ fontSize: 16, lineHeight: 1.45, padding: '6px 4px 0', maxHeight: 168, overflowY: 'auto', whiteSpace: 'pre-wrap' }}>{text}</div>
+                  )}
                   {live ? (
-                    <div aria-label="מקליט" style={{ height: 44, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, direction: 'ltr' }}>
+                    <div aria-label="מקליט" style={{ height: text.trim() ? 30 : 44, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 3, direction: 'ltr' }}>
                       {Array.from({ length: BARS }, (_, i) => { const v = levels[i - (BARS - levels.length)] ?? 0;
                         return <span key={i} style={{ width: 3, borderRadius: 3, background: ORANGE, height: 4 + v * 34, opacity: v ? 1 : 0.25, transition: 'height 70ms linear' }} />; })}
                     </div>

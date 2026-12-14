@@ -8,7 +8,7 @@ export const maxDuration = 60;
 /**
  * תמלול קולי לכפתור Claude הצף של מילג'אנה ושירותי המזכירות (המפתח של Gemini נמצא כאן).
  * מוגן במפתח משותף: x-links-key (LINKS_API_KEY, מילג'אנה) או x-exits-key (EXITS_API_KEY, המזכירות).
- * GET → { ready } · POST { audio: base64, mime } → { text }
+ * GET → { ready } · POST { audio: base64, mime, partial? } → { text }
  */
 function allowed(req: Request) {
   const ok = (h: string, env?: string) => {
@@ -31,7 +31,7 @@ export async function POST(req: Request) {
   if (!audio) return json({ error: 'אין הקלטה' }, 400);
   if (audio.length > 4_000_000) return json({ error: 'ההקלטה ארוכה מדי' }, 413);
   try {
-    const text = await transcribeAudio(audio, String(b.mime || ''));
+    const text = await transcribeAudio(audio, String(b.mime || ''), !!b.partial);
     if (text === null) return json({ error: 'התמלול לא מוגדר (אין מפתח Gemini בביקורת)' }, 409);
     return json({ text });
   } catch (e) { return json({ error: (e as Error).message }, 502); }

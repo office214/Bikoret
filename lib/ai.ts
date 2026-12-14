@@ -348,7 +348,8 @@ export async function testGemini(key: string): Promise<KeyTest> {
  * תמלול הקלטה קצרה (עברית) — לכפתור Claude הצף בשלוש האפליקציות: הטלפון מקליט בשקט (בלי הצפצוף של הדפדפן) והשרת מתמלל.
  * נשלח רק האודיו; בלי מפתח — מחזיר null (ואז הכפתור משתמש בהכתבה של הדפדפן).
  */
-export async function transcribeAudio(audio: string, mime: string): Promise<string | null> {
+// partial: the live text while still recording – the fast model only, no long fallback chain (and no quota burnt on retries)
+export async function transcribeAudio(audio: string, mime: string, partial = false): Promise<string | null> {
   const key = await geminiKey();
   if (!key) return null;
   const body = {
@@ -358,17 +359,22 @@ export async function transcribeAudio(audio: string, mime: string): Promise<stri
     ] }],
     generationConfig: { temperature: 0 },
   };
-  const models: { model: string; think: Think }[] = [
-    { model: 'gemini-flash-latest', think: { thinkingLevel: 'low' } },
-    { model: 'gemini-2.5-flash', think: { thinkingBudget: 0 } },
-    { model: 'gemini-flash-lite-latest', think: { thinkingLevel: 'minimal' } },
-  ];
+  const models: { model: string; think: Think }[] = partial
+    ? [{ model: 'gemini-flash-lite-latest', think: { thinkingLevel: 'minimal' } }]
+    : [
+      { model: 'gemini-flash-latest', think: { thinkingLevel: 'low' } },
+      { model: 'gemini-flash-lite-latest', think: { thinkingLevel: 'minimal' } },
+      { model: 'gemini-3.5-flash-lite', think: { thinkingLevel: 'minimal' } },
+    ];
   let last = 'התמלול נכשל';
   for (const { model, think } of models) {
+    // shares the model quota with the SMS analysis: the live text skips a model that's at its limit right now
+    if (partial && (await freeIn(model).catch(() => 0)) > 0) throw new Error('עמוס רגע');
     let t: Think = think;
     for (let tries = 0; tries < 2; tries++) {
       try {
-        const r = await gfetch(model, key, t ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: t } } : body, 40_000);
+        await noteCall(model).catch(() => {});
+        const r = await gfetch(model, key, t ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: t } } : body, partial ? 12_000 : 40_000);
         if (r.ok) {
           const j = await r.json();
           return (j?.candidates?.[0]?.content?.parts || []).map((p: { text?: string }) => p.text || '').join('').trim();
@@ -376,10 +382,10 @@ export async function transcribeAudio(audio: string, mime: string): Promise<stri
         const msg = (await r.text()).slice(0, 200);
         console.warn('[gemini:stt]', model, r.status, msg);
         last = `התמלול נכשל (${r.status})`;
-        if (r.status === 400 && t && /think/i.test(msg)) { t = null; continue; }
+        if (r.status === 400 && t && /think/i.test(msg)) { t = 'thinkingLevel' in t && t.thinkingLevel === 'minimal' ? { thinkingLevel: 'low' } : null; continue; }
         if (BUSY.includes(r.status) || r.status === 400) break;
         throw new Error(last);
-      } catch (e) { last = e instanceof Error ? e.message : last; break; }
+      } catch (e) { last = e instanceof Error ? e.message : last; console.warn('[gemini:stt]', model, last); break; }
     }
   }
   throw new Error(last);
