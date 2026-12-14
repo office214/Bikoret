@@ -96,7 +96,7 @@ export function BridgeWarn({ rp }: { rp: RepliesState }) {
 }
 
 /** סיכום קטן למעלה: מי סומן לבד מתשובות */
-const RS_ORDER = ['נוכח', 'בישוב', 'חסר', 'נרשם', 'לא ענה'];
+const RS_ORDER = ['נוכח', 'בישוב', 'חסר', 'לא ענה', 'נרשם'];
 
 export function RepliesBar({ rp, statusOf }: { rp: RepliesState; statusOf: (studentId: string) => string | undefined }) {
   const [open, setOpen] = useState(false);

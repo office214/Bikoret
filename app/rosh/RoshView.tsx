@@ -11,9 +11,8 @@ type Review = {
   chaser: number; nirsham: number; bishuv: number; lo_ana: number; pct: number | null; passed: boolean | null; test?: boolean;
 };
 type Data = { reviews: Review[]; rows: { id: string; last: string; first: string; statuses: string[]; notes: string[]; out?: boolean[] }[]; zman: string };
-type Card = { kind: 'review'; col: number } | { kind: 'student'; id: string; name: string }
+type Card = { kind: 'review'; col: number; last?: boolean } | { kind: 'student'; id: string; name: string }
   | { kind: 'note'; id: string; name: string; col: number; status: string; note: string } | { kind: 'print' };
-type Sel = number | 'zman';
 
 const typeLabel = (t: string) => t.replace(/^חיצונית/, 'אמת').replace(/^פנימית$/, 'פנימית');
 const pct = (p: number | null) => (p === null || p === undefined ? '' : `${Math.round(p * 1000) / 10}%`);
@@ -25,28 +24,28 @@ const SUMMARY: [string, (r: Review) => React.ReactNode][] = [
   ['עובר/נכשל', (r) => (r.passed === null ? '' : r.passed ? <span className="pass">✓ עובר</span> : <span className="fail">✗ נכשל</span>)],
 ];
 
-/** מסך ראש הישיבה: בורר כמה ביקורות אחורה (או מתחילת הזמן) וטבלה מלאה — צפייה בלבד */
-/** embedded: בתוך אפליקציית המזכירות (לשונית "תוצאות") — בלי התראות ובקשות של ראש הישיבה; onDelete: מחיקת ביקורת (מנהלים) */
+/** מסך ראש הישיבה (וגם לשונית "תוצאות"): למעלה — הביקורת האחרונה; מתחת — תופעות חוזרות ב-N הביקורות האחרונות (או מתחילת הזמן),
+ *  עם לשונית "טבלה" לטבלה המלאה. צפייה בלבד.
+ *  embedded: בתוך אפליקציית המזכירות — בלי התראות ובקשות של ראש הישיבה; onDelete: מחיקת ביקורת (מנהלים) */
 export default function RoshView({ token, embedded = false, onDelete }: { token: string; embedded?: boolean; onDelete?: (r: { id: number; number: number; date_heb: string; total: number }) => Promise<boolean> }) {
   useSoftOverscroll(); // רענון במשיכה (של כרום) בראש הדף
-  const [sel, setSel] = useState<Sel>(3);
-  const [mode, setMode] = useState<'table' | 'streak'>('table');
-  const [min, setMin] = useState(5);   // מעקב תלמידים: כמה ביקורות אחרונות בודקים
-  const pickMin = (k: number) => { setMin(k); try { localStorage.setItem('bk_rosh_streak_n', String(k)); } catch {} };
+  const [win, setWin] = useState<Win>(5);          // כמה ביקורות אחרונות (או מתחילת הזמן)
+  const [tab, setTab] = useState<string>('חסר');   // "טבלה" או סטטוס
   const [ready, setReady] = useState(false);
   // הבחירה האחרונה נזכרת במכשיר (נקראת אחרי הטעינה, כדי שהשרת והדפדפן יציגו אותו דבר)
   useEffect(() => {
-    try { const v = localStorage.getItem('bk_rosh_sel'); if (v === 'zman') setSel('zman'); else if (v && +v >= 1 && +v <= 10) setSel(+v); } catch {}
-    try { if (localStorage.getItem('bk_rosh_mode') === 'streak') setMode('streak'); } catch {}
-    try { const m = Number(localStorage.getItem('bk_rosh_streak_n')); if (WINDOWS.includes(m)) setMin(m); } catch {}
+    try { const v = localStorage.getItem('bk_rosh_win'); if (v === 'zman') setWin('zman'); else if (WINDOWS.includes(Number(v))) setWin(Number(v)); } catch {}
+    try { const t = localStorage.getItem('bk_rosh_tab'); if (t && (t === TABLE || ORDER.includes(t))) setTab(t); } catch {}
     setReady(true);
   }, []);
-  const [data, setData] = useState<Data | null>(null);
+  const pickWin = (w: Win) => { setWin(w); try { localStorage.setItem('bk_rosh_win', String(w)); } catch {} };
+  const pickTab = (t: string) => { setTab(t); try { localStorage.setItem('bk_rosh_tab', t); } catch {} };
+  const [base, setBase] = useState<Data | null>(null);   // 30 הביקורות האחרונות
+  const [zdata, setZdata] = useState<Data | null>(null); // מתחילת הזמן
   const [card, setCard] = useState<Card | null>(null);
 
   // כרטיס (ביקורת או תלמיד): "חזור" בטלפון סוגר אותו (ולא יוצא מהמסך)
   const openCard = (c: Card) => { setCard(c); try { if (!history.state?.rv) history.pushState({ rv: 1 }, ''); } catch {} };
-  const openReview = (j: number) => openCard({ kind: 'review', col: j });
   const closeReview = useCallback(() => { if (history.state?.rv) history.back(); else setCard(null); }, []);
   useEffect(() => {
     const onPop = () => setCard(null);
@@ -57,107 +56,64 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   const reqs = useRoshRequests(token);
   const [ask, setAsk] = useState<{ mode: 'create' } | { mode: 'repropose'; req: Req } | null>(null);
 
-  const load = useCallback(async (s: Sel) => {
-    try {
-      const res = await fetch(`/api/rosh/${token}?n=${s}`, { cache: 'no-store' });
-      const j = await res.json();
-      if (!res.ok) throw new Error(j.error || 'שגיאה');
-      setData(j); setErr('');
-    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+  const get = useCallback(async (n: string) => {
+    const res = await fetch(`/api/rosh/${token}?n=${n}`, { cache: 'no-store' });
+    const j = await res.json();
+    if (!res.ok) throw new Error(j.error || 'שגיאה');
+    return j as Data;
   }, [token]);
+  const load = useCallback(async () => {
+    try {
+      const [b, z] = await Promise.all([get('streak'), win === 'zman' ? get('zman') : Promise.resolve(null)]);
+      setBase(b); setZdata(z); setErr('');
+    } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+  }, [get, win]);
 
   useEffect(() => {
     if (!ready) return;
-    setData(null);
-    load(sel);
-    try { localStorage.setItem('bk_rosh_sel', String(sel)); } catch {}
+    load();
     // נתונים עדכניים בכל רגע: רענון כשחוזרים למסך וכל שתי דקות
-    const t = setInterval(() => { if (!document.hidden) load(sel); }, 120_000);
-    const onVis = () => { if (!document.hidden) load(sel); };
+    const t = setInterval(() => { if (!document.hidden) load(); }, 120_000);
+    const onVis = () => { if (!document.hidden) load(); };
     document.addEventListener('visibilitychange', onVis);
     return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); };
-  }, [sel, load, ready]);
+  }, [load, ready]);
 
-  const n = data?.reviews.length ?? 0;
+  const view: Data | null = win === 'zman' ? zdata : base && sliceData(base, win);
+  const cardData = card && 'last' in card && card.last ? base : view;
+  const student = (id: string, name: string) => openCard({ kind: 'student', id, name });
   return (
     <div className={'rosh' + (embedded ? ' embedded' : '')}>
       <header className="rosh-top">
         <h1>ביקורות נוכחות</h1>
-        <div className="rosh-mode" role="tablist" aria-label="תצוגה">
-          {([['table', 'ביקורות'], ['streak', 'מעקב תלמידים']] as const).map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={mode === k} onClick={() => { setMode(k); try { localStorage.setItem('bk_rosh_mode', k); } catch {} }}>{l}</button>
-          ))}
-        </div>
-        {mode === 'streak' ? <StreakPick min={min} setMin={pickMin} /> : <>
-        <div className="rosh-sel" role="radiogroup" aria-label="כמה ביקורות להציג">
-          {Array.from({ length: 10 }, (_, i) => i + 1).map((k) => (
-            <button key={k} role="radio" aria-checked={sel === k} onClick={() => setSel(k)}>{k}</button>
-          ))}
-          <button className="z" role="radio" aria-checked={sel === 'zman'} onClick={() => setSel('zman')}>מתחילת הזמן</button>
-        </div>
-        <p className="rosh-sub">
-          {sel === 'zman'
-            ? (data ? `${data.zman || 'הזמן'} · ${n} ביקורות` : '…')
-            : sel === 1 ? 'הביקורת האחרונה' : `${sel} הביקורות האחרונות`}
-          {n > 0 && ' · לחצו על ביקורת או על תלמיד לפרטים'}
-        </p>
-        </>}
         <div className="rosh-actions">
           {!embedded && <PushToggle api={`/api/rosh/${token}/push`} onLabel="התראות פעילות במחשב הזה" offLabel="הפעלת התראות במחשב הזה"
-            testMsg="נשלחה התראת בדיקה — היא אמורה להופיע בפינת המסך" onRefresh={() => { load(sel); reqs.reload(); }} />}
+            testMsg="נשלחה התראת בדיקה — היא אמורה להופיע בפינת המסך" onRefresh={() => { load(); reqs.reload(); }} />}
           {!embedded && <button className="rreq-btn" onClick={() => setAsk({ mode: 'create' })}><CalIcon /> בקשה לבצע ביקורת</button>}
           <button className="rreq-btn" onClick={() => openCard({ kind: 'print' })}><PrintIcon /> הדפסה</button>
         </div>
         {!embedded && <RequestsStrip reqs={reqs} onPick={(r) => setAsk({ mode: 'repropose', req: r })} />}
       </header>
 
-      {mode === 'streak' ? <StreakView token={token} min={min} onStudent={(id, name) => openCard({ kind: 'student', id, name })} />
-        : err ? <div className="empty">{err}</div>
-        : !data ? <div className="loading">טוען…</div>
-        : !n ? <div className="empty">{sel === 'zman' ? 'עוד לא נערכו ביקורות בזמן הזה.' : 'אין ביקורות סגורות.'}</div>
+      {err ? <div className="empty">{err}</div>
+        : !base ? <div className="loading">טוען…</div>
+        : !base.reviews.length ? <div className="empty">אין ביקורות סגורות.</div>
         : (
-          <div className="rosh-scroll">
-            <table className="ptable rosh-table">
-              <thead className="psum">
-                {SUMMARY.map(([label, get], li) => (
-                  <tr key={label}>
-                    <th className="pname">{label}</th>
-                    {data.reviews.map((r, j) => (
-                      <th key={r.id} className="pcol rcol" onClick={() => openReview(j)}
-                        {...(li === 0 ? { role: 'button', tabIndex: 0, 'aria-label': `פרטי ביקורת ${r.number}`, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openReview(j); } } } : {})}>
-                        {li === 0 ? <><span className="rlink">{get(r)}</span>{r.test && <span className="tbadge" title="נסגרה במצב בדיקה">בדיקה</span>}</> : get(r)}
-                      </th>
-                    ))}
-                  </tr>
-                ))}
-              </thead>
-              <tbody>
-                {data.rows.map((row, i) => (
-                  <tr key={i}>
-                    <td className="pname">
-                      <button className="sname" onClick={() => openCard({ kind: 'student', id: row.id, name: `${row.last} ${row.first}` })}>{row.last} {row.first}</button>
-                    </td>
-                    {row.statuses.map((st, j) => {
-                      const note = row.notes[j];
-                      return note
-                        ? (
-                          // הערה: הסטטוס + "יש הערה"; לחיצה על המשבצת פותחת את ההערה המלאה
-                          <td key={j} className="pcol has-note rnote-cell" role="button" tabIndex={0} aria-label={`${st}, יש הערה — לחיצה לקריאה`}
-                            onClick={() => openCard({ kind: 'note', id: row.id, name: `${row.last} ${row.first}`, col: j, status: st, note })}
-                            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openCard({ kind: 'note', id: row.id, name: `${row.last} ${row.first}`, col: j, status: st, note }); } }}>
-                            <span className="rnote-in">{st} – <span className="rnote-tag">הערה</span></span>
-                          </td>
-                        )
-                        : <td key={j} className="pcol">{st}</td>;
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <>
+            <LastReview data={base} onOpen={() => openCard({ kind: 'review', col: 0, last: true })} onStudent={student} />
+            <section className="rsec">
+              <h2 className="rsec-h">תופעות חוזרות</h2>
+              <WinPick win={win} setWin={pickWin} zman={zdata?.zman} total={view?.reviews.length} />
+              {!view ? <div className="loading">טוען…</div>
+                : !view.reviews.length ? <div className="empty">עוד לא נערכו ביקורות בזמן הזה.</div>
+                : <Repeats data={view} tab={tab} setTab={pickTab}
+                    onReview={(j) => openCard({ kind: 'review', col: j })} onStudent={student}
+                    onNote={(c) => openCard({ kind: 'note', ...c })} />}
+            </section>
+          </>
         )}
-      {data && card?.kind === 'review' && data.reviews[card.col] && <ReviewCard data={data} col={card.col} onClose={closeReview} onStudent={(id, name) => openCard({ kind: 'student', id, name })}
-        onDelete={onDelete && (async () => { const r = data.reviews[card.col]; if (await onDelete(r)) { closeReview(); load(sel); } })} />}
+      {cardData && card?.kind === 'review' && cardData.reviews[card.col] && <ReviewCard data={cardData} col={card.col} onClose={closeReview} onStudent={student}
+        onDelete={onDelete && (async () => { const r = cardData.reviews[card.col]; if (await onDelete(r)) { closeReview(); load(); } })} />}
       {ask && (
         <WhenDialog
           title={ask.mode === 'create' ? 'בקשה לבצע ביקורת' : 'בחירת מועד אחר'}
@@ -172,35 +128,200 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
             reqs.flash('הבקשה נשלחה למזכירות');
           }} />
       )}
-      {card?.kind === 'print' && <PrintCard token={token} initial={sel} onClose={closeReview} />}
+      {card?.kind === 'print' && <PrintCard token={token} initial={win === 'zman' ? 'zman' : Math.min(win, 10)} onClose={closeReview} />}
       {card?.kind === 'student' && <StudentCard token={token} id={card.id} name={card.name} onClose={closeReview} />}
-      {data && card?.kind === 'note' && data.reviews[card.col] && (
-        <NoteCard card={card} review={data.reviews[card.col]} onClose={closeReview}
+      {view && card?.kind === 'note' && view.reviews[card.col] && (
+        <NoteCard card={card} review={view.reviews[card.col]} onClose={closeReview}
           onStudent={() => setCard({ kind: 'student', id: card.id, name: card.name })} />
       )}
     </div>
   );
 }
 
-/* ---------- כרטיס של ביקורת אחת: פרטים + סינון לפי סטטוס ---------- */
+/* ---------- סדר הסטטוסים — תמיד כמו במסך ביצוע הביקורת ---------- */
 
-// אותן לשוניות כמו בכרטיס התלמיד; כל לשונית היא גם המונה
-const TABS: { key: string; label: string; match: (s: string) => boolean }[] = [
-  { key: 'bishuv', label: 'בישוב', match: (s) => s === 'בישוב' },
-  { key: 'chaser', label: 'חסר', match: (s) => s === 'חסר' },
-  { key: 'loana', label: 'לא ענה', match: (s) => s === 'לא ענה' },
-  { key: 'nirsham', label: 'נרשם', match: (s) => s === 'נרשם' },
-  { key: 'all', label: 'הכל', match: () => true },
-];
+const ORDER = ['נוכח', 'בישוב', 'חסר', 'לא ענה', 'נרשם'];
+const TABLE = 'טבלה';
+const isReal = (type: string) => type.startsWith('חיצונית');
+// בביקורת אמת אין "בישוב" ו"לא ענה"
+const statusesFor = (types: string[]) => types.every(isReal) ? ORDER.filter((s) => s !== 'בישוב' && s !== 'לא ענה') : ORDER;
+const stCls: Record<string, string> = { 'נוכח': 'p', 'בישוב': 'b', 'חסר': 'c', 'לא ענה': 'l', 'נרשם': 'n' };
+
+type Win = number | 'zman';
+function sliceData(d: Data, n: number): Data {
+  return { ...d, reviews: d.reviews.slice(0, n), rows: d.rows.map((r) => ({ ...r, statuses: r.statuses.slice(0, n), notes: r.notes.slice(0, n), out: r.out?.slice(0, n) })) };
+}
+
+/** לשוניות בסגנון כרום: הלשונית הנבחרת "נפתחת" אל התוכן שמתחתיה */
+function ChromeTabs({ tabs, cur, onPick, label }: { tabs: { key: string; label: string; n?: number }[]; cur: string; onPick: (k: string) => void; label: string }) {
+  return (
+    <div className="ctabs" role="tablist" aria-label={label}>
+      {tabs.map((t) => (
+        <button key={t.key} role="tab" aria-selected={cur === t.key} className={'ct-' + (stCls[t.key] || 'x')} onClick={() => onPick(t.key)}>
+          {t.label}{t.n !== undefined && <span>{t.n}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- למעלה: הביקורת האחרונה ---------- */
+
+function LastReview({ data, onOpen, onStudent }: { data: Data; onOpen: () => void; onStudent: (id: string, name: string) => void }) {
+  const r = data.reviews[0];
+  const sts = statusesFor([r.type]);
+  const people = data.rows.filter((row) => !row.out?.[0]).map((row) => ({ id: row.id, name: `${row.last} ${row.first}`, s: row.statuses[0] || 'נוכח', note: row.notes[0] }));
+  const [tab, setTab] = useState('חסר');
+  const cur = sts.includes(tab) ? tab : 'חסר';
+  const list = people.filter((p) => p.s === cur);
+  return (
+    <section className="rsec">
+      <h2 className="rsec-h">הביקורת האחרונה</h2>
+      <button className="rlast-h" onClick={onOpen}>
+        <b>#{r.number} · {typeLabel(r.type)}</b> · {r.date_heb} · {r.time}
+        {r.pct !== null && <> · נוכחות <bdi dir="ltr">{pct(r.pct)}</bdi></>}
+        {r.passed !== null && <> · {r.passed ? <b className="pass">✓ עובר</b> : <b className="fail">✗ נכשל</b>}</>}
+        {r.test && <span className="tbadge">בדיקה</span>}
+        <span className="rlast-more">לכל הפרטים ›</span>
+      </button>
+      <ChromeTabs label="סטטוס בביקורת האחרונה" cur={cur} onPick={setTab}
+        tabs={sts.map((s) => ({ key: s, label: s, n: people.filter((p) => p.s === s).length }))} />
+      <ul className="cpanel rcard-list" key={cur}>
+        {list.length ? list.map((p) => (
+          <li key={p.id} className={p.note ? 'has-note' : undefined}>
+            <button className="nm sname" onClick={() => onStudent(p.id, p.name)}>{p.name}</button>
+            {p.note && <span className="nt">{p.note}</span>}
+          </li>
+        )) : <li className="empty-li">אין תלמידים בסטטוס הזה</li>}
+      </ul>
+    </section>
+  );
+}
+
+/* ---------- מתחת: תופעות חוזרות + הטבלה המלאה ---------- */
+
+function WinPick({ win, setWin, zman, total }: { win: Win; setWin: (w: Win) => void; zman?: string; total?: number }) {
+  return (
+    <>
+      <div className="rosh-sel wide" role="radiogroup" aria-label="כמה ביקורות אחרונות">
+        {WINDOWS.map((k) => (
+          <button key={k} role="radio" aria-checked={win === k} onClick={() => setWin(k)}>{k}</button>
+        ))}
+        <button className="z" role="radio" aria-checked={win === 'zman'} onClick={() => setWin('zman')}>מתחילת הזמן</button>
+      </div>
+      <p className="rosh-sub">
+        {win === 'zman' ? `${zman || 'הזמן'}${total !== undefined ? ` · ${total} ביקורות` : ''}` : win === 1 ? 'בביקורת האחרונה' : `ב-${win} הביקורות האחרונות`}
+        {' · מילואים, אשפוז, חתונה וביקורות שהתלמיד לא היה בהן לא נספרות'}
+      </p>
+    </>
+  );
+}
+
+function Repeats({ data, tab, setTab, onReview, onStudent, onNote }: {
+  data: Data; tab: string; setTab: (t: string) => void; onReview: (j: number) => void; onStudent: (id: string, name: string) => void;
+  onNote: (c: { id: string; name: string; col: number; status: string; note: string }) => void;
+}) {
+  const n = data.reviews.length;
+  const sts = statusesFor(data.reviews.map((r) => r.type));
+  const lists = Object.fromEntries(sts.map((st) => [st, data.rows
+    .map((r) => ({ r, ...countOf(r.statuses, r.out, st, n) }))
+    .filter((x) => x.hits > 0)
+    .sort((a, b) => b.hits - a.hits || b.hits / b.seen - a.hits / a.seen || b.run - a.run || a.r.last.localeCompare(b.r.last, 'he'))]));
+  const cur = tab === TABLE || sts.includes(tab) ? tab : 'חסר';
+  const good = cur === 'נוכח';
+  // צבע לפי החלק מתוך הביקורות שנספרו: עד חצי צהוב · עד 80% כתום · מעל אדום (בנוכח — ירוק)
+  const level = (hits: number, seen: number) => { const f = hits / Math.max(seen, 1); return f > 0.8 ? 4 : f > 0.5 ? 3 : 2; };
+  const dots = Math.min(n, 10);
+  return (
+    <>
+      <ChromeTabs label="תצוגה" cur={cur} onPick={setTab}
+        tabs={[{ key: TABLE, label: 'טבלה' }, ...sts.map((s) => ({ key: s, label: s, n: lists[s].length }))]} />
+      {cur === TABLE ? (
+        <div className="cpanel rosh-scroll">
+          <table className="ptable rosh-table">
+            <thead className="psum">
+              {SUMMARY.map(([label, get], li) => (
+                <tr key={label}>
+                  <th className="pname">{label}</th>
+                  {data.reviews.map((r, j) => (
+                    <th key={r.id} className="pcol rcol" onClick={() => onReview(j)}
+                      {...(li === 0 ? { role: 'button', tabIndex: 0, 'aria-label': `פרטי ביקורת ${r.number}`, onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onReview(j); } } } : {})}>
+                      {li === 0 ? <><span className="rlink">{get(r)}</span>{r.test && <span className="tbadge" title="נסגרה במצב בדיקה">בדיקה</span>}</> : get(r)}
+                    </th>
+                  ))}
+                </tr>
+              ))}
+            </thead>
+            <tbody>
+              {data.rows.map((row, i) => (
+                <tr key={i}>
+                  <td className="pname">
+                    <button className="sname" onClick={() => onStudent(row.id, `${row.last} ${row.first}`)}>{row.last} {row.first}</button>
+                  </td>
+                  {row.statuses.map((st, j) => {
+                    if (row.out?.[j]) return <td key={j} className="pcol out" title="לא היה ברשימה">–</td>;
+                    const note = row.notes[j];
+                    const name = `${row.last} ${row.first}`;
+                    return note
+                      ? (
+                        // הערה: הסטטוס + "הערה"; לחיצה על המשבצת פותחת את ההערה המלאה
+                        <td key={j} className="pcol has-note rnote-cell" role="button" tabIndex={0} aria-label={`${st || 'נוכח'}, יש הערה — לחיצה לקריאה`}
+                          onClick={() => onNote({ id: row.id, name, col: j, status: st, note })}
+                          onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onNote({ id: row.id, name, col: j, status: st, note }); } }}>
+                          <span className="rnote-in">{st} – <span className="rnote-tag">הערה</span></span>
+                        </td>
+                      )
+                      : <td key={j} className="pcol">{st}</td>;
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <ul className="cpanel streak-list" key={cur + n}>
+          {lists[cur].length ? lists[cur].map(({ r, run, hits, seen }) => (
+            <li key={r.id}>
+              <span className={'sbadge ' + (good ? 'g' : 'b') + level(hits, seen)} title={`${hits} מתוך ${seen}`}>
+                <b>{hits}</b><small>מתוך {seen}</small>
+              </span>
+              <span className="sname-wrap">
+                <button className="sname" onClick={() => onStudent(r.id, `${r.last} ${r.first}`)}>{r.last} {r.first}</button>
+                <small className="rosh-sub">
+                  {seen < n ? `נספרו ${seen} מתוך ${n} ביקורות` : `${n} ביקורות`}
+                  {n > 1 && (run >= 2 ? ` · ${run} ברצף עד האחרונה` : run === 1 ? ' · גם באחרונה' : '')}
+                </small>
+              </span>
+              <span className="sdots" aria-label={`${dots} הביקורות האחרונות, מהחדשה`}>
+                {r.statuses.slice(0, dots).map((raw, j) => {
+                  if (r.out?.[j]) return <i key={j} className="o" title={`#${data.reviews[j].number} · לא היה ברשימה`} />;
+                  const s = stOf(raw);
+                  return <i key={j} className={NEUTRAL.has(s) ? 'x' : dotCls[s] || 'x'} title={`#${data.reviews[j].number} · ${s}`} />;
+                })}
+              </span>
+            </li>
+          )) : <li className="empty-li">{`אף אחד לא ${good ? 'היה נוכח' : `היה "${cur}"`} ${n === 1 ? 'בביקורת האחרונה' : `ב-${n} הביקורות האחרונות`}`}</li>}
+          {lists[cur].length > 0 && <li className="sdots-key rosh-sub">
+            <i className="p" />נוכח <i className="b" />בישוב <i className="c" />חסר <i className="l" />לא ענה <i className="n" />נרשם <i className="x" />מילואים / אשפוז / חתונה <i className="o" />לא היה ברשימה
+            {` · הנקודות: ${dots} הביקורות האחרונות, מימין החדשה`}
+          </li>}
+        </ul>
+      )}
+    </>
+  );
+}
+
+/* ---------- כרטיס של ביקורת אחת: פרטים + סינון לפי סטטוס ---------- */
 
 function ReviewCard({ data, col, onClose, onStudent, onDelete }: { data: Data; col: number; onClose: () => void; onStudent: (id: string, name: string) => void; onDelete?: () => void }) {
   const r = data.reviews[col];
-  const [tab, setTab] = useState('chaser');
-  // תא ריק בטבלה = נוכח
-  const people = data.rows.map((row) => ({ id: row.id, name: `${row.last} ${row.first}`, s: row.statuses[col] || 'נוכח', note: row.notes[col] }));
-  const tabs = TABS.map((t) => ({ ...t, n: people.filter((p) => t.match(p.s)).length }));
-  const cur = tabs.find((t) => t.key === tab) || tabs[1];
-  const list = people.filter((p) => cur.match(p.s));
+  const [tab, setTab] = useState('חסר');
+  // תא ריק בטבלה = נוכח; מי שלא היה ברשימה של הביקורת — לא מופיע
+  const people = data.rows.filter((row) => !row.out?.[col]).map((row) => ({ id: row.id, name: `${row.last} ${row.first}`, s: row.statuses[col] || 'נוכח', note: row.notes[col] }));
+  const sts = statusesFor([r.type]);
+  const tabs = [...sts.map((s) => ({ key: s, label: s, n: people.filter((p) => p.s === s).length })), { key: 'all', label: 'הכל', n: people.length }];
+  const cur = tabs.some((t) => t.key === tab) ? tab : 'חסר';
+  const list = cur === 'all' ? people : people.filter((p) => p.s === cur);
   useSheet(onClose);
 
   return (
@@ -217,12 +338,8 @@ function ReviewCard({ data, col, onClose, onStudent, onDelete }: { data: Data; c
           </div>
           <button className="rcard-x" onClick={onClose} aria-label="סגירה">✕</button>
         </header>
-        <div className="rcard-tabs fit counts" role="tablist">
-          {tabs.map((t) => (
-            <button key={t.key} role="tab" aria-selected={cur.key === t.key} onClick={() => setTab(t.key)}>{t.label} <span>{t.n}</span></button>
-          ))}
-        </div>
-        <ul className="rcard-list" key={tab}>
+        <ChromeTabs label="סטטוס" cur={cur} onPick={setTab} tabs={tabs} />
+        <ul className="rcard-list cpanel flat" key={cur}>
           {list.length ? list.map((p, i) => (
             <li key={i} className={p.note ? 'has-note' : undefined}>
               <button className="nm sname" onClick={() => onStudent(p.id, p.name)}>{p.name}</button>
@@ -244,7 +361,7 @@ type Hist = { id: number; number: number; date_heb: string; time: string; type: 
 function StudentCard({ token, id, name, onClose }: { token: string; id: string; name: string; onClose: () => void }) {
   const [hist, setHist] = useState<Hist | null>(null);
   const [err, setErr] = useState('');
-  const [tab, setTab] = useState<'bishuv' | 'chaser' | 'loana' | 'nirsham' | 'all'>('chaser');
+  const [tab, setTab] = useState('חסר');
   useEffect(() => {
     fetch(`/api/rosh/${token}/student?id=${encodeURIComponent(id)}`, { cache: 'no-store' })
       .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || 'שגיאה'); setHist(j); })
@@ -255,8 +372,7 @@ function StudentCard({ token, id, name, onClose }: { token: string; id: string; 
   const count = (f: (s: string) => boolean) => (hist || []).filter((h) => f(h.status)).length;
   const present = count((s) => s === 'נוכח' || s === 'מילואים' || s === 'אשפוז' || s === 'חתונה');
   const total = hist?.length || 0;
-  const TAB_ST = { bishuv: 'בישוב', chaser: 'חסר', loana: 'לא ענה', nirsham: 'נרשם' } as const;
-  const inTab = (st: string) => tab === 'all' || st === TAB_ST[tab];
+  const inTab = (st: string) => tab === 'all' || st === tab;
   const list = (hist || []).filter((h) => inTab(h.status));
 
   return (
@@ -274,21 +390,16 @@ function StudentCard({ token, id, name, onClose }: { token: string; id: string; 
         </header>
         {err ? <p className="empty">{err}</p> : !hist ? <p className="loading">טוען…</p> : (
           <>
-            <div className="rcard-tabs fit counts" role="tablist">
-              <button role="tab" aria-selected={tab === 'bishuv'} onClick={() => setTab('bishuv')}>בישוב <span>{count((s) => s === 'בישוב')}</span></button>
-              <button role="tab" aria-selected={tab === 'chaser'} onClick={() => setTab('chaser')}>חסר <span>{count((s) => s === 'חסר')}</span></button>
-              <button role="tab" aria-selected={tab === 'loana'} onClick={() => setTab('loana')}>לא ענה <span>{count((s) => s === 'לא ענה')}</span></button>
-              <button role="tab" aria-selected={tab === 'nirsham'} onClick={() => setTab('nirsham')}>נרשם <span>{count((s) => s === 'נרשם')}</span></button>
-              <button role="tab" aria-selected={tab === 'all'} onClick={() => setTab('all')}>הכל <span>{total}</span></button>
-            </div>
-            <ul className="rcard-list" key={tab}>
+            <ChromeTabs label="סטטוס" cur={tab} onPick={setTab}
+              tabs={[...ORDER.map((st) => ({ key: st, label: st, n: count((s) => s === st) })), { key: 'all', label: 'הכל', n: total }]} />
+            <ul className="rcard-list cpanel flat" key={tab}>
               {list.length ? list.map((h) => (
                 <li key={h.id} className={h.note ? 'has-note' : undefined}>
                   <span className="nm">#{h.number} · {h.date_heb} <small className="rosh-sub">{typeLabel(h.type)}</small></span>
                   <span className={'st' + (h.status === 'נוכח' ? ' ok' : '')}>{h.status}</span>
                   {h.note && <span className="nt">{h.note}</span>}
                 </li>
-              )) : <li className="empty-li">{tab === 'chaser' ? 'לא היה חסר באף ביקורת' : tab === 'loana' ? 'תמיד ענה' : tab === 'all' ? 'אין ביקורות' : 'אין ביקורות בקטגוריה הזו'}</li>}
+              )) : <li className="empty-li">{tab === 'חסר' ? 'לא היה חסר באף ביקורת' : tab === 'לא ענה' ? 'תמיד ענה' : tab === 'all' ? 'אין ביקורות' : 'אין ביקורות בקטגוריה הזו'}</li>}
             </ul>
           </>
         )}
@@ -477,18 +588,11 @@ function PrintCard({ token, initial, onClose }: { token: string; initial: PrintC
   );
 }
 
-/* ---------- מעקב תלמידים: מי היה הכי הרבה פעמים בסטטוס מסוים ב-N הביקורות האחרונות ---------- */
+/* ---------- ספירה: כמה פעמים בסטטוס ב-N הביקורות האחרונות ---------- */
 
 // מילואים / אשפוז / חתונה — ניטרליים: לא נספרים. גם ביקורת שהתלמיד לא היה בה ברשימה לא נספרת.
 const NEUTRAL = new Set(['מילואים', 'אשפוז', 'חתונה']);
 const WINDOWS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30];
-const STREAK_TABS = [
-  { key: 'לא ענה', label: 'לא ענה', good: false },
-  { key: 'חסר', label: 'חסר', good: false },
-  { key: 'בישוב', label: 'בישוב', good: false },
-  { key: 'נרשם', label: 'נרשם', good: false },
-  { key: 'נוכח', label: 'נוכח', good: true },
-] as const;
 const stOf = (s: string) => s || 'נוכח'; // תא ריק = נוכח
 const dotCls: Record<string, string> = { 'נוכח': 'p', 'בישוב': 'b', 'חסר': 'c', 'לא ענה': 'l', 'נרשם': 'n' };
 
@@ -505,93 +609,3 @@ function countOf(statuses: string[], out: boolean[] | undefined, st: string, n: 
   return { run, hits, seen };
 }
 
-function StreakPick({ min, setMin }: { min: number; setMin: (k: number) => void }) {
-  return (
-    <>
-      <div className="rosh-sel" role="radiogroup" aria-label="כמה ביקורות אחרונות">
-        {WINDOWS.map((k) => (
-          <button key={k} role="radio" aria-checked={min === k} onClick={() => setMin(k)}>{k}</button>
-        ))}
-      </div>
-      <p className="rosh-sub">
-        {min === 1 ? 'בביקורת האחרונה' : `ב-${min} הביקורות האחרונות, מהכי הרבה פעמים להכי מעט`}
-        {' · מילואים, אשפוז, חתונה וביקורות שהתלמיד לא היה בהן לא נספרות · ביקורות במצב בדיקה לא נספרות'}
-      </p>
-    </>
-  );
-}
-
-function StreakView({ token, min, onStudent }: { token: string; min: number; onStudent: (id: string, name: string) => void }) {
-  const [data, setData] = useState<Data | null>(null);
-  const [err, setErr] = useState('');
-  const [tab, setTab] = useState<string>('לא ענה');
-  useEffect(() => {
-    try {
-      const t = localStorage.getItem('bk_rosh_streak_tab'); if (t && STREAK_TABS.some((x) => x.key === t)) setTab(t);
-    } catch {}
-  }, []);
-  useEffect(() => {
-    const load = () => fetch(`/api/rosh/${token}?n=streak`, { cache: 'no-store' })
-      .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || 'שגיאה'); setData(j); setErr(''); })
-      .catch((e) => setErr(e instanceof Error ? e.message : String(e)));
-    load();
-    const t = setInterval(() => { if (!document.hidden) load(); }, 120_000);
-    const onVis = () => { if (!document.hidden) load(); };
-    document.addEventListener('visibilitychange', onVis);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); };
-  }, [token]);
-  const pickTab = (k: string) => { setTab(k); try { localStorage.setItem('bk_rosh_streak_tab', k); } catch {} };
-
-  const total = data?.reviews.length || 0;
-  const n = Math.min(min, total);
-  const lists = Object.fromEntries(STREAK_TABS.map((t) => [t.key, (data?.rows || [])
-    .map((r) => ({ r, ...countOf(r.statuses, r.out, t.key, n) }))
-    .filter((x) => x.hits > 0)
-    .sort((a, b) => b.hits - a.hits || b.hits / b.seen - a.hits / a.seen || b.run - a.run || a.r.last.localeCompare(b.r.last, 'he'))]));
-  const cur = STREAK_TABS.find((t) => t.key === tab)!;
-  const list = lists[tab] || [];
-  // צבע לפי החלק מתוך הביקורות שנספרו: עד חצי צהוב · עד 80% כתום · מעל אדום (בנוכח — ירוק)
-  const level = (hits: number, seen: number) => { const f = hits / Math.max(seen, 1); return f > 0.8 ? 4 : f > 0.5 ? 3 : 2; };
-  const dots = Math.min(n, 10);
-
-  return (
-    <>
-      {err ? <div className="empty">{err}</div> : !data ? <div className="loading">טוען…</div> : !total ? <div className="empty">אין ביקורות סגורות.</div> : (
-        <section className="streak">
-          <div className="rcard-tabs fit counts" role="tablist">
-            {STREAK_TABS.map((t) => (
-              <button key={t.key} role="tab" aria-selected={tab === t.key} onClick={() => pickTab(t.key)}>{t.label} <span>{lists[t.key].length}</span></button>
-            ))}
-          </div>
-          <ul className="streak-list" key={tab + min}>
-            {list.length ? list.map(({ r, run, hits, seen }) => (
-              <li key={r.id}>
-                <span className={'sbadge ' + (cur.good ? 'g' : 'b') + level(hits, seen)} title={`${hits} מתוך ${seen}`}>
-                  <b>{hits}</b><small>מתוך {seen}</small>
-                </span>
-                <span className="sname-wrap">
-                  <button className="sname" onClick={() => onStudent(r.id, `${r.last} ${r.first}`)}>{r.last} {r.first}</button>
-                  <small className="rosh-sub">
-                    {seen < n ? `נספרו ${seen} מתוך ${n} ביקורות` : `${n} ביקורות`}
-                    {run >= 2 ? ` · ${run} ברצף עד האחרונה` : run === 1 ? ' · גם באחרונה' : ''}
-                  </small>
-                </span>
-                <span className="sdots" aria-label={`${dots} הביקורות האחרונות, מהחדשה`}>
-                  {r.statuses.slice(0, dots).map((raw, j) => {
-                    if (r.out?.[j]) return <i key={j} className="o" title={`#${data.reviews[j].number} · לא היה ברשימה`} />;
-                    const s = stOf(raw);
-                    return <i key={j} className={NEUTRAL.has(s) ? 'x' : dotCls[s] || 'x'} title={`#${data.reviews[j].number} · ${s}`} />;
-                  })}
-                </span>
-              </li>
-            )) : <li className="empty-li">{`אף אחד לא ${cur.label === 'נוכח' ? 'היה נוכח' : `היה "${cur.label}"`} ${n === 1 ? 'בביקורת האחרונה' : `ב-${n} הביקורות האחרונות`}`}</li>}
-          </ul>
-          <p className="sdots-key rosh-sub">
-            <i className="p" />נוכח <i className="b" />בישוב <i className="c" />חסר <i className="l" />לא ענה <i className="n" />נרשם <i className="x" />מילואים / אשפוז / חתונה <i className="o" />לא היה ברשימה
-            {` · הנקודות: ${dots} הביקורות האחרונות, מימין החדשה`}
-          </p>
-        </section>
-      )}
-    </>
-  );
-}
