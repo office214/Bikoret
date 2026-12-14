@@ -18,8 +18,9 @@ The admin screen shows requests-log.json (repo root) as "יומן בקשות": t
 - Every change request from the user (in chat, or through the floating Claude button) gets an entry, committed together with the change. A message with several requests → one entry for each.
 - Entry: `{ "at": "YYYY-MM-DD HH:MM", "status": "...", "text": "...", "more": "..." }` – newest first.
   - `at`: Israel time, when he asked.
-  - `text`: one short Hebrew line – what was asked (not how it was done).
-  - `more` (only for complex items): a few Hebrew lines – what was done, caveats, what is left for him.
+  - Minimal – he asked for as little text as possible.
+  - `text`: a few Hebrew words – what was asked (not how it was done).
+  - `more`: usually none. Only when something is left for him (a test, a setup, a decision) – one short Hebrew line.
   - No personal data (ת"ז, students' phones, addresses).
 - `status`: `done` · `waiting` (needs him: an answer, a test, a setup) · `open` (not done yet) · `partial` · `failed` (why, in `more`) · `dropped` · `suggest`.
 - When a later step settles an earlier entry (a test passed, a setup was made, a fix replaced it), update that entry's status. Otherwise don't rewrite old entries.
