@@ -43,7 +43,7 @@ export function ClaudeTab() {
   if (!ready) return null;
   return (
     <button type="button" role="tab" data-claude-tab aria-selected={open} className="claude-tab" onClick={() => dispatchEvent(new Event('claude-edit:toggle'))}>
-      <span className="ct-ic"><Spark size={24} /></span><Wordmark height={12} />
+      <span className="ct-sep" aria-hidden="true" /><span className="ct-ic"><Spark size={24} /></span><Wordmark height={12} />
     </button>
   );
 }
