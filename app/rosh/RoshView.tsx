@@ -481,7 +481,7 @@ function PrintCard({ token, initial, onClose }: { token: string; initial: PrintC
 
 // מילואים / אשפוז / חתונה — ניטרליים: לא נספרים. גם ביקורת שהתלמיד לא היה בה ברשימה לא נספרת.
 const NEUTRAL = new Set(['מילואים', 'אשפוז', 'חתונה']);
-const WINDOWS = [2, 3, 4, 5, 6, 8, 10, 15, 20, 30];
+const WINDOWS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30];
 const STREAK_TABS = [
   { key: 'לא ענה', label: 'לא ענה', good: false },
   { key: 'חסר', label: 'חסר', good: false },
@@ -514,7 +514,7 @@ function StreakPick({ min, setMin }: { min: number; setMin: (k: number) => void 
         ))}
       </div>
       <p className="rosh-sub">
-        {`ב-${min} הביקורות האחרונות, מהכי הרבה פעמים להכי מעט`}
+        {min === 1 ? 'בביקורת האחרונה' : `ב-${min} הביקורות האחרונות, מהכי הרבה פעמים להכי מעט`}
         {' · מילואים, אשפוז, חתונה וביקורות שהתלמיד לא היה בהן לא נספרות · ביקורות במצב בדיקה לא נספרות'}
       </p>
     </>
@@ -584,7 +584,7 @@ function StreakView({ token, min, onStudent }: { token: string; min: number; onS
                   })}
                 </span>
               </li>
-            )) : <li className="empty-li">{`אף אחד לא ${cur.label === 'נוכח' ? 'היה נוכח' : `היה "${cur.label}"`} ב-${n} הביקורות האחרונות`}</li>}
+            )) : <li className="empty-li">{`אף אחד לא ${cur.label === 'נוכח' ? 'היה נוכח' : `היה "${cur.label}"`} ${n === 1 ? 'בביקורת האחרונה' : `ב-${n} הביקורות האחרונות`}`}</li>}
           </ul>
           <p className="sdots-key rosh-sub">
             <i className="p" />נוכח <i className="b" />בישוב <i className="c" />חסר <i className="l" />לא ענה <i className="n" />נרשם <i className="x" />מילואים / אשפוז / חתונה <i className="o" />לא היה ברשימה
