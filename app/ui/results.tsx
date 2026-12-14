@@ -4,7 +4,7 @@
 import { useEffect, useState } from 'react';
 import RoshView from '../rosh/RoshView';
 import { api, errMsg, useUi, Warn } from './kit';
-import { Spark } from './ClaudeEdit';
+import { Spark, Wordmark } from './ClaudeEdit';
 
 export function Results({ admin }: { admin: boolean }) {
   const { dialog, toast } = useUi();
@@ -43,7 +43,7 @@ export function ClaudeTab() {
   if (!ready) return null;
   return (
     <button type="button" role="tab" data-claude-tab aria-selected={open} className="claude-tab" onClick={() => dispatchEvent(new Event('claude-edit:toggle'))}>
-      <span className="ct-ic"><Spark size={17} /></span>Claude
+      <span className="ct-ic"><Spark size={24} /></span><Wordmark height={12} />
     </button>
   );
 }

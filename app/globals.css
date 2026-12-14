@@ -1291,10 +1291,10 @@ section.fresh > .letter { animation: letter-in .3s ease-out; overflow: hidden; }
 .rs-filter button[aria-pressed="true"] { background: var(--sel-bg); border-color: var(--sel-line); color: var(--sel-text); }
 .rs-filter button[aria-pressed="true"] b { color: inherit; }
 
-/* הלשונית "Claude" — עיגול לבן עם הסמל, כמו שאר הלשוניות בגודל */
-nav.tabs .claude-tab .ct-ic { width: 26px; height: 26px; border-radius: 50%; background: #fff; display: grid; place-items: center;
-  box-shadow: 0 3px 10px -3px rgba(20,30,40,.3), 0 0 0 1px rgba(20,30,40,.06); }
-nav.tabs .claude-tab .ct-ic svg { width: 17px; height: 17px; }
+/* הלשונית "Claude" — הסמל לבד (בלי עיגול) והמילה Claude באותיות של הלוגו */
+nav.tabs .claude-tab .ct-ic { display: grid; place-items: center; height: 24px; }
+nav.tabs .claude-tab .ct-ic svg { width: 24px; height: 24px; }
+nav.tabs .claude-tab > svg { width: 50px; height: 12px; }
 /* "תוצאות" בתוך האפליקציה: הכותרת לא דביקה (יש כותרת לאפליקציה), ומקום לסרגל הלשוניות */
 .rosh.embedded .rosh-top { position: static; border-radius: 0; }
 .rosh.embedded { padding-bottom: 12px; }
