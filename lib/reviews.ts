@@ -530,7 +530,7 @@ export async function roshData(sel: number | 'zman' | 'streak') {
   let reviews;
   let zman = '';
   if (sel === 'streak') {
-    // רצפים: 30 הביקורות האחרונות, בלי ביקורות שנסגרו במצב בדיקה
+    // מעקב תלמידים: 30 הביקורות האחרונות, בלי ביקורות שנסגרו במצב בדיקה
     reviews = await sql`select ${sql.unsafe(REVIEW_COLS)} from reviews where status = 'closed' and not coalesce(test, false) order by number desc limit 30`;
   } else if (sel === 'zman') {
     ({ reviews, zman } = await zmanReviews());

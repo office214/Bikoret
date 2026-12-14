@@ -31,7 +31,7 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   useSoftOverscroll(); // רענון במשיכה (של כרום) בראש הדף
   const [sel, setSel] = useState<Sel>(3);
   const [mode, setMode] = useState<'table' | 'streak'>('table');
-  const [min, setMin] = useState(5);   // רצפים: כמה ביקורות אחרונות בודקים
+  const [min, setMin] = useState(5);   // מעקב תלמידים: כמה ביקורות אחרונות בודקים
   const pickMin = (k: number) => { setMin(k); try { localStorage.setItem('bk_rosh_streak_n', String(k)); } catch {} };
   const [ready, setReady] = useState(false);
   // הבחירה האחרונה נזכרת במכשיר (נקראת אחרי הטעינה, כדי שהשרת והדפדפן יציגו אותו דבר)
@@ -84,7 +84,7 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
       <header className="rosh-top">
         <h1>ביקורות נוכחות</h1>
         <div className="rosh-mode" role="tablist" aria-label="תצוגה">
-          {([['table', 'ביקורות'], ['streak', 'רצפים']] as const).map(([k, l]) => (
+          {([['table', 'ביקורות'], ['streak', 'מעקב תלמידים']] as const).map(([k, l]) => (
             <button key={k} role="tab" aria-selected={mode === k} onClick={() => { setMode(k); try { localStorage.setItem('bk_rosh_mode', k); } catch {} }}>{l}</button>
           ))}
         </div>
@@ -477,7 +477,7 @@ function PrintCard({ token, initial, onClose }: { token: string; initial: PrintC
   );
 }
 
-/* ---------- רצפים: מי היה הכי הרבה פעמים בסטטוס מסוים ב-N הביקורות האחרונות ---------- */
+/* ---------- מעקב תלמידים: מי היה הכי הרבה פעמים בסטטוס מסוים ב-N הביקורות האחרונות ---------- */
 
 // מילואים / אשפוז / חתונה — ניטרליים: לא נספרים. גם ביקורת שהתלמיד לא היה בה ברשימה לא נספרת.
 const NEUTRAL = new Set(['מילואים', 'אשפוז', 'חתונה']);
