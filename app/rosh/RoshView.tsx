@@ -10,7 +10,7 @@ type Review = {
   id: number; number: number; date_heb: string; time: string; type: string; total: number;
   chaser: number; nirsham: number; bishuv: number; lo_ana: number; pct: number | null; passed: boolean | null; test?: boolean;
 };
-type Data = { reviews: Review[]; rows: { id: string; last: string; first: string; statuses: string[]; notes: string[] }[]; zman: string };
+type Data = { reviews: Review[]; rows: { id: string; last: string; first: string; statuses: string[]; notes: string[]; out?: boolean[] }[]; zman: string };
 type Card = { kind: 'review'; col: number } | { kind: 'student'; id: string; name: string }
   | { kind: 'note'; id: string; name: string; col: number; status: string; note: string } | { kind: 'print' };
 type Sel = number | 'zman';
@@ -31,14 +31,14 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   useSoftOverscroll(); // רענון במשיכה (של כרום) בראש הדף
   const [sel, setSel] = useState<Sel>(3);
   const [mode, setMode] = useState<'table' | 'streak'>('table');
-  const [min, setMin] = useState(2);   // רצפים: רצף של לפחות
-  const pickMin = (k: number) => { setMin(k); try { localStorage.setItem('bk_rosh_streak_min', String(k)); } catch {} };
+  const [min, setMin] = useState(5);   // רצפים: כמה ביקורות אחרונות בודקים
+  const pickMin = (k: number) => { setMin(k); try { localStorage.setItem('bk_rosh_streak_n', String(k)); } catch {} };
   const [ready, setReady] = useState(false);
   // הבחירה האחרונה נזכרת במכשיר (נקראת אחרי הטעינה, כדי שהשרת והדפדפן יציגו אותו דבר)
   useEffect(() => {
     try { const v = localStorage.getItem('bk_rosh_sel'); if (v === 'zman') setSel('zman'); else if (v && +v >= 1 && +v <= 10) setSel(+v); } catch {}
     try { if (localStorage.getItem('bk_rosh_mode') === 'streak') setMode('streak'); } catch {}
-    try { const m = Number(localStorage.getItem('bk_rosh_streak_min')); if (m >= 1 && m <= 10) setMin(m); } catch {}
+    try { const m = Number(localStorage.getItem('bk_rosh_streak_n')); if (WINDOWS.includes(m)) setMin(m); } catch {}
     setReady(true);
   }, []);
   const [data, setData] = useState<Data | null>(null);
@@ -477,10 +477,11 @@ function PrintCard({ token, initial, onClose }: { token: string; initial: PrintC
   );
 }
 
-/* ---------- רצפים: מי ברצף של אותו סטטוס בביקורות האחרונות ---------- */
+/* ---------- רצפים: מי היה הכי הרבה פעמים בסטטוס מסוים ב-N הביקורות האחרונות ---------- */
 
-// מילואים / אשפוז / חתונה — ניטרליים: לא שוברים רצף ולא נספרים בו
+// מילואים / אשפוז / חתונה — ניטרליים: לא נספרים. גם ביקורת שהתלמיד לא היה בה ברשימה לא נספרת.
 const NEUTRAL = new Set(['מילואים', 'אשפוז', 'חתונה']);
+const WINDOWS = [2, 3, 4, 5, 6, 8, 10, 15, 20, 30];
 const STREAK_TABS = [
   { key: 'לא ענה', label: 'לא ענה', good: false },
   { key: 'חסר', label: 'חסר', good: false },
@@ -491,10 +492,12 @@ const STREAK_TABS = [
 const stOf = (s: string) => s || 'נוכח'; // תא ריק = נוכח
 const dotCls: Record<string, string> = { 'נוכח': 'p', 'בישוב': 'b', 'חסר': 'c', 'לא ענה': 'l', 'נרשם': 'n' };
 
-function streakOf(statuses: string[], st: string) {
+/** ב-n הביקורות האחרונות: כמה פעמים בסטטוס (hits), מתוך כמה שנספרו (seen), ורצף נוכחי מהאחרונה (run) */
+function countOf(statuses: string[], out: boolean[] | undefined, st: string, n: number) {
   let run = 0, hits = 0, seen = 0, broken = false;
-  for (const raw of statuses) {           // מהחדשה לישנה
-    const s = stOf(raw);
+  for (let i = 0; i < Math.min(n, statuses.length); i++) {   // מהחדשה לישנה
+    if (out?.[i]) continue;
+    const s = stOf(statuses[i]);
     if (NEUTRAL.has(s)) continue;
     seen++;
     if (s === st) { hits++; if (!broken) run++; } else broken = true;
@@ -505,14 +508,14 @@ function streakOf(statuses: string[], st: string) {
 function StreakPick({ min, setMin }: { min: number; setMin: (k: number) => void }) {
   return (
     <>
-      <div className="rosh-sel" role="radiogroup" aria-label="רצף של לפחות">
-        {Array.from({ length: 10 }, (_, i) => i + 1).map((k) => (
+      <div className="rosh-sel" role="radiogroup" aria-label="כמה ביקורות אחרונות">
+        {WINDOWS.map((k) => (
           <button key={k} role="radio" aria-checked={min === k} onClick={() => setMin(k)}>{k}</button>
         ))}
       </div>
       <p className="rosh-sub">
-        {min === 1 ? 'בביקורת האחרונה' : `${min} ביקורות ברצף ומעלה`}
-        {' · מילואים, אשפוז וחתונה לא שוברים רצף · ביקורות במצב בדיקה לא נספרות'}
+        {`ב-${min} הביקורות האחרונות, מהכי הרבה פעמים להכי מעט`}
+        {' · מילואים, אשפוז, חתונה וביקורות שהתלמיד לא היה בהן לא נספרות · ביקורות במצב בדיקה לא נספרות'}
       </p>
     </>
   );
@@ -539,14 +542,17 @@ function StreakView({ token, min, onStudent }: { token: string; min: number; onS
   }, [token]);
   const pickTab = (k: string) => { setTab(k); try { localStorage.setItem('bk_rosh_streak_tab', k); } catch {} };
 
+  const total = data?.reviews.length || 0;
+  const n = Math.min(min, total);
   const lists = Object.fromEntries(STREAK_TABS.map((t) => [t.key, (data?.rows || [])
-    .map((r) => ({ r, ...streakOf(r.statuses, t.key) }))
-    .filter((x) => x.run >= min)
-    .sort((a, b) => b.run - a.run || b.hits - a.hits || a.r.last.localeCompare(b.r.last, 'he'))]));
+    .map((r) => ({ r, ...countOf(r.statuses, r.out, t.key, n) }))
+    .filter((x) => x.hits > 0)
+    .sort((a, b) => b.hits - a.hits || b.hits / b.seen - a.hits / a.seen || b.run - a.run || a.r.last.localeCompare(b.r.last, 'he'))]));
   const cur = STREAK_TABS.find((t) => t.key === tab)!;
   const list = lists[tab] || [];
-  const total = data?.reviews.length || 0;
-  const level = (run: number) => (run >= 4 ? 4 : run);   // 2 צהוב · 3 כתום · 4+ אדום (בנוכח — ירוק)
+  // צבע לפי החלק מתוך הביקורות שנספרו: עד חצי צהוב · עד 80% כתום · מעל אדום (בנוכח — ירוק)
+  const level = (hits: number, seen: number) => { const f = hits / Math.max(seen, 1); return f > 0.8 ? 4 : f > 0.5 ? 3 : 2; };
+  const dots = Math.min(n, 10);
 
   return (
     <>
@@ -560,25 +566,29 @@ function StreakView({ token, min, onStudent }: { token: string; min: number; onS
           <ul className="streak-list" key={tab + min}>
             {list.length ? list.map(({ r, run, hits, seen }) => (
               <li key={r.id}>
-                <span className={'sbadge ' + (cur.good ? 'g' : 'b') + level(run)} title={`${run} ביקורות ברצף`}>
-                  <b>{run >= total ? `${run}+` : run}</b><small>ברצף</small>
+                <span className={'sbadge ' + (cur.good ? 'g' : 'b') + level(hits, seen)} title={`${hits} מתוך ${seen}`}>
+                  <b>{hits}</b><small>מתוך {seen}</small>
                 </span>
                 <span className="sname-wrap">
                   <button className="sname" onClick={() => onStudent(r.id, `${r.last} ${r.first}`)}>{r.last} {r.first}</button>
-                  <small className="rosh-sub">{hits} מתוך {seen} האחרונות</small>
+                  <small className="rosh-sub">
+                    {seen < n ? `נספרו ${seen} מתוך ${n} ביקורות` : `${n} ביקורות`}
+                    {run >= 2 ? ` · ${run} ברצף עד האחרונה` : run === 1 ? ' · גם באחרונה' : ''}
+                  </small>
                 </span>
-                <span className="sdots" aria-label="10 הביקורות האחרונות, מהחדשה">
-                  {r.statuses.slice(0, 10).map((raw, j) => {
+                <span className="sdots" aria-label={`${dots} הביקורות האחרונות, מהחדשה`}>
+                  {r.statuses.slice(0, dots).map((raw, j) => {
+                    if (r.out?.[j]) return <i key={j} className="o" title={`#${data.reviews[j].number} · לא היה ברשימה`} />;
                     const s = stOf(raw);
                     return <i key={j} className={NEUTRAL.has(s) ? 'x' : dotCls[s] || 'x'} title={`#${data.reviews[j].number} · ${s}`} />;
                   })}
                 </span>
               </li>
-            )) : <li className="empty-li">{min === 1 ? `אף אחד לא ${cur.label === 'נוכח' ? 'היה נוכח' : `"${cur.label}"`} בביקורת האחרונה` : `אין תלמידים עם ${min} ברצף`}</li>}
+            )) : <li className="empty-li">{`אף אחד לא ${cur.label === 'נוכח' ? 'היה נוכח' : `היה "${cur.label}"`} ב-${n} הביקורות האחרונות`}</li>}
           </ul>
           <p className="sdots-key rosh-sub">
-            <i className="p" />נוכח <i className="b" />בישוב <i className="c" />חסר <i className="l" />לא ענה <i className="n" />נרשם <i className="x" />מילואים / אשפוז / חתונה
-            {' · הנקודות: 10 הביקורות האחרונות, מימין החדשה'}
+            <i className="p" />נוכח <i className="b" />בישוב <i className="c" />חסר <i className="l" />לא ענה <i className="n" />נרשם <i className="x" />מילואים / אשפוז / חתונה <i className="o" />לא היה ברשימה
+            {` · הנקודות: ${dots} הביקורות האחרונות, מימין החדשה`}
           </p>
         </section>
       )}

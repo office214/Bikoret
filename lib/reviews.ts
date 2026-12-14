@@ -480,6 +480,8 @@ async function studentTable(reviews: readonly { id?: unknown }[]) {
     id: p.student_id as string, last: p.last_name as string, first: p.first_name as string,
     statuses: reviews.map((r) => map.get(`${r.id}:${p.student_id}`)?.s || ''),
     notes: reviews.map((r) => map.get(`${r.id}:${p.student_id}`)?.n || ''),
+    // לא היה ברשימת התלמידים של הביקורת (עוד לא הגיע לישיבה / לא היה רשום) — לא "נוכח"
+    out: reviews.map((r) => !map.has(`${r.id}:${p.student_id}`)),
   }));
 }
 
