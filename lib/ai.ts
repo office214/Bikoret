@@ -343,3 +343,44 @@ export async function testGemini(key: string): Promise<KeyTest> {
   const result = await aiReply('2 - אני בחתונה של אחי בבני ברק', k);
   return result ? { ok: true, saveKey: true, result } : { ok: false, saveKey: true, error: 'המפתח תקין ונשמר ✓ — אבל Gemini לא החזיר תשובה לדוגמה. נסה "בדיקת המפתח השמור" בעוד כמה דקות.' };
 }
+
+/**
+ * תמלול הקלטה קצרה (עברית) — לכפתור Claude הצף בשלוש האפליקציות: הטלפון מקליט בשקט (בלי הצפצוף של הדפדפן) והשרת מתמלל.
+ * נשלח רק האודיו; בלי מפתח — מחזיר null (ואז הכפתור משתמש בהכתבה של הדפדפן).
+ */
+export async function transcribeAudio(audio: string, mime: string): Promise<string | null> {
+  const key = await geminiKey();
+  if (!key) return null;
+  const body = {
+    contents: [{ role: 'user', parts: [
+      { text: 'Transcribe this Hebrew speech word for word. Fix obvious speech-to-text slips, add light punctuation. Return only the text, nothing else. If there is no speech, return nothing.' },
+      { inline_data: { mime_type: (mime || 'audio/webm').split(';')[0], data: audio } },
+    ] }],
+    generationConfig: { temperature: 0 },
+  };
+  const models: { model: string; think: Think }[] = [
+    { model: 'gemini-flash-latest', think: { thinkingLevel: 'low' } },
+    { model: 'gemini-2.5-flash', think: { thinkingBudget: 0 } },
+    { model: 'gemini-flash-lite-latest', think: { thinkingLevel: 'minimal' } },
+  ];
+  let last = 'התמלול נכשל';
+  for (const { model, think } of models) {
+    let t: Think = think;
+    for (let tries = 0; tries < 2; tries++) {
+      try {
+        const r = await gfetch(model, key, t ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: t } } : body, 40_000);
+        if (r.ok) {
+          const j = await r.json();
+          return (j?.candidates?.[0]?.content?.parts || []).map((p: { text?: string }) => p.text || '').join('').trim();
+        }
+        const msg = (await r.text()).slice(0, 200);
+        console.warn('[gemini:stt]', model, r.status, msg);
+        last = `התמלול נכשל (${r.status})`;
+        if (r.status === 400 && t && /think/i.test(msg)) { t = null; continue; }
+        if (BUSY.includes(r.status) || r.status === 400) break;
+        throw new Error(last);
+      } catch (e) { last = e instanceof Error ? e.message : last; break; }
+    }
+  }
+  throw new Error(last);
+}
