@@ -619,7 +619,7 @@ function StudentHist({ token, data, active }: { token: string; data: Data; activ
   const all = data.rows.map((r) => ({ id: r.id, name: `${r.last} ${r.first}`, alt: `${r.first} ${r.last}` }))
     .sort((a, b) => a.name.localeCompare(b.name, 'he'));
   const found = nq ? all.filter((p) => norm(p.name).includes(nq) || norm(p.alt).includes(nq)).slice(0, 12) : [];
-  const choose = (p: { id: string; name: string }) => { setPick(p); setQ(''); };
+  const choose = (p: { id: string; name: string }) => { setPick(p); setQ(''); setHedit(true); };   // מיד שואלים כמה ביקורות אחורה
 
   if (!pick) return (
     <div className="tcard hsearch">
