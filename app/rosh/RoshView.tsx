@@ -34,14 +34,14 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   const [ready, setReady] = useState(false);
   // הבחירה האחרונה נזכרת במכשיר (נקראת אחרי הטעינה, כדי שהשרת והדפדפן יציגו אותו דבר)
   useEffect(() => {
-    try { const v = localStorage.getItem('bk_rosh_win'); if (v === 'zman') setWin('zman'); else if (WINDOWS.includes(Number(v))) setWin(Number(v)); } catch {}
+    try { const v = localStorage.getItem('bk_rosh_win'); if (v === 'zman') setWin('zman'); else if (Number(v) >= 1 && Number(v) <= 30) setWin(Number(v)); } catch {}
     try { const t = localStorage.getItem('bk_rosh_tab'); if (t && (t === TABLE || ORDER.includes(t))) setTab(t); } catch {}
     setReady(true);
   }, []);
   const pickWin = (w: Win) => { setWin(w); try { localStorage.setItem('bk_rosh_win', String(w)); } catch {} };
   // "תופעות חוזרות": בורר משלו לכמה ביקורות אחורה
   const [repWin, setRepWin] = useState<Win>(5);
-  useEffect(() => { try { const v = localStorage.getItem('bk_rosh_rep_win'); if (v === 'zman') setRepWin('zman'); else if (WINDOWS.includes(Number(v))) setRepWin(Number(v)); } catch {} }, []);
+  useEffect(() => { try { const v = localStorage.getItem('bk_rosh_rep_win'); if (v === 'zman') setRepWin('zman'); else if (Number(v) >= 1 && Number(v) <= 30) setRepWin(Number(v)); } catch {} }, []);
   const pickRepWin = (w: Win) => { setRepWin(w); try { localStorage.setItem('bk_rosh_rep_win', String(w)); } catch {} };
   const pickTab = (t: string) => { setTab(t); try { localStorage.setItem('bk_rosh_tab', t); } catch {} };
   // שני כרטיסים מתקפלים — אחד פתוח בכל פעם; כפתור צף מעביר לשני
@@ -282,7 +282,7 @@ type Opt = { key: string; label: string; n?: number };
 const winKey = (w: Win) => String(w);
 const winOf = (k: string): Win => (k === 'zman' ? 'zman' : Number(k));
 const winText = (w: Win) => (w === 'zman' ? 'מתחילת הזמן' : w === 1 ? 'רק הביקורת האחרונה' : `${w} ביקורות אחורה`);
-const winOpts = (): Opt[] => [...WINDOWS.map((k) => ({ key: String(k), label: winText(k) })), { key: 'zman', label: winText('zman') }];
+const winOpts = (): Opt[] => [...Array.from({ length: 30 }, (_, i) => i + 1).map((k) => ({ key: String(k), label: winText(k) })), { key: 'zman', label: winText('zman') }];
 
 /** בורר שנראה כמו טקסט של הכותרת עם חץ; הבחירה עצמה ברשימה של הטלפון */
 function TSel({ value, opts, onChange, label }: { value: string; opts: Opt[]; onChange: (k: string) => void; label: string }) {
@@ -333,28 +333,41 @@ function IntroPick({ title, views, view, win, needsWin, onDone }: {
 }) {
   const [v, setV] = useState(view);
   const [w, setW] = useState<Win>(win);
+  const [step, setStep] = useState(0);
+  const [lastN, setLastN] = useState(win === 'zman' ? 5 : win);
   useSheet(() => onDone(v, w));
+  const two = needsWin(v);
   return (
     <div className="rcard-bg center" onClick={(e) => { if (e.target === e.currentTarget) onDone(v, w); }}>
       <section className="rnote rintro" role="dialog" aria-modal="true" aria-label={title}>
         <h2>{title}</h2>
-        <p className="rintro-q">מה להציג?</p>
-        <div className="rintro-chips">
-          {views.map((o) => (
-            <button key={o.key} type="button" aria-pressed={v === o.key} className={'ct-' + (stCls[o.key] || 'x')} onClick={() => setV(o.key)}>
-              {o.label}{o.n !== undefined && <small>{o.n}</small>}
-            </button>
-          ))}
-        </div>
-        {needsWin(v) && <>
-          <p className="rintro-q">כמה ביקורות אחורה?</p>
-          <div className="rintro-chips">
-            {winOpts().map((o) => (
-              <button key={o.key} type="button" aria-pressed={winKey(w) === o.key} onClick={() => setW(winOf(o.key))}>{o.key === 'zman' ? 'מתחילת הזמן' : o.key === '1' ? 'האחרונה' : o.key}</button>
+        {two && <div className="rintro-steps" aria-hidden="true"><i className={step === 0 ? 'on' : ''} /><i className={step === 1 ? 'on' : ''} /></div>}
+        {step === 0 ? <>
+          <p className="rintro-q">מה להציג?</p>
+          <div className="rintro-list" role="radiogroup">
+            {views.map((o) => (
+              <button key={o.key} type="button" role="radio" aria-checked={v === o.key} className={'ct-' + (stCls[o.key] || 'x')} onClick={() => setV(o.key)}>
+                <span className="ri-dot" />{o.label}{o.n !== undefined && <small>{o.n}</small>}
+              </button>
             ))}
           </div>
+        </> : <>
+          <p className="rintro-q">כמה ביקורות אחורה?</p>
+          <div className={'rintro-range' + (w === 'zman' ? ' off' : '')}>
+            <b>{w === 'zman' ? 'מתחילת הזמן' : winText(w)}</b>
+            <input type="range" min={1} max={30} value={lastN} aria-label="כמה ביקורות אחורה" style={{ '--p': `${((lastN - 1) / 29) * 100}%` } as React.CSSProperties}
+              onChange={(e) => { const n = Number(e.target.value); setLastN(n); setW(n); }} />
+            <div className="rintro-ends"><span>רק האחרונה</span><span>30 אחורה</span></div>
+          </div>
+          <button type="button" className="rintro-zman" aria-pressed={w === 'zman'} onClick={() => setW(w === 'zman' ? lastN : 'zman')}>מתחילת הזמן</button>
         </>}
-        <button className="btn solid rintro-ok" onClick={() => onDone(v, w)}>הצג</button>
+        <p className="rintro-note">אפשר לשנות בכל רגע מהכותרת</p>
+        <div className="rintro-btns">
+          {step === 1 && <button className="btn rintro-back" onClick={() => setStep(0)}>חזרה</button>}
+          {two && step === 0
+            ? <button className="btn solid rintro-ok" onClick={() => setStep(1)}>הבא</button>
+            : <button className="btn solid rintro-ok" onClick={() => onDone(v, w)}>הצג</button>}
+        </div>
       </section>
     </div>
   );
@@ -801,7 +814,6 @@ function PrintCard({ token, initial, onClose }: { token: string; initial: PrintC
 
 // מילואים / אשפוז / חתונה — ניטרליים: לא נספרים. גם ביקורת שהתלמיד לא היה בה ברשימה לא נספרת.
 const NEUTRAL = new Set(['מילואים', 'אשפוז', 'חתונה']);
-const WINDOWS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20, 30];
 const stOf = (s: string) => s || 'נוכח'; // תא ריק = נוכח
 const dotCls: Record<string, string> = { 'נוכח': 'p', 'בישוב': 'b', 'חסר': 'c', 'לא ענה': 'l', 'נרשם': 'n' };
 
