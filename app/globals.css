@@ -1619,3 +1619,8 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .fold.open .fold-h:hover, .fold.open .fold-h:active { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
 .fold-up { flex: none; color: var(--accent); }
 .fold.open { --fh: 58px; }
+/* הפיל של הביקורת האחרונה: דק וצמוד לטקסט, עם מרווח מהכותרת-כפתור ומהבוררים */
+.rpill-row { padding: 10px 0 16px; }
+.rpill { padding: 4px 12px; font-size: .84em; line-height: 1.3; width: fit-content; }
+.fold-in .rpill-row { padding: 16px 0 20px; }
+.rpill { padding: 3px 12px; font-size: .8em; }
