@@ -1498,3 +1498,8 @@ ul.tpanel { list-style: none; margin: 0; padding: 4px 14px 10px; }
 .rtitle { gap: 6px; }
 .rtitle-n { flex-basis: 100%; margin: 0; order: 5; }
 .rtitle-hint { order: 6; }
+/* הביקורת האחרונה: הסטטוס של כל תלמיד בעמודה ישרה, בצבע הלשונית */
+.rcard-list li { align-items: center; }
+.rcard-list .st-tag { grid-column: 2; grid-row: 1; justify-self: end; min-width: 4.6em; text-align: center; padding: 2px 10px; border-radius: 999px; font-size: .85em; font-weight: 800; color: #fff; background: var(--muted); }
+.st-tag.ct-p { background: #2FA55A; } .st-tag.ct-b { background: #3B82D6; } .st-tag.ct-c { background: #D93025; }
+.st-tag.ct-l { background: #F29900; } .st-tag.ct-n { background: #8E6CCF; }

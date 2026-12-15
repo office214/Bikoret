@@ -281,7 +281,7 @@ function Fold({ id, open, onToggle, title, sub, children }: { id: string; open: 
 type Opt = { key: string; label: string; n?: number };
 const winKey = (w: Win) => String(w);
 const winOf = (k: string): Win => (k === 'zman' ? 'zman' : Number(k));
-const winText = (w: Win) => (w === 'zman' ? 'מתחילת הזמן' : w === 1 ? 'הביקורת האחרונה' : `${w} ביקורות אחרונות`);
+const winText = (w: Win) => (w === 'zman' ? 'מתחילת הזמן' : w === 1 ? 'רק הביקורת האחרונה' : `${w} ביקורות אחורה`);
 const winOpts = (): Opt[] => [...WINDOWS.map((k) => ({ key: String(k), label: winText(k) })), { key: 'zman', label: winText('zman') }];
 
 /** בורר שנראה כמו טקסט של הכותרת עם חץ; הבחירה עצמה ברשימה של הטלפון */
@@ -394,6 +394,7 @@ function LastReview({ data, onOpen, onStudent, table, win, setWin, active }: {
         {list.length ? list.map((p) => (
           <li key={p.id} className={p.note ? 'has-note' : undefined}>
             <button className="nm sname" onClick={() => onStudent(p.id, p.name)}>{p.name}</button>
+            <span className={'st-tag ct-' + (stCls[p.s] || 'x')}>{p.s}</span>
             {p.note && <span className="nt">{p.note}</span>}
           </li>
         )) : <li className="empty-li">אין תלמידים בסטטוס הזה</li>}
