@@ -1558,3 +1558,29 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .fold:not(.open):hover { border-color: var(--accent); }
 .fold:not(.open):active { transform: translateY(2px) scale(.985); box-shadow: 0 0 0 color-mix(in srgb, var(--accent) 35%, transparent), 0 6px 16px -12px rgb(20 40 70 / .45); }
 @media (pointer: coarse) { .hsearch { min-height: 75dvh; } }
+/* היסטוריית תלמיד: חלון שנפתח מלמעלה (בטלפון — שדה החיפוש תמיד מעל המקלדת) */
+.histsheet { align-items: flex-start; padding: 10px 10px 0; }
+.histsheet .rcard { height: auto; max-height: calc(100dvh - 20px); border-radius: 18px; display: flex; flex-direction: column; overflow: hidden; width: min(560px, 100%); }
+.hsearch { padding: 12px 14px 16px; min-height: 0 !important; }
+.hs-top { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.hs-top h2 { flex: 1; margin: 0; font-size: 1.1em; color: var(--accent); }
+.hview { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.hview .rtitle { position: static; flex: none; }
+.hview .rcard-x { order: 4; margin-inline-start: auto; }
+.hview .rcard-list { flex: 1; min-height: 0; overflow-y: auto; }
+/* כפתורים צפים: בצד שמאל, אחד מעל השני, עם כיתוב קטן מתחת */
+.rfabs { position: fixed; z-index: 40; inset-inline-end: 12px; bottom: calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+.rosh.embedded .rfabs { bottom: calc(var(--navh, 64px) + 12px); }
+.rfabs.over-leg { bottom: calc(var(--navh, 0px) + 84px + 10px + env(safe-area-inset-bottom)); }
+.rosh.embedded .rfabs.over-leg { bottom: calc(var(--navh, 0px) + 84px + 10px); }
+.rfab { pointer-events: auto; display: flex; flex-direction: column; align-items: center; gap: 3px; border: 0; background: none; padding: 0; font: inherit; cursor: pointer; color: var(--text); }
+.rfab .rfab-i { width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--on-accent); box-shadow: 0 8px 20px -6px rgb(0 0 0 / .45); transition: transform .12s; }
+.rfab.small .rfab-i { width: 42px; height: 42px; background: var(--surface); color: var(--accent); box-shadow: 0 0 0 2px var(--accent), 0 6px 16px -6px rgb(0 0 0 / .35); }
+.rfab:active .rfab-i { transform: scale(.92); }
+.rfab small { font-size: .66em; font-weight: 800; line-height: 1.15; max-width: 72px; text-align: center; padding: 1px 6px; border-radius: 8px; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(4px); }
+.rfab.small { animation: rfab-in .3s cubic-bezier(.2,.9,.3,1.2) both; }
+@keyframes rfab-in { from { opacity: 0; transform: translateY(10px) scale(.85); } }
+@media print { .rfabs { display: none !important; } }
+.hview { position: relative; }
+.hview .rtitle { padding-inline-end: 54px; }
+.hview .rcard-x { position: absolute; top: 12px; inset-inline-end: 10px; z-index: 2; margin: 0; }
