@@ -1628,3 +1628,20 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .rosh-top.slim { padding: 8px 16px; }
 .rosh-top.slim h1 { margin: 0; font-size: 1.05em; }
 .rosh-top.slim .rreqs { margin-top: 8px; }
+/* אחרי הבחירה בחלונית: הבוררים מהבהבים בצהוב-זהב בולט, וגם המשפט "אפשר לשנות" מודגש בצהוב ומהבהב לפני שהוא נעלם */
+.rtitle.flash .tsel { animation: tsel-gold 1.1s ease-in-out 4; }
+@keyframes tsel-gold {
+  0%, 100% { background: var(--surface); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 30%, transparent); transform: none; }
+  50% { background: #FFE27A; color: #3d2c00; box-shadow: 0 0 0 3px #F5B700, 0 0 18px 4px rgb(245 183 0 / .55); transform: scale(1.06); }
+}
+.rtitle-hint { justify-self: start; width: fit-content; max-width: 100%; padding: 3px 10px; border-radius: 8px; color: #4a3500;
+  animation: hint-gold 5.6s ease both; }
+@keyframes hint-gold {
+  0% { opacity: 0; transform: translateY(-4px); background: #FFE27A; }
+  8% { opacity: 1; transform: none; background: #FFE27A; box-shadow: 0 0 0 2px #F5B700; }
+  20% { background: #FFF4C2; box-shadow: none; } 32% { background: #FFE27A; box-shadow: 0 0 0 2px #F5B700; }
+  44% { background: #FFF4C2; box-shadow: none; } 56% { background: #FFE27A; box-shadow: 0 0 0 2px #F5B700; }
+  85% { opacity: 1; background: #FFF4C2; box-shadow: none; }
+  100% { opacity: 0; background: #FFF4C2; }
+}
+@media (prefers-reduced-motion: reduce) { .rtitle.flash .tsel { animation: none; background: #FFE27A; } .rtitle-hint { animation: none; background: #FFE27A; } }

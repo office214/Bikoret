@@ -344,7 +344,7 @@ function useIntro(id: string, active: boolean) {
   const done = () => {
     setShow(false);
     try { memSet('bk_rosh_intro2_' + id, '1'); } catch {}
-    setFlash(true); setTimeout(() => setFlash(false), 4200);
+    setFlash(true); setTimeout(() => setFlash(false), 5600);
   };
   return { show, flash, done };
 }
