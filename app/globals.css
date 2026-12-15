@@ -1533,3 +1533,18 @@ ul.tpanel { list-style: none; margin: 0; padding: 4px 14px 10px; }
 .rintro-range input::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; background: var(--surface); border: 3px solid var(--accent); }
 .rintro-list button[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); border-width: 2px; }
 .rintro-list button:not([aria-checked="true"]):hover { background: var(--surface); }
+/* היסטוריית תלמיד */
+.hsearch { padding: 14px; }
+.hs-box { display: flex; align-items: center; gap: 8px; padding: 0 12px; height: 48px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--surface); color: var(--muted); }
+.hs-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent); }
+.hs-box input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: max(16px, 1em); font-weight: 700; }
+.hs-list { list-style: none; margin: 8px 0 0; padding: 0; }
+.hs-list li { border-bottom: 1px solid var(--line); }
+.hs-list li:last-child { border-bottom: 0; }
+.hs-list button { width: 100%; text-align: start; padding: 12px 6px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 700; cursor: pointer; }
+.hs-list button:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.hs-list .empty-li { color: var(--muted); text-align: center; padding: 18px 0; }
+.hs-tip { margin: 10px 2px 0; color: var(--muted); font-size: .85em; font-weight: 600; text-align: center; }
+.tsel.hs-name { border: 0; font: inherit; font-weight: 800; color: var(--accent); }
+.hs-sum { display: flex; flex-wrap: wrap; gap: 4px; }
+.st-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .8em; font-weight: 800; color: #fff; background: var(--muted); white-space: nowrap; }

@@ -45,9 +45,9 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   const pickRepWin = (w: Win) => { setRepWin(w); try { localStorage.setItem('bk_rosh_rep_win', String(w)); } catch {} };
   const pickTab = (t: string) => { setTab(t); try { localStorage.setItem('bk_rosh_tab', t); } catch {} };
   // שני כרטיסים מתקפלים — אחד פתוח בכל פעם; כפתור צף מעביר לשני
-  const [fold, setFold] = useState<'last' | 'rep' | null>(null);
-  const toggle = (k: 'last' | 'rep') => setFold((f) => (f === k ? null : k));
-  const jump = (k: 'last' | 'rep') => {
+  const [fold, setFold] = useState<FoldKey | null>(null);
+  const toggle = (k: FoldKey) => setFold((f) => (f === k ? null : k));
+  const jump = (k: FoldKey) => {
     setFold(k);
     // הכרטיס הקודם מתקפל בהנפשה והגבהים זזים — לכן עוקבים אחרי ראש הכרטיס שנפתח עד שההנפשה נגמרת,
     // כך שבסוף רואים את ראש הכרטיס (ולא את אמצע הרשימה)
@@ -136,7 +136,8 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
       // מסגרת הכרטיס (מעבר לגובה הכפתור שבתוכו)
       const f = el.querySelector('.fold') as HTMLElement | null, fh = el.querySelector('.fold-h') as HTMLElement | null;
       const frame = f && fh && !f.classList.contains('open') ? f.offsetHeight - fh.offsetHeight : 2;
-      setFoldH(Math.max(100, Math.floor((limit - (top + window.scrollY) - gap) / 2) - frame));
+      const k = el.querySelectorAll('.fold').length || 1;
+      setFoldH(Math.max(84, Math.floor((limit - (top + window.scrollY) - gap * (k - 1)) / k) - frame));
     };
     m();
     addEventListener('resize', m);
@@ -182,10 +183,13 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
                 {!repView ? <div className="loading">טוען…</div>
                   : <Repeats data={repView} win={repWin} setWin={pickRepWin} tab={tab} setTab={pickTab} onStudent={student} active={fold === 'rep'} />}
               </Fold>
+              <Fold id="hist" open={fold === 'hist'} onToggle={() => toggle('hist')} title="היסטוריית תלמיד" sub="חיפוש תלמיד וכל הסטטוסים שלו">
+                <StudentHist token={token} data={base} active={fold === 'hist'} />
+              </Fold>
             </div>
             {fold && (
-              <button key={fold} className={'fold-jump' + (fold === 'rep' ? ' over-leg' : '')} onClick={() => jump(fold === 'last' ? 'rep' : 'last')}>
-                {fold === 'last' ? '↓ לתופעות חוזרות' : '↑ לביקורת האחרונה'}
+              <button key={fold} className={'fold-jump' + (fold === 'rep' ? ' over-leg' : '')} onClick={() => jump(NEXT_FOLD[fold])}>
+                {fold === 'last' ? '↓ לתופעות חוזרות' : fold === 'rep' ? '↓ להיסטוריית תלמיד' : '↑ לביקורת האחרונה'}
               </button>
             )}
           </>
@@ -572,6 +576,83 @@ function ReviewCard({ data, col, onClose, onStudent, onDelete }: { data: Data; c
         </ul>
         {onDelete && <button type="button" className="rcard-del" onClick={onDelete}>מחיקת ביקורת זו מהתוצאות</button>}
       </section>
+    </div>
+  );
+}
+
+/* ---------- היסטוריית תלמיד: חיפוש שם, ואז כל הסטטוסים שלו בביקורות האחרונות ---------- */
+
+type FoldKey = 'last' | 'rep' | 'hist';
+const NEXT_FOLD: Record<FoldKey, FoldKey> = { last: 'rep', rep: 'hist', hist: 'last' };
+type HWin = number | 'all';
+
+function StudentHist({ token, data, active }: { token: string; data: Data; active: boolean }) {
+  const [q, setQ] = useState('');
+  const [pick, setPick] = useState<{ id: string; name: string } | null>(null);
+  const [hist, setHist] = useState<Hist | null>(null);
+  const [err, setErr] = useState('');
+  const [hwin, setHwin] = useState<HWin>(10);
+  const inp = useRef<HTMLInputElement>(null);
+  useEffect(() => { try { const v = localStorage.getItem('bk_rosh_hist_win'); if (v === 'all') setHwin('all'); else if (Number(v) >= 1 && Number(v) <= 30) setHwin(Number(v)); } catch {} }, []);
+  const pickHwin = (w: HWin) => { setHwin(w); try { localStorage.setItem('bk_rosh_hist_win', String(w)); } catch {} };
+  useEffect(() => { if (active && !pick) setTimeout(() => inp.current?.focus({ preventScroll: true }), 450); }, [active, pick]);
+  useEffect(() => {
+    if (!pick) return;
+    setHist(null); setErr('');
+    fetch(`/api/rosh/${token}/student?id=${encodeURIComponent(pick.id)}`, { cache: 'no-store' })
+      .then(async (r) => { const j = await r.json(); if (!r.ok) throw new Error(j.error || 'שגיאה'); setHist(j); })
+      .catch((e) => setErr(e instanceof Error ? e.message : String(e)));
+  }, [token, pick]);
+
+  const norm = (t: string) => t.replace(/["'׳״\-]/g, '').replace(/\s+/g, ' ').trim();
+  const nq = norm(q);
+  const all = data.rows.map((r) => ({ id: r.id, name: `${r.last} ${r.first}`, alt: `${r.first} ${r.last}` }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'he'));
+  const found = nq ? all.filter((p) => norm(p.name).includes(nq) || norm(p.alt).includes(nq)).slice(0, 12) : [];
+  const choose = (p: { id: string; name: string }) => { setPick(p); setQ(''); };
+
+  if (!pick) return (
+    <div className="tcard hsearch">
+      <label className="hs-box">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+        <input ref={inp} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="שם התלמיד…" aria-label="חיפוש תלמיד" autoComplete="off" />
+      </label>
+      {nq ? (
+        <ul className="hs-list">
+          {found.length ? found.map((p) => <li key={p.id}><button onClick={() => choose(p)}>{p.name}</button></li>)
+            : <li className="empty-li">לא נמצא תלמיד בשם הזה</li>}
+        </ul>
+      ) : <p className="hs-tip">מקלידים כמה אותיות מהשם, ובוחרים מהרשימה</p>}
+    </div>
+  );
+
+  const list = (hist || []).slice(0, hwin === 'all' ? undefined : hwin);
+  const opts: Opt[] = [...Array.from({ length: 30 }, (_, i) => ({ key: String(i + 1), label: i === 0 ? 'רק הביקורת האחרונה' : `${i + 1} ביקורות אחורה` })),
+    { key: 'all', label: 'כל הביקורות שלו' }];
+  const counts = ORDER.map((st) => ({ st, n: list.filter((h) => h.status === st).length })).filter((c) => c.n);
+  return (
+    <div className="tcard">
+      <div className="rtitle ct-x">
+        <button className="tsel hs-name" onClick={() => setPick(null)} title="תלמיד אחר">
+          <span className="tsel-v">{pick.name}</span>
+          <svg className="tsel-c" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="m19 19-3-3" /></svg>
+        </button>
+        <TSel label="כמה ביקורות אחורה" value={String(hwin)} opts={opts} onChange={(k) => pickHwin(k === 'all' ? 'all' : Number(k))} />
+        {hist && <span className="rtitle-n hs-sum">
+          {counts.map((c) => <span key={c.st} className={'st-tag ct-' + (stCls[c.st] || 'x')}>{c.st} {c.n}</span>)}
+        </span>}
+      </div>
+      {err ? <p className="empty">{err}</p> : !hist ? <p className="loading">טוען…</p> : (
+        <ul className="tpanel rcard-list" key={pick.id + hwin}>
+          {list.length ? list.map((h) => (
+            <li key={h.id} className={h.note ? 'has-note' : undefined}>
+              <span className="nm">#{h.number} · {h.date_heb} <small className="rosh-sub">{typeLabel(h.type)}</small></span>
+              <span className={'st-tag ct-' + (stCls[h.status] || 'x')}>{h.status}</span>
+              {h.note && <span className="nt">{h.note}</span>}
+            </li>
+          )) : <li className="empty-li">אין ביקורות לתלמיד הזה</li>}
+        </ul>
+      )}
     </div>
   );
 }
