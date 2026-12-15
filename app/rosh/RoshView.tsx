@@ -27,23 +27,41 @@ const SUMMARY: [string, (r: Review) => React.ReactNode][] = [
 /** מסך ראש הישיבה (וגם לשונית "תוצאות"): למעלה — הביקורת האחרונה; מתחת — תופעות חוזרות ב-N הביקורות האחרונות (או מתחילת הזמן),
  *  עם לשונית "טבלה" לטבלה המלאה. צפייה בלבד.
  *  embedded: בתוך אפליקציית המזכירות — בלי התראות ובקשות של ראש הישיבה; onDelete: מחיקת ביקורת (מנהלים) */
+/* הבחירות בבוררים (וסימון "החלונית כבר הוצגה") נזכרות חצי שעה מהבחירה האחרונה, ורק עד שסוגרים את האפליקציה.
+   אחרי חצי שעה — גם אם האפליקציה פתוחה — הכול מתאפס והחלוניות קופצות שוב */
+const MEM_MS = 30 * 60 * 1000;
+function memClear() { try { Object.keys(sessionStorage).filter((k) => k.startsWith('bk_rosh_')).forEach((k) => sessionStorage.removeItem(k)); } catch {} }
+function memExpired() { try { const t = Number(sessionStorage.getItem('bk_rosh_at')); return !!t && Date.now() - t > MEM_MS; } catch { return false; } }
+function memGet(k: string) { if (memExpired()) memClear(); try { return sessionStorage.getItem(k); } catch { return null; } }
+function memSet(k: string, v: string) { try { sessionStorage.setItem(k, v); sessionStorage.setItem('bk_rosh_at', String(Date.now())); } catch {} }
+
 export default function RoshView({ token, embedded = false, onDelete }: { token: string; embedded?: boolean; onDelete?: (r: { id: number; number: number; date_heb: string; total: number }) => Promise<boolean> }) {
   useSoftOverscroll(); // רענון במשיכה (של כרום) בראש הדף
   const [win, setWin] = useState<Win>(5);          // כמה ביקורות אחרונות (או מתחילת הזמן)
   const [tab, setTab] = useState<string>('חסר');   // "טבלה" או סטטוס
   const [ready, setReady] = useState(false);
+  // חצי שעה בלי בחירה חדשה — מאפסים גם בתוך האפליקציה (הכרטיסים נבנים מחדש, החלוניות יקפצו שוב)
+  const [epoch, setEpoch] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => {
+      if (!memExpired()) return;
+      memClear();
+      setWin(5); setTab('חסר'); setRepWin(5); setFold(null); setEpoch((e) => e + 1);
+    }, 30000);
+    return () => clearInterval(t);
+  }, []);
   // הבחירה האחרונה נזכרת במכשיר (נקראת אחרי הטעינה, כדי שהשרת והדפדפן יציגו אותו דבר)
   useEffect(() => {
-    try { const v = sessionStorage.getItem('bk_rosh_win'); if (v === 'zman') setWin('zman'); else if (Number(v) >= 1 && Number(v) <= 30) setWin(Number(v)); } catch {}
-    try { const t = sessionStorage.getItem('bk_rosh_tab'); if (t && (t === TABLE || ORDER.includes(t))) setTab(t); } catch {}
+    try { const v = memGet('bk_rosh_win'); if (v === 'zman') setWin('zman'); else if (Number(v) >= 1 && Number(v) <= 30) setWin(Number(v)); } catch {}
+    try { const t = memGet('bk_rosh_tab'); if (t && (t === TABLE || ORDER.includes(t))) setTab(t); } catch {}
     setReady(true);
   }, []);
-  const pickWin = (w: Win) => { setWin(w); try { sessionStorage.setItem('bk_rosh_win', String(w)); } catch {} };
+  const pickWin = (w: Win) => { setWin(w); try { memSet('bk_rosh_win', String(w)); } catch {} };
   // "תופעות חוזרות": בורר משלו לכמה ביקורות אחורה
   const [repWin, setRepWin] = useState<Win>(5);
-  useEffect(() => { try { const v = sessionStorage.getItem('bk_rosh_rep_win'); if (v === 'zman') setRepWin('zman'); else if (Number(v) >= 1 && Number(v) <= 30) setRepWin(Number(v)); } catch {} }, []);
-  const pickRepWin = (w: Win) => { setRepWin(w); try { sessionStorage.setItem('bk_rosh_rep_win', String(w)); } catch {} };
-  const pickTab = (t: string) => { setTab(t); try { sessionStorage.setItem('bk_rosh_tab', t); } catch {} };
+  useEffect(() => { try { const v = memGet('bk_rosh_rep_win'); if (v === 'zman') setRepWin('zman'); else if (Number(v) >= 1 && Number(v) <= 30) setRepWin(Number(v)); } catch {} }, []);
+  const pickRepWin = (w: Win) => { setRepWin(w); try { memSet('bk_rosh_rep_win', String(w)); } catch {} };
+  const pickTab = (t: string) => { setTab(t); try { memSet('bk_rosh_tab', t); } catch {} };
   // שני כרטיסים מתקפלים — אחד פתוח בכל פעם; כפתור צף מעביר לשני
   const [fold, setFold] = useState<FoldKey | null>(null);
   // כרטיס פתוח: "חזור" סוגר אותו (אחרי החלונות שמעליו — רמה נמוכה יותר)
@@ -162,7 +180,7 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
         : !base.reviews.length ? <div className="empty">אין ביקורות סגורות.</div>
         : (
           <>
-            <div ref={foldsRef} className={'folds' + (fold ? ' has-open' : '')} style={foldH ? { '--fold-closed': foldH + 'px' } as React.CSSProperties : undefined}>
+            <div key={epoch} ref={foldsRef} className={'folds' + (fold ? ' has-open' : '')} style={foldH ? { '--fold-closed': foldH + 'px' } as React.CSSProperties : undefined}>
               <Fold id="last" open={fold === 'last'} onToggle={() => toggle('last')} title="הביקורת האחרונה"
                 sub={<>#{base.reviews[0].number} · {typeLabel(base.reviews[0].type)} · {base.reviews[0].date_heb}{base.reviews[0].pct !== null && <> · נוכחות <bdi dir="ltr">{pct(base.reviews[0].pct)}</bdi></>}</>}>
                 <LastReview data={base} onOpen={() => openCard({ kind: 'review', col: 0, last: true })} onStudent={student}
@@ -315,17 +333,17 @@ function PickTitle({ title, view, views, onView, win, onWin, fixed, count, flash
 }
 
 /** בכניסה הראשונה לכרטיס: חלונית ששואלת מה להציג וכמה ביקורות אחורה.
- *  הבחירות נשמרות רק עד שסוגרים את האפליקציה (sessionStorage) — בכל כניסה חדשה הכול מתאפס והחלוניות קופצות שוב */
+ *  הבחירות נזכרות חצי שעה / עד שסוגרים את האפליקציה (memGet / memSet) */
 function useIntro(id: string, active: boolean) {
   const [show, setShow] = useState(false);
   const [flash, setFlash] = useState(false);
   useEffect(() => {
     if (!active) return;
-    try { if (!sessionStorage.getItem('bk_rosh_intro2_' + id)) setShow(true); } catch { /* בלי אחסון — לא מציגים */ }
+    try { if (!memGet('bk_rosh_intro2_' + id)) setShow(true); } catch { /* בלי אחסון — לא מציגים */ }
   }, [active, id]);
   const done = () => {
     setShow(false);
-    try { sessionStorage.setItem('bk_rosh_intro2_' + id, '1'); } catch {}
+    try { memSet('bk_rosh_intro2_' + id, '1'); } catch {}
     setFlash(true); setTimeout(() => setFlash(false), 4200);
   };
   return { show, flash, done };
@@ -387,8 +405,8 @@ function LastReview({ data, onOpen, onStudent, table, win, setWin, active }: {
   const sts = statusesFor([r.type]);
   const people = data.rows.filter((row) => !row.out?.[0]).map((row) => ({ id: row.id, name: `${row.last} ${row.first}`, s: row.statuses[0] || 'נוכח', note: row.notes[0] }));
   const [tab, setTab] = useState(TABLE);
-  useEffect(() => { try { const t = sessionStorage.getItem('bk_rosh_last_tab2'); if (t) setTab(t); } catch {} }, []);
-  const pick = (t: string) => { setTab(t); try { sessionStorage.setItem('bk_rosh_last_tab2', t); } catch {} };
+  useEffect(() => { try { const t = memGet('bk_rosh_last_tab2'); if (t) setTab(t); } catch {} }, []);
+  const pick = (t: string) => { setTab(t); try { memSet('bk_rosh_last_tab2', t); } catch {} };
   const cur = tab === TABLE || sts.includes(tab) ? tab : TABLE;
   const list = people.filter((p) => isSt(p.s, cur));
   const views: Opt[] = [{ key: TABLE, label: 'טבלה' }, ...sts.map((st) => ({ key: st, label: st, n: people.filter((p) => isSt(p.s, st)).length }))];
@@ -596,8 +614,8 @@ function StudentHist({ token, data, initial, onClose }: { token: string; data: D
   const [hedit, setHedit] = useState(!!initial);   // נפתח משם של תלמיד — מיד שואלים כמה ביקורות אחורה
   useSheet(onClose);
   const inp = useRef<HTMLInputElement>(null);
-  useEffect(() => { try { const v = sessionStorage.getItem('bk_rosh_hist_win'); if (v === 'all') setHwin('all'); else if (Number(v) >= 1 && Number(v) <= 30) setHwin(Number(v)); } catch {} }, []);
-  const pickHwin = (w: HWin) => { setHwin(w); try { sessionStorage.setItem('bk_rosh_hist_win', String(w)); } catch {} };
+  useEffect(() => { try { const v = memGet('bk_rosh_hist_win'); if (v === 'all') setHwin('all'); else if (Number(v) >= 1 && Number(v) <= 30) setHwin(Number(v)); } catch {} }, []);
+  const pickHwin = (w: HWin) => { setHwin(w); try { memSet('bk_rosh_hist_win', String(w)); } catch {} };
   useEffect(() => { if (!pick) setTimeout(() => inp.current?.focus({ preventScroll: true }), 250); }, [pick]);
   useEffect(() => {
     if (!pick) return;
