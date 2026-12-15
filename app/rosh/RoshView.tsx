@@ -68,14 +68,9 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   const [zdata, setZdata] = useState<Data | null>(null); // מתחילת הזמן
   const [card, setCard] = useState<Card | null>(null);
 
-  // כרטיס (ביקורת או תלמיד): "חזור" בטלפון סוגר אותו (ולא יוצא מהמסך)
-  const openCard = (c: Card) => { setCard(c); try { if (!history.state?.rv) history.pushState({ rv: 1 }, ''); } catch {} };
-  const closeReview = useCallback(() => { if (history.state?.rv) history.back(); else setCard(null); }, []);
-  useEffect(() => {
-    const onPop = () => setCard(null);
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  // כרטיס (ביקורת / תלמיד / הדפסה): "חזור" בטלפון סוגר אותו — מטופל ב-useSheet לכל חלון
+  const openCard = (c: Card) => setCard(c);
+  const closeReview = useCallback(() => setCard(null), []);
   const [err, setErr] = useState('');
   const reqs = useRoshRequests(token);
   const [ask, setAsk] = useState<{ mode: 'create' } | { mode: 'repropose'; req: Req } | null>(null);
@@ -342,7 +337,7 @@ function IntroPick({ title, views, view, win, needsWin, onDone, only, zmanLabel 
   const [w, setW] = useState<Win>(win);
   const [step, setStep] = useState(only === 'win' ? 1 : 0);
   const [lastN, setLastN] = useState(win === 'zman' ? 5 : win);
-  useSheet(() => onDone(v, w));
+  useSheet(() => onDone(v, w), 1);
   const two = !only && needsWin(v);
   return createPortal(
     <div className="rcard-bg center" onClick={(e) => { if (e.target === e.currentTarget) onDone(v, w); }}>
@@ -679,15 +674,42 @@ type Hist = { id: number; number: number; date_heb: string; time: string; type: 
 
 
 let sheets = 0;
-/** התנהגות משותפת לכרטיסים: Escape סוגר, והדף מאחור לא נגלל */
-function useSheet(onClose: () => void) {
+/* "חזור" (בטלפון / בדפדפן) סוגר את החלון העליון בלבד ולא יוצא מהאפליקציה:
+   כל חלון שנפתח מוסיף רשומה להיסטוריה; "חזור" סוגר את העליון; סגירה בכפתור מורידה את הרשומה שלו בשקט */
+type SheetEntry = { close: () => void; level: number; seq: number; popped: boolean };
+const sheetStack: SheetEntry[] = [];
+let sheetSeq = 0, skipPops = 0, popBound = false;
+function bindPop() {
+  if (popBound || typeof window === 'undefined') return;
+  popBound = true;
+  window.addEventListener('popstate', () => {
+    if (skipPops > 0) { skipPops--; return; }
+    if (!sheetStack.length) return;
+    const top = sheetStack.reduce((a, b) => (b.level > a.level || (b.level === a.level && b.seq > a.seq) ? b : a));
+    top.popped = true;
+    top.close();
+  });
+}
+/** התנהגות משותפת לחלונות: Escape ו"חזור" סוגרים, והדף מאחור לא נגלל. level=1 לחלונית שנפתחת מעל חלון אחר */
+function useSheet(onClose: () => void, level = 0) {
+  const ref = useRef(onClose);
+  ref.current = onClose;
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    bindPop();
+    const e: SheetEntry = { close: () => ref.current(), level, seq: ++sheetSeq, popped: false };
+    sheetStack.push(e);
+    try { history.pushState({ ...(history.state || {}), sheet: sheetStack.length }, ''); } catch {}
+    const esc = (k: KeyboardEvent) => { if (k.key === 'Escape') ref.current(); };
     document.addEventListener('keydown', esc);
     // כמה חלונות זה על זה (היסטוריה + חלונית הבחירה): הדף מאחור משתחרר רק כשהאחרון נסגר
     sheets++; document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', esc); if (--sheets <= 0) { sheets = 0; document.body.style.overflow = ''; } };
-  }, [onClose]);
+    return () => {
+      document.removeEventListener('keydown', esc);
+      if (--sheets <= 0) { sheets = 0; document.body.style.overflow = ''; }
+      const i = sheetStack.indexOf(e); if (i >= 0) sheetStack.splice(i, 1);
+      if (!e.popped) { skipPops++; try { history.back(); } catch { skipPops--; } }
+    };
+  }, [level]);
 }
 
 /* ---------- חלון קטן: ההערה המלאה של משבצת ---------- */
