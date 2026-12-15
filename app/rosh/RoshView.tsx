@@ -318,11 +318,11 @@ function useIntro(id: string, active: boolean) {
   const [flash, setFlash] = useState(false);
   useEffect(() => {
     if (!active) return;
-    try { if (!localStorage.getItem('bk_rosh_intro_' + id)) setShow(true); } catch { /* בלי אחסון — לא מציגים */ }
+    try { if (!localStorage.getItem('bk_rosh_intro2_' + id)) setShow(true); } catch { /* בלי אחסון — לא מציגים */ }
   }, [active, id]);
   const done = () => {
     setShow(false);
-    try { localStorage.setItem('bk_rosh_intro_' + id, '1'); } catch {}
+    try { localStorage.setItem('bk_rosh_intro2_' + id, '1'); } catch {}
     setFlash(true); setTimeout(() => setFlash(false), 4200);
   };
   return { show, flash, done };
