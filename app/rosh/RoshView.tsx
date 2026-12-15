@@ -101,8 +101,12 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
 
   // כותרת הכרטיס הפתוח נעוצה בראש המסך — מתחת לכותרת של האפליקציה (כשהמסך בתוך האפליקציה)
   const [stick, setStick] = useState(0);
+  const [navH, setNavH] = useState(0);
   useEffect(() => {
-    const m = () => { const h = embedded ? document.querySelector('header.top') : null; setStick(h ? Math.round(h.getBoundingClientRect().height) : 0); };
+    const m = () => {
+      const h = embedded ? document.querySelector('header.top') : null; setStick(h ? Math.round(h.getBoundingClientRect().height) : 0);
+      const nav = document.querySelector('nav.tabs'); setNavH(nav ? Math.round(nav.getBoundingClientRect().height) : 0);
+    };
     m(); addEventListener('resize', m);
     return () => removeEventListener('resize', m);
   }, [embedded]);
@@ -141,7 +145,7 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   const cardData = card && 'last' in card && card.last ? base : view;
   const student = (id: string, name: string) => openCard({ kind: 'student', id, name });
   return (
-    <div className={'rosh' + (embedded ? ' embedded' : '')} style={{ '--stick': stick + 'px' } as React.CSSProperties}>
+    <div className={'rosh' + (embedded ? ' embedded' : '')} style={{ '--stick': stick + 'px', '--navh': navH + 'px' } as React.CSSProperties}>
       <header className="rosh-top">
         <h1>ביקורות נוכחות</h1>
         <div className="rosh-actions">
@@ -177,7 +181,7 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
               </Fold>
             </div>
             {fold && (
-              <button key={fold} className="fold-jump" onClick={() => jump(fold === 'last' ? 'rep' : 'last')}>
+              <button key={fold} className={'fold-jump' + (fold === 'rep' ? ' over-leg' : '')} onClick={() => jump(fold === 'last' ? 'rep' : 'last')}>
                 {fold === 'last' ? '↓ לתופעות חוזרות' : '↑ לביקורת האחרונה'}
               </button>
             )}
@@ -414,11 +418,18 @@ function Repeats({ data, tab, setTab, onStudent }: { data: Data; tab: string; se
               </span>
             </li>
           )) : <li className="empty-li">{`אף אחד לא ${good ? 'היה נוכח' : `היה "${cur}"`} ${n === 1 ? 'בביקורת האחרונה' : `ב-${n} הביקורות האחרונות`}`}</li>}
-          {lists[cur].length > 0 && <li className="sdots-key rosh-sub">
-            <i className="p" />נוכח <i className="b" />בישוב <i className="c" />חסר <i className="l" />לא ענה <i className="n" />נרשם <i className="x" />מילואים / אשפוז / חתונה <i className="o" />לא היה ברשימה
-            {` · הנקודות: ${dots} הביקורות האחרונות, מימין החדשה`}
-          </li>}
         </ul>
+      )}
+      {/* מקרא הנקודות — נעוץ בתחתית הכרטיס, תמיד נראה */}
+      {lists[cur].length > 0 && (
+        <div className="sleg" aria-label="מקרא הנקודות">
+          <div className="sleg-t">הנקודות: {dots === 1 ? 'הביקורת האחרונה' : `${dots} הביקורות האחרונות, מימין החדשה`}</div>
+          <ul>
+            {([['p', 'נוכח'], ['b', 'בישוב'], ['c', 'חסר'], ['l', 'לא ענה'], ['n', 'נרשם'], ['x', 'מילואים / אשפוז / חתונה'], ['o', 'לא היה ברשימה']] as const).map(([c, l]) => (
+              <li key={c}><i className={c} />{l}</li>
+            ))}
+          </ul>
+        </div>
       )}
       </div>
     </>

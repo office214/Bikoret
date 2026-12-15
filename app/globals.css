@@ -1421,3 +1421,15 @@ ul.tpanel { list-style: none; margin: 0; padding: 4px 14px 10px; }
 }
 .rosh.embedded .fold-jump { bottom: calc(80px + env(safe-area-inset-bottom)); }
 @keyframes fold-jump-in { from { opacity: 0; transform: translate(-50%, 14px) scale(.92); } to { opacity: 1; transform: translateX(-50%); } }
+/* מקרא הנקודות: נעוץ בתחתית כרטיס "תופעות חוזרות" — רשימה קטנה, פריט מתחת לפריט, בשלוש עמודות */
+.sleg { --leg-h: 84px; position: sticky; bottom: var(--navh, 0px); z-index: 11; height: var(--leg-h); box-sizing: border-box; padding: 7px 14px 8px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(6px); border-top: 1px solid var(--line); font-size: .74em; color: var(--muted); }
+.sleg-t { font-weight: 700; color: var(--text); margin-bottom: 3px; }
+.sleg ul { list-style: none; margin: 0; padding: 0; display: grid; grid-auto-flow: column; grid-template-rows: repeat(3, auto); gap: 1px 14px; justify-content: start; }
+.sleg li { display: flex; align-items: center; gap: 6px; white-space: nowrap; line-height: 1.45; }
+.sleg i { width: 9px; height: 9px; border-radius: 50%; flex: none; background: #CBD3DC; }
+.sleg i.p { background: #2FA55A; } .sleg i.b { background: #3B82D6; } .sleg i.c { background: #D93025; } .sleg i.l { background: #F29900; } .sleg i.n { background: #8E6CCF; }
+.sleg i.o { background: none; box-shadow: inset 0 0 0 1.5px #CBD3DC; }
+/* הכפתור הצף עולה מעל המקרא */
+.fold-jump.over-leg { bottom: calc(var(--navh, 0px) + 84px + 10px + env(safe-area-inset-bottom)); }
+.rosh.embedded .fold-jump.over-leg { bottom: calc(var(--navh, 0px) + 84px + 10px); }
