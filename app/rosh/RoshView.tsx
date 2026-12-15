@@ -39,6 +39,10 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
     setReady(true);
   }, []);
   const pickWin = (w: Win) => { setWin(w); try { localStorage.setItem('bk_rosh_win', String(w)); } catch {} };
+  // "תופעות חוזרות": בורר משלו לכמה ביקורות אחורה
+  const [repWin, setRepWin] = useState<Win>(5);
+  useEffect(() => { try { const v = localStorage.getItem('bk_rosh_rep_win'); if (v === 'zman') setRepWin('zman'); else if (WINDOWS.includes(Number(v))) setRepWin(Number(v)); } catch {} }, []);
+  const pickRepWin = (w: Win) => { setRepWin(w); try { localStorage.setItem('bk_rosh_rep_win', String(w)); } catch {} };
   const pickTab = (t: string) => { setTab(t); try { localStorage.setItem('bk_rosh_tab', t); } catch {} };
   // שני כרטיסים מתקפלים — אחד פתוח בכל פעם; כפתור צף מעביר לשני
   const [fold, setFold] = useState<'last' | 'rep' | null>(null);
@@ -84,10 +88,10 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   }, [token]);
   const load = useCallback(async () => {
     try {
-      const [b, z] = await Promise.all([get('streak'), win === 'zman' ? get('zman') : Promise.resolve(null)]);
+      const [b, z] = await Promise.all([get('streak'), win === 'zman' || repWin === 'zman' ? get('zman') : Promise.resolve(null)]);
       setBase(b); setZdata(z); setErr('');
     } catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
-  }, [get, win]);
+  }, [get, win, repWin]);
 
   useEffect(() => {
     if (!ready) return;
@@ -142,6 +146,7 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
     return () => { removeEventListener('resize', m); ro.disconnect(); };
   }, [hasBase, stick, fold]);
   const view: Data | null = win === 'zman' ? zdata : base && sliceData(base, win);
+  const repView: Data | null = repWin === 'zman' ? zdata : base && sliceData(base, repWin);
   const cardData = card && 'last' in card && card.last ? base : view;
   const student = (id: string, name: string) => openCard({ kind: 'student', id, name });
   return (
@@ -174,10 +179,8 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
                   </>} />
               </Fold>
               <Fold id="rep" open={fold === 'rep'} onToggle={() => toggle('rep')} title="תופעות חוזרות" sub="מי חוזר שוב ושוב על אותו סטטוס">
-                <WinPick win={win} setWin={pickWin} zman={zdata?.zman} total={view?.reviews.length} />
-                {!view ? <div className="loading">טוען…</div>
-                  : !view.reviews.length ? <div className="empty">עוד לא נערכו ביקורות בזמן הזה.</div>
-                  : <Repeats data={view} tab={tab} setTab={pickTab} onStudent={student} />}
+                {!repView ? <div className="loading">טוען…</div>
+                  : <Repeats data={repView} win={repWin} setWin={pickRepWin} zman={zdata?.zman} tab={tab} setTab={pickTab} onStudent={student} />}
               </Fold>
             </div>
             {fold && (
@@ -279,10 +282,10 @@ function LastReview({ data, onOpen, onStudent, table }: { data: Data; onOpen: ()
   const r = data.reviews[0];
   const sts = statusesFor([r.type]);
   const people = data.rows.filter((row) => !row.out?.[0]).map((row) => ({ id: row.id, name: `${row.last} ${row.first}`, s: row.statuses[0] || 'נוכח', note: row.notes[0] }));
-  const [tab, setTab] = useState('חסר');
-  useEffect(() => { try { const t = localStorage.getItem('bk_rosh_last_tab'); if (t) setTab(t); } catch {} }, []);
-  const pick = (t: string) => { setTab(t); try { localStorage.setItem('bk_rosh_last_tab', t); } catch {} };
-  const cur = tab === TABLE || sts.includes(tab) ? tab : 'חסר';
+  const [tab, setTab] = useState(TABLE);
+  useEffect(() => { try { const t = localStorage.getItem('bk_rosh_last_tab2'); if (t) setTab(t); } catch {} }, []);
+  const pick = (t: string) => { setTab(t); try { localStorage.setItem('bk_rosh_last_tab2', t); } catch {} };
+  const cur = tab === TABLE || sts.includes(tab) ? tab : TABLE;
   const list = people.filter((p) => isSt(p.s, cur));
   return (
     <>
@@ -296,7 +299,7 @@ function LastReview({ data, onOpen, onStudent, table }: { data: Data; onOpen: ()
       </div>
       <div className="tcard">
       <ChromeTabs label="סטטוס בביקורת האחרונה" cur={cur} onPick={pick}
-        tabs={[...sts.map((s) => ({ key: s, label: tabLabel(s), n: people.filter((p) => isSt(p.s, s)).length })), { key: TABLE, label: 'טבלה' }]} />
+        tabs={[{ key: TABLE, label: 'טבלה' }, ...sts.map((s) => ({ key: s, label: tabLabel(s), n: people.filter((p) => isSt(p.s, s)).length }))]} />
       {cur === TABLE ? <div className="tpanel ctable">{table}</div> : <ul className="tpanel rcard-list" key={cur}>
         {list.length ? list.map((p) => (
           <li key={p.id} className={p.note ? 'has-note' : undefined}>
@@ -378,7 +381,9 @@ function WinPick({ win, setWin, zman, total, table }: { win: Win; setWin: (w: Wi
   );
 }
 
-function Repeats({ data, tab, setTab, onStudent }: { data: Data; tab: string; setTab: (t: string) => void; onStudent: (id: string, name: string) => void }) {
+function Repeats({ data, win, setWin, zman, tab, setTab, onStudent }: {
+  data: Data; win: Win; setWin: (w: Win) => void; zman?: string; tab: string; setTab: (t: string) => void; onStudent: (id: string, name: string) => void;
+}) {
   const n = data.reviews.length;
   const sts = statusesFor(data.reviews.map((r) => r.type));
   const lists = Object.fromEntries(sts.map((st) => [st, data.rows
@@ -389,13 +394,33 @@ function Repeats({ data, tab, setTab, onStudent }: { data: Data; tab: string; se
   const good = cur === 'נוכח';
   // צבע לפי החלק מתוך הביקורות שנספרו: עד חצי צהוב · עד 80% כתום · מעל אדום (בנוכח — ירוק)
   const level = (hits: number, seen: number) => { const f = hits / Math.max(seen, 1); return f > 0.8 ? 4 : f > 0.5 ? 3 : 2; };
-  const dots = Math.min(n, 10);
+  const dots = n;   // נקודה לכל ביקורת שנבחרה (עד 30, בשורות של 10)
+  const winLabel = (w: Win) => (w === 'zman' ? `מתחילת ${zman || 'הזמן'}` : w === 1 ? 'הביקורת האחרונה' : `${w} ביקורות אחרונות`);
+  const cnt = lists[cur]?.length ?? 0;
   return (
     <>
+      {/* שני בוררים: איזה סטטוס, וכמה ביקורות אחורה — והכותרת אומרת בדיוק מה מוצג */}
+      <div className="rpick">
+        <label className="rpick-f">
+          <span>סטטוס</span>
+          <select value={cur} onChange={(e) => setTab(e.target.value)}>
+            {sts.map((s) => <option key={s} value={s}>{s} ({lists[s].length})</option>)}
+          </select>
+        </label>
+        <label className="rpick-f">
+          <span>כמה ביקורות</span>
+          <select value={String(win)} onChange={(e) => setWin(e.target.value === 'zman' ? 'zman' : Number(e.target.value))}>
+            {WINDOWS.map((k) => <option key={k} value={k}>{k === 1 ? 'האחרונה' : `${k} ביקורות`}</option>)}
+            <option value="zman">מתחילת הזמן</option>
+          </select>
+        </label>
+      </div>
       <div className="tcard">
-      <ChromeTabs label="תצוגה" cur={cur} onPick={setTab}
-        tabs={sts.map((s) => ({ key: s, label: tabLabel(s), n: lists[s].length }))} />
-      {(
+      <div className={'rtitle ct-' + (stCls[cur] || 'x')}>
+        <b>{cur}</b><span className="dot">·</span>{win === 'zman' ? `${winLabel('zman')} (${n})` : winLabel(win)}
+        <span className="rtitle-n">{cnt} תלמידים</span>
+      </div>
+      {!n ? <div className="empty">עוד לא נערכו ביקורות בזמן הזה.</div> : (
         <ul className="tpanel streak-list" key={cur + n}>
           {lists[cur].length ? lists[cur].map(({ r, run, hits, seen }) => (
             <li key={r.id}>
@@ -423,11 +448,11 @@ function Repeats({ data, tab, setTab, onStudent }: { data: Data; tab: string; se
       {/* מקרא הנקודות — נעוץ בתחתית הכרטיס, תמיד נראה */}
       {lists[cur].length > 0 && (
         <div className="sleg" aria-label="מקרא הנקודות">
-          <div className="sleg-t">הנקודות: {dots === 1 ? 'הביקורת האחרונה' : `${dots} הביקורות האחרונות, מימין החדשה`}</div>
           <ul>
             {([['p', 'נוכח'], ['b', 'בישוב'], ['c', 'חסר'], ['l', 'לא ענה'], ['n', 'נרשם'], ['x', 'מילואים / אשפוז / חתונה'], ['o', 'לא היה ברשימה']] as const).map(([c, l]) => (
               <li key={c}><i className={c} />{l}</li>
             ))}
+            <li className="sleg-dir">מימין — החדשה</li>
           </ul>
         </div>
       )}

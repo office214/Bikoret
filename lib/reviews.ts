@@ -476,12 +476,28 @@ async function studentTable(reviews: readonly { id?: unknown }[]) {
   const marks = await sql`select review_id, student_id, status, note from entries where review_id = any(${ids}) and student_id = any(${people.map((p) => p.student_id)})`;
   const map = new Map<string, { s: string; n: string }>();
   marks.forEach((m) => map.set(`${m.review_id}:${m.student_id}`, { s: m.status === 'נוכח' ? '' : m.status, n: m.note || '' }));
+  // ביקורות ישנות שיובאו מהגיליון: נשמרו רק מי שלא היו נוכחים (תא ריק בגיליון = נוכח).
+  // לכן שם "אין רישום" = נוכח — מהביקורת הראשונה שבה התלמיד מופיע בכלל (לפניה כנראה עוד לא היה בישיבה)
+  const imported = new Set((await sql`select id from reviews where id = any(${ids}) and coalesce(imported, false)`).map((r) => Number(r.id)));
+  const num = new Map(reviews.map((r) => [Number(r.id), Number((r as { number?: unknown }).number)]));
+  const first = new Map<string, number>();
+  if (imported.size) {
+    const rows = await sql`select e.student_id, min(r.number) as first from entries e join reviews r on r.id = e.review_id
+      where e.student_id = any(${people.map((p) => p.student_id)}) group by e.student_id`;
+    rows.forEach((r) => first.set(r.student_id as string, Number(r.first)));
+  }
+  const outOf = (rid: number, sid: string) => {
+    if (map.has(`${rid}:${sid}`)) return false;
+    if (!imported.has(rid)) return true;
+    const f = first.get(sid);
+    return f === undefined || (num.get(rid) ?? 0) < f;
+  };
   return people.map((p) => ({
     id: p.student_id as string, last: p.last_name as string, first: p.first_name as string,
     statuses: reviews.map((r) => map.get(`${r.id}:${p.student_id}`)?.s || ''),
     notes: reviews.map((r) => map.get(`${r.id}:${p.student_id}`)?.n || ''),
     // לא היה ברשימת התלמידים של הביקורת (עוד לא הגיע לישיבה / לא היה רשום) — לא "נוכח"
-    out: reviews.map((r) => !map.has(`${r.id}:${p.student_id}`)),
+    out: reviews.map((r) => outOf(Number(r.id), p.student_id as string)),
   }));
 }
 

@@ -1433,3 +1433,36 @@ ul.tpanel { list-style: none; margin: 0; padding: 4px 14px 10px; }
 /* הכפתור הצף עולה מעל המקרא */
 .fold-jump.over-leg { bottom: calc(var(--navh, 0px) + 84px + 10px + env(safe-area-inset-bottom)); }
 .rosh.embedded .fold-jump.over-leg { bottom: calc(var(--navh, 0px) + 84px + 10px); }
+/* הכרטיסים לעולם לא רחבים מהמסך (גם בגופן מוגדל) — התוכן מתכווץ / נגלל בתוכם */
+.folds { grid-template-columns: minmax(0, 1fr); }
+.fold, .fold-body, .fold-in, .tcard, .tpanel { min-width: 0; }
+.ctabs button { overflow: hidden; text-overflow: clip; }
+/* תופעות חוזרות: שני בוררים, וכותרת שאומרת מה מוצג */
+.rpick { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 2px 0 12px; }
+.rpick-f { display: grid; gap: 3px; min-width: 0; }
+.rpick-f > span { font-size: .74em; font-weight: 700; color: var(--muted); padding-inline-start: 4px; }
+.rpick-f select {
+  width: 100%; min-width: 0; height: 42px; border-radius: 12px; border: 1.5px solid color-mix(in srgb, var(--accent) 35%, var(--line)); background: var(--surface);
+  color: var(--text); font: inherit; font-weight: 700; font-size: .92em; padding: 0 12px; cursor: pointer;
+  appearance: none; -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235F6E80' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: left 12px center; padding-inline-end: 30px;
+}
+.rpick-f select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.rtitle { position: relative; display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; padding: 12px 16px 10px; background: color-mix(in srgb, var(--accent) 12%, var(--surface)); font-size: 1em; }
+.rtitle b { color: var(--accent); font-size: 1.1em; }
+.rtitle .dot { color: var(--muted); font-weight: 800; }
+.rtitle-n { margin-inline-start: auto; font-size: .8em; color: var(--muted); font-weight: 700; }
+.rtitle::before { content: ''; position: absolute; top: 0; inset-inline: 0; height: 3px; background: var(--accent); }
+.rtitle.ct-p::before { background: #2FA55A; } .rtitle.ct-b::before { background: #3B82D6; } .rtitle.ct-c::before { background: #D93025; }
+.rtitle.ct-l::before { background: #F29900; } .rtitle.ct-n::before { background: #8E6CCF; }
+.rtitle.ct-cl::before { background: linear-gradient(90deg, #D93025 50%, #F29900 50%); }
+.fold.open .rtitle { position: sticky; top: calc(var(--stick, 0px) + var(--fh)); z-index: 12; }
+/* נקודה לכל ביקורת: שורות של 10 */
+.sdots { display: grid; grid-template-columns: repeat(10, auto); gap: 3px; justify-content: end; }
+@media (max-width: 420px) { .sdots { gap: 2px; } }
+/* המקרא: פריטים זה מתחת לזה, נשבר לעמודות לפי הרוחב */
+.sleg { height: auto; --leg-h: auto; }
+.sleg ul { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 1px 10px; }
+.sleg li { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.sleg-dir { font-weight: 700; color: var(--text); }
