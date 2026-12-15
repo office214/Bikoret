@@ -1466,3 +1466,35 @@ ul.tpanel { list-style: none; margin: 0; padding: 4px 14px 10px; }
 .sleg ul { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 1px 10px; }
 .sleg li { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .sleg-dir { font-weight: 700; color: var(--text); }
+/* הכותרת היא הבוררים: [חסר ▾] · [5 ביקורות אחרונות ▾] */
+.rtitle { align-items: center; padding: 12px 12px 10px; gap: 4px 4px; }
+.tsel { position: relative; display: inline-flex; align-items: center; gap: 4px; min-width: 0; padding: 5px 10px; border-radius: 10px; cursor: pointer;
+  background: var(--surface); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 30%, transparent); font-weight: 800; color: var(--accent); transition: box-shadow .2s, transform .2s; }
+.tsel:hover { box-shadow: 0 0 0 2px var(--accent); }
+.tsel:focus-within { box-shadow: 0 0 0 2.5px var(--accent); }
+.tsel-v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tsel-c { flex: none; opacity: .75; }
+.tsel select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.rtitle .tfix { font-weight: 700; color: var(--text); padding: 0 4px; }
+.rtitle .dot { color: var(--muted); font-weight: 800; padding: 0 2px; }
+/* אחרי הבחירה הראשונה: הבוררים "מהבהבים" בעדינות, ושורת הסבר קצרה שנעלמת */
+.rtitle.flash .tsel { animation: tsel-pulse 1.1s ease-in-out 3; }
+@keyframes tsel-pulse { 0%, 100% { box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 30%, transparent); transform: none; }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent); transform: scale(1.04); } }
+.rtitle-hint { flex-basis: 100%; font-size: .74em; font-weight: 700; color: var(--accent); animation: hint-fade 4.2s ease both; }
+@keyframes hint-fade { 0% { opacity: 0; transform: translateY(-4px); } 10%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .rtitle.flash .tsel, .rtitle-hint { animation: none; } }
+/* חלונית הבחירה הראשונה */
+.rintro { width: min(420px, calc(100vw - 32px)); padding: 18px 18px 16px; text-align: center; }
+.rintro h2 { margin: 0 0 4px; font-size: 1.1em; color: var(--accent); }
+.rintro-q { margin: 12px 0 8px; font-weight: 800; }
+.rintro-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.rintro-chips button { border: 1.5px solid var(--line); background: var(--surface); color: var(--text); border-radius: 999px; padding: 7px 13px; font: inherit; font-weight: 700; font-size: .9em; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.rintro-chips button small { color: var(--muted); font-weight: 800; }
+.rintro-chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.rintro-chips button[aria-pressed="true"] small { color: inherit; opacity: .8; }
+.rintro-ok { margin-top: 16px; width: 100%; height: 44px; }
+.rtitle .dot { display: none; }
+.rtitle { gap: 6px; }
+.rtitle-n { flex-basis: 100%; margin: 0; order: 5; }
+.rtitle-hint { order: 6; }

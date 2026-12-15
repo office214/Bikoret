@@ -171,8 +171,8 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
               <Fold id="last" open={fold === 'last'} onToggle={() => toggle('last')} title="הביקורת האחרונה"
                 sub={<>#{base.reviews[0].number} · {typeLabel(base.reviews[0].type)} · {base.reviews[0].date_heb}{base.reviews[0].pct !== null && <> · נוכחות <bdi dir="ltr">{pct(base.reviews[0].pct)}</bdi></>}</>}>
                 <LastReview data={base} onOpen={() => openCard({ kind: 'review', col: 0, last: true })} onStudent={student}
+                  win={win} setWin={pickWin} active={fold === 'last'}
                   table={<>
-                    <WinPick win={win} setWin={pickWin} zman={zdata?.zman} total={view?.reviews.length} table />
                     {!view ? <div className="loading">טוען…</div>
                       : !view.reviews.length ? <div className="empty">עוד לא נערכו ביקורות בזמן הזה.</div>
                       : <FullTable data={view} onReview={(j) => openCard({ kind: 'review', col: j })} onStudent={student} onNote={(c) => openCard({ kind: 'note', ...c })} />}
@@ -180,7 +180,7 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
               </Fold>
               <Fold id="rep" open={fold === 'rep'} onToggle={() => toggle('rep')} title="תופעות חוזרות" sub="מי חוזר שוב ושוב על אותו סטטוס">
                 {!repView ? <div className="loading">טוען…</div>
-                  : <Repeats data={repView} win={repWin} setWin={pickRepWin} zman={zdata?.zman} tab={tab} setTab={pickTab} onStudent={student} />}
+                  : <Repeats data={repView} win={repWin} setWin={pickRepWin} tab={tab} setTab={pickTab} onStudent={student} active={fold === 'rep'} />}
               </Fold>
             </div>
             {fold && (
@@ -276,9 +276,95 @@ function Fold({ id, open, onToggle, title, sub, children }: { id: string; open: 
   );
 }
 
+/* ---------- כותרת שהיא בעצמה הבוררים: [סטטוס ▾] · [כמה ביקורות ▾] ---------- */
+
+type Opt = { key: string; label: string; n?: number };
+const winKey = (w: Win) => String(w);
+const winOf = (k: string): Win => (k === 'zman' ? 'zman' : Number(k));
+const winText = (w: Win) => (w === 'zman' ? 'מתחילת הזמן' : w === 1 ? 'הביקורת האחרונה' : `${w} ביקורות אחרונות`);
+const winOpts = (): Opt[] => [...WINDOWS.map((k) => ({ key: String(k), label: winText(k) })), { key: 'zman', label: winText('zman') }];
+
+/** בורר שנראה כמו טקסט של הכותרת עם חץ; הבחירה עצמה ברשימה של הטלפון */
+function TSel({ value, opts, onChange, label }: { value: string; opts: Opt[]; onChange: (k: string) => void; label: string }) {
+  const cur = opts.find((o) => o.key === value) || opts[0];
+  return (
+    <label className="tsel">
+      <span className="tsel-v">{cur.label}</span>
+      <svg className="tsel-c" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
+        {opts.map((o) => <option key={o.key} value={o.key}>{o.label}{o.n !== undefined ? ` (${o.n})` : ''}</option>)}
+      </select>
+    </label>
+  );
+}
+
+function PickTitle({ view, views, onView, win, onWin, fixed, count, flash }: {
+  view: string; views: Opt[]; onView: (k: string) => void; win?: Win; onWin?: (w: Win) => void; fixed?: string; count?: string; flash: boolean;
+}) {
+  return (
+    <div className={'rtitle ct-' + (stCls[view] || 'x') + (flash ? ' flash' : '')}>
+      <TSel label="מה להציג" value={view} opts={views} onChange={onView} />
+      <span className="dot">·</span>
+      {onWin && win !== undefined ? <TSel label="כמה ביקורות" value={winKey(win)} opts={winOpts()} onChange={(k) => onWin(winOf(k))} /> : <span className="tfix">{fixed}</span>}
+      {count && <span className="rtitle-n">{count}</span>}
+      {flash && <span className="rtitle-hint">אפשר ללחוץ כאן ולבחור משהו אחר בכל רגע</span>}
+    </div>
+  );
+}
+
+/** בכניסה הראשונה לכרטיס: חלונית ששואלת מה להציג וכמה ביקורות אחורה */
+function useIntro(id: string, active: boolean) {
+  const [show, setShow] = useState(false);
+  const [flash, setFlash] = useState(false);
+  useEffect(() => {
+    if (!active) return;
+    try { if (!localStorage.getItem('bk_rosh_intro_' + id)) setShow(true); } catch { /* בלי אחסון — לא מציגים */ }
+  }, [active, id]);
+  const done = () => {
+    setShow(false);
+    try { localStorage.setItem('bk_rosh_intro_' + id, '1'); } catch {}
+    setFlash(true); setTimeout(() => setFlash(false), 4200);
+  };
+  return { show, flash, done };
+}
+
+function IntroPick({ title, views, view, win, needsWin, onDone }: {
+  title: string; views: Opt[]; view: string; win: Win; needsWin: (v: string) => boolean; onDone: (v: string, w: Win) => void;
+}) {
+  const [v, setV] = useState(view);
+  const [w, setW] = useState<Win>(win);
+  useSheet(() => onDone(v, w));
+  return (
+    <div className="rcard-bg center" onClick={(e) => { if (e.target === e.currentTarget) onDone(v, w); }}>
+      <section className="rnote rintro" role="dialog" aria-modal="true" aria-label={title}>
+        <h2>{title}</h2>
+        <p className="rintro-q">מה להציג?</p>
+        <div className="rintro-chips">
+          {views.map((o) => (
+            <button key={o.key} type="button" aria-pressed={v === o.key} className={'ct-' + (stCls[o.key] || 'x')} onClick={() => setV(o.key)}>
+              {o.label}{o.n !== undefined && <small>{o.n}</small>}
+            </button>
+          ))}
+        </div>
+        {needsWin(v) && <>
+          <p className="rintro-q">כמה ביקורות אחורה?</p>
+          <div className="rintro-chips">
+            {winOpts().map((o) => (
+              <button key={o.key} type="button" aria-pressed={winKey(w) === o.key} onClick={() => setW(winOf(o.key))}>{o.key === 'zman' ? 'מתחילת הזמן' : o.key === '1' ? 'האחרונה' : o.key}</button>
+            ))}
+          </div>
+        </>}
+        <button className="btn solid rintro-ok" onClick={() => onDone(v, w)}>הצג</button>
+      </section>
+    </div>
+  );
+}
+
 /* ---------- הביקורת האחרונה ---------- */
 
-function LastReview({ data, onOpen, onStudent, table }: { data: Data; onOpen: () => void; onStudent: (id: string, name: string) => void; table: React.ReactNode }) {
+function LastReview({ data, onOpen, onStudent, table, win, setWin, active }: {
+  data: Data; onOpen: () => void; onStudent: (id: string, name: string) => void; table: React.ReactNode; win: Win; setWin: (w: Win) => void; active: boolean;
+}) {
   const r = data.reviews[0];
   const sts = statusesFor([r.type]);
   const people = data.rows.filter((row) => !row.out?.[0]).map((row) => ({ id: row.id, name: `${row.last} ${row.first}`, s: row.statuses[0] || 'נוכח', note: row.notes[0] }));
@@ -287,8 +373,12 @@ function LastReview({ data, onOpen, onStudent, table }: { data: Data; onOpen: ()
   const pick = (t: string) => { setTab(t); try { localStorage.setItem('bk_rosh_last_tab2', t); } catch {} };
   const cur = tab === TABLE || sts.includes(tab) ? tab : TABLE;
   const list = people.filter((p) => isSt(p.s, cur));
+  const views: Opt[] = [{ key: TABLE, label: 'טבלה' }, ...sts.map((st) => ({ key: st, label: st, n: people.filter((p) => isSt(p.s, st)).length }))];
+  const intro = useIntro('last', active);
   return (
     <>
+      {intro.show && <IntroPick title="הביקורת האחרונה" views={views} view={cur} win={win} needsWin={(v) => v === TABLE}
+        onDone={(v, w) => { pick(v); setWin(w); intro.done(); }} />}
       <div className="rpill-row">
         <button className="rpill" onClick={onOpen} title="לכל הפרטים">
           <b>#{r.number}</b> · {typeLabel(r.type)} · {r.date_heb} · {r.time}
@@ -298,8 +388,8 @@ function LastReview({ data, onOpen, onStudent, table }: { data: Data; onOpen: ()
         </button>
       </div>
       <div className="tcard">
-      <ChromeTabs label="סטטוס בביקורת האחרונה" cur={cur} onPick={pick}
-        tabs={[{ key: TABLE, label: 'טבלה' }, ...sts.map((s) => ({ key: s, label: tabLabel(s), n: people.filter((p) => isSt(p.s, s)).length }))]} />
+      <PickTitle view={cur} views={views} onView={pick} flash={intro.flash}
+        {...(cur === TABLE ? { win, onWin: setWin } : { fixed: 'הביקורת האחרונה', count: `${list.length} תלמידים` })} />
       {cur === TABLE ? <div className="tpanel ctable">{table}</div> : <ul className="tpanel rcard-list" key={cur}>
         {list.length ? list.map((p) => (
           <li key={p.id} className={p.note ? 'has-note' : undefined}>
@@ -364,25 +454,9 @@ function FullTable({ data, onReview, onStudent, onNote }: { data: Data; onReview
 
 /* ---------- מתחת: תופעות חוזרות ---------- */
 
-function WinPick({ win, setWin, zman, total, table }: { win: Win; setWin: (w: Win) => void; zman?: string; total?: number; table?: boolean }) {
-  return (
-    <>
-      <div className="rosh-sel wide" role="radiogroup" aria-label="כמה ביקורות אחרונות">
-        {WINDOWS.map((k) => (
-          <button key={k} role="radio" aria-checked={win === k} onClick={() => setWin(k)}>{k}</button>
-        ))}
-        <button className="z" role="radio" aria-checked={win === 'zman'} onClick={() => setWin('zman')}>מתחילת הזמן</button>
-      </div>
-      <p className="rosh-sub">
-        {win === 'zman' ? `${zman || 'הזמן'}${total !== undefined ? ` · ${total} ביקורות` : ''}` : win === 1 ? 'בביקורת האחרונה' : `ב-${win} הביקורות האחרונות`}
-        {table ? ' · לחצו על ביקורת או על תלמיד לפרטים' : ' · מילואים, אשפוז, חתונה וביקורות שהתלמיד לא היה בהן לא נספרות'}
-      </p>
-    </>
-  );
-}
 
-function Repeats({ data, win, setWin, zman, tab, setTab, onStudent }: {
-  data: Data; win: Win; setWin: (w: Win) => void; zman?: string; tab: string; setTab: (t: string) => void; onStudent: (id: string, name: string) => void;
+function Repeats({ data, win, setWin, tab, setTab, onStudent, active }: {
+  data: Data; win: Win; setWin: (w: Win) => void; tab: string; setTab: (t: string) => void; onStudent: (id: string, name: string) => void; active: boolean;
 }) {
   const n = data.reviews.length;
   const sts = statusesFor(data.reviews.map((r) => r.type));
@@ -395,31 +469,15 @@ function Repeats({ data, win, setWin, zman, tab, setTab, onStudent }: {
   // צבע לפי החלק מתוך הביקורות שנספרו: עד חצי צהוב · עד 80% כתום · מעל אדום (בנוכח — ירוק)
   const level = (hits: number, seen: number) => { const f = hits / Math.max(seen, 1); return f > 0.8 ? 4 : f > 0.5 ? 3 : 2; };
   const dots = n;   // נקודה לכל ביקורת שנבחרה (עד 30, בשורות של 10)
-  const winLabel = (w: Win) => (w === 'zman' ? `מתחילת ${zman || 'הזמן'}` : w === 1 ? 'הביקורת האחרונה' : `${w} ביקורות אחרונות`);
   const cnt = lists[cur]?.length ?? 0;
+  const views: Opt[] = sts.map((st) => ({ key: st, label: st, n: lists[st].length }));
+  const intro = useIntro('rep', active);
   return (
     <>
-      {/* שני בוררים: איזה סטטוס, וכמה ביקורות אחורה — והכותרת אומרת בדיוק מה מוצג */}
-      <div className="rpick">
-        <label className="rpick-f">
-          <span>סטטוס</span>
-          <select value={cur} onChange={(e) => setTab(e.target.value)}>
-            {sts.map((s) => <option key={s} value={s}>{s} ({lists[s].length})</option>)}
-          </select>
-        </label>
-        <label className="rpick-f">
-          <span>כמה ביקורות</span>
-          <select value={String(win)} onChange={(e) => setWin(e.target.value === 'zman' ? 'zman' : Number(e.target.value))}>
-            {WINDOWS.map((k) => <option key={k} value={k}>{k === 1 ? 'האחרונה' : `${k} ביקורות`}</option>)}
-            <option value="zman">מתחילת הזמן</option>
-          </select>
-        </label>
-      </div>
+      {intro.show && <IntroPick title="תופעות חוזרות" views={views} view={cur} win={win} needsWin={() => true}
+        onDone={(v, w) => { setTab(v); setWin(w); intro.done(); }} />}
       <div className="tcard">
-      <div className={'rtitle ct-' + (stCls[cur] || 'x')}>
-        <b>{cur}</b><span className="dot">·</span>{win === 'zman' ? `${winLabel('zman')} (${n})` : winLabel(win)}
-        <span className="rtitle-n">{cnt} תלמידים</span>
-      </div>
+      <PickTitle view={cur} views={views} onView={setTab} win={win} onWin={setWin} count={`${cnt} תלמידים`} flash={intro.flash} />
       {!n ? <div className="empty">עוד לא נערכו ביקורות בזמן הזה.</div> : (
         <ul className="tpanel streak-list" key={cur + n}>
           {lists[cur].length ? lists[cur].map(({ r, run, hits, seen }) => (
