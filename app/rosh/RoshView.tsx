@@ -189,13 +189,11 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
             <div className={'rfabs' + (fold === 'rep' ? ' over-leg' : '')}>
               {fold && (
                 <button key={fold} className="rfab small" onClick={() => jump(NEXT_FOLD[fold])} aria-label={fold === 'last' ? 'לתופעות חוזרות' : 'לביקורת האחרונה'}>
-                  <span className="rfab-i"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{fold === 'last' ? <path d="M12 5v14m-6-6 6 6 6-6" /> : <path d="M12 19V5m-6 6 6-6 6 6" />}</svg></span>
-                  <small>{fold === 'last' ? 'תופעות חוזרות' : 'הביקורת האחרונה'}</small>
+                  <span className="rfab-i"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{fold === 'last' ? <path d="M12 5v14m-6-6 6 6 6-6" /> : <path d="M12 19V5m-6 6 6-6 6 6" />}</svg><small>{fold === 'last' ? 'תופעות חוזרות' : 'הביקורת האחרונה'}</small></span>
                 </button>
               )}
               <button className="rfab" onClick={() => openCard({ kind: 'student', id: '', name: '' })} aria-label="היסטוריית תלמיד">
-                <span className="rfab-i"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg></span>
-                <small>היסטוריית תלמיד</small>
+                <span className="rfab-i"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg><small>היסטוריית תלמיד</small></span>
               </button>
             </div>
           </>

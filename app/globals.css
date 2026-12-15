@@ -1584,3 +1584,8 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .hview { position: relative; }
 .hview .rtitle { padding-inline-end: 54px; }
 .hview .rcard-x { position: absolute; top: 12px; inset-inline-end: 10px; z-index: 2; margin: 0; }
+/* הכיתוב בתוך העיגול */
+.rfab .rfab-i { width: 66px; height: 66px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.rfab.small .rfab-i { width: 54px; height: 54px; gap: 1px; }
+.rfab .rfab-i small { font-size: 10px; font-weight: 800; line-height: 1.1; max-width: 54px; padding: 0; background: none; backdrop-filter: none; color: inherit; text-align: center; }
+.rfab.small .rfab-i small { font-size: 9px; max-width: 46px; }
