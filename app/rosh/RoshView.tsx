@@ -113,16 +113,29 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   useEffect(() => {
     const m = () => {
       const el = foldsRef.current;
-      if (!el || el.classList.contains('has-open')) return;
-      // כמה חסר/עודף כדי שהדף יהיה בדיוק בגובה המסך — מחלקים בין שני הכרטיסים
-      const card = el.querySelector('.fold-h') as HTMLElement | null;
-      if (!card) return;
-      const slack = window.innerHeight - document.documentElement.scrollHeight;
-      setFoldH((h) => Math.max(110, Math.floor((h || card.offsetHeight) + slack / 2)));
+      if (!el) return;
+      // הקצה התחתון של המקום הפנוי: מעל סרגל הלשוניות, ובלי שהריווחים שמתחת לכרטיסים יגרמו לגלילה
+      let below = parseFloat(getComputedStyle(el).paddingBottom) || 0;
+      for (let p = el.parentElement; p && p !== document.documentElement; p = p.parentElement) {
+        const cs = getComputedStyle(p); below += (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+      }
+      const nav = document.querySelector('nav.tabs');
+      const navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight;
+      const limit = Math.min(window.innerHeight - below, navTop - 12);
+      const top = el.getBoundingClientRect().top + (parseFloat(getComputedStyle(el).paddingTop) || 0);
+      const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
+      // לפי מיקום בראש הדף (גם אם גללו)
+      // מסגרת הכרטיס (מעבר לגובה הכפתור שבתוכו)
+      const f = el.querySelector('.fold') as HTMLElement | null, fh = el.querySelector('.fold-h') as HTMLElement | null;
+      const frame = f && fh && !f.classList.contains('open') ? f.offsetHeight - fh.offsetHeight : 2;
+      setFoldH(Math.max(100, Math.floor((limit - (top + window.scrollY) - gap) / 2) - frame));
     };
     m();
     addEventListener('resize', m);
-    return () => removeEventListener('resize', m);
+    // גם כשמשהו מעל הכרטיסים משנה גובה (כותרת, בקשות, התראות)
+    const ro = new ResizeObserver(m);
+    document.querySelectorAll('header.top, .rosh-top').forEach((e) => ro.observe(e));
+    return () => { removeEventListener('resize', m); ro.disconnect(); };
   }, [hasBase, stick, fold]);
   const view: Data | null = win === 'zman' ? zdata : base && sliceData(base, win);
   const cardData = card && 'last' in card && card.last ? base : view;
