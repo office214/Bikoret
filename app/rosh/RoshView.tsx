@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { PushToggle } from '../ui/push';
 import { useSoftOverscroll } from '../ui/overscroll';
 import { WhenDialog } from '../ui/when';
@@ -283,33 +284,31 @@ function Fold({ id, open, onToggle, title, sub, children }: { id: string; open: 
 /* ---------- כותרת שהיא בעצמה הבוררים: [סטטוס ▾] · [כמה ביקורות ▾] ---------- */
 
 type Opt = { key: string; label: string; n?: number };
-const winKey = (w: Win) => String(w);
-const winOf = (k: string): Win => (k === 'zman' ? 'zman' : Number(k));
 const winText = (w: Win) => (w === 'zman' ? 'מתחילת הזמן' : w === 1 ? 'רק הביקורת האחרונה' : `${w} ביקורות אחורה`);
-const winOpts = (): Opt[] => [...Array.from({ length: 30 }, (_, i) => i + 1).map((k) => ({ key: String(k), label: winText(k) })), { key: 'zman', label: winText('zman') }];
 
-/** בורר שנראה כמו טקסט של הכותרת עם חץ; הבחירה עצמה ברשימה של הטלפון */
-function TSel({ value, opts, onChange, label }: { value: string; opts: Opt[]; onChange: (k: string) => void; label: string }) {
-  const cur = opts.find((o) => o.key === value) || opts[0];
+
+/** כפתור בכותרת שנראה כמו בורר — לחיצה פותחת את החלונית */
+function TBtn({ text, label, onClick }: { text: string; label: string; onClick: () => void }) {
   return (
-    <label className="tsel">
-      <span className="tsel-v">{cur.label}</span>
+    <button type="button" className="tsel" aria-label={`${label}: ${text}`} onClick={onClick}>
+      <span className="tsel-v">{text}</span>
       <svg className="tsel-c" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
-      <select aria-label={label} value={value} onChange={(e) => onChange(e.target.value)}>
-        {opts.map((o) => <option key={o.key} value={o.key}>{o.label}{o.n !== undefined ? ` (${o.n})` : ''}</option>)}
-      </select>
-    </label>
+    </button>
   );
 }
 
-function PickTitle({ view, views, onView, win, onWin, fixed, count, flash }: {
-  view: string; views: Opt[]; onView: (k: string) => void; win?: Win; onWin?: (w: Win) => void; fixed?: string; count?: string; flash: boolean;
+function PickTitle({ title, view, views, onView, win, onWin, fixed, count, flash }: {
+  title: string; view: string; views: Opt[]; onView: (k: string) => void; win?: Win; onWin?: (w: Win) => void; fixed?: string; count?: string; flash: boolean;
 }) {
+  const [edit, setEdit] = useState<'view' | 'win' | null>(null);
+  const curLabel = (views.find((o) => o.key === view) || views[0])?.label || view;
   return (
     <div className={'rtitle ct-' + (stCls[view] || 'x') + (flash ? ' flash' : '')}>
-      <TSel label="מה להציג" value={view} opts={views} onChange={onView} />
+      <TBtn label="מה להציג" text={curLabel} onClick={() => setEdit('view')} />
       <span className="dot">·</span>
-      {onWin && win !== undefined ? <TSel label="כמה ביקורות" value={winKey(win)} opts={winOpts()} onChange={(k) => onWin(winOf(k))} /> : <span className="tfix">{fixed}</span>}
+      {onWin && win !== undefined ? <TBtn label="כמה ביקורות אחורה" text={winText(win)} onClick={() => setEdit('win')} /> : <span className="tfix">{fixed}</span>}
+      {edit && <IntroPick title={title} only={edit} views={views} view={view} win={win ?? 5} needsWin={() => false}
+        onDone={(v, w) => { setEdit(null); if (edit === 'view') onView(v); else onWin?.(w); }} />}
       {count && <span className="rtitle-n">{count}</span>}
       {flash && <span className="rtitle-hint">אפשר ללחוץ כאן ולבחור משהו אחר בכל רגע</span>}
     </div>
@@ -332,16 +331,17 @@ function useIntro(id: string, active: boolean) {
   return { show, flash, done };
 }
 
-function IntroPick({ title, views, view, win, needsWin, onDone }: {
+function IntroPick({ title, views, view, win, needsWin, onDone, only, zmanLabel = 'מתחילת הזמן' }: {
   title: string; views: Opt[]; view: string; win: Win; needsWin: (v: string) => boolean; onDone: (v: string, w: Win) => void;
+  only?: 'view' | 'win'; zmanLabel?: string;
 }) {
   const [v, setV] = useState(view);
   const [w, setW] = useState<Win>(win);
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(only === 'win' ? 1 : 0);
   const [lastN, setLastN] = useState(win === 'zman' ? 5 : win);
   useSheet(() => onDone(v, w));
-  const two = needsWin(v);
-  return (
+  const two = !only && needsWin(v);
+  return createPortal(
     <div className="rcard-bg center" onClick={(e) => { if (e.target === e.currentTarget) onDone(v, w); }}>
       <section className="rnote rintro" role="dialog" aria-modal="true" aria-label={title}>
         <h2>{title}</h2>
@@ -358,22 +358,23 @@ function IntroPick({ title, views, view, win, needsWin, onDone }: {
         </> : <>
           <p className="rintro-q">כמה ביקורות אחורה?</p>
           <div className={'rintro-range' + (w === 'zman' ? ' off' : '')}>
-            <b>{w === 'zman' ? 'מתחילת הזמן' : winText(w)}</b>
+            <b>{w === 'zman' ? zmanLabel : winText(w)}</b>
             <input type="range" min={1} max={30} value={lastN} aria-label="כמה ביקורות אחורה" style={{ '--p': `${((lastN - 1) / 29) * 100}%` } as React.CSSProperties}
               onChange={(e) => { const n = Number(e.target.value); setLastN(n); setW(n); }} />
             <div className="rintro-ends"><span>רק האחרונה</span><span>30 אחורה</span></div>
           </div>
-          <button type="button" className="rintro-zman" aria-pressed={w === 'zman'} onClick={() => setW(w === 'zman' ? lastN : 'zman')}>מתחילת הזמן</button>
+          <button type="button" className="rintro-zman" aria-pressed={w === 'zman'} onClick={() => setW(w === 'zman' ? lastN : 'zman')}>{zmanLabel}</button>
         </>}
-        <p className="rintro-note">אפשר לשנות בכל רגע מהכותרת</p>
+        {!only && <p className="rintro-note">אפשר לשנות בכל רגע מהכותרת</p>}
         <div className="rintro-btns">
-          {step === 1 && <button className="btn rintro-back" onClick={() => setStep(0)}>חזרה</button>}
+          {step === 1 && !only && <button className="btn rintro-back" onClick={() => setStep(0)}>חזרה</button>}
           {two && step === 0
             ? <button className="btn solid rintro-ok" onClick={() => setStep(1)}>הבא</button>
             : <button className="btn solid rintro-ok" onClick={() => onDone(v, w)}>הצג</button>}
         </div>
       </section>
-    </div>
+    </div>,
+    document.body
   );
 }
 
@@ -405,7 +406,7 @@ function LastReview({ data, onOpen, onStudent, table, win, setWin, active }: {
         </button>
       </div>
       <div className="tcard">
-      <PickTitle view={cur} views={views} onView={pick} flash={intro.flash}
+      <PickTitle title="הביקורת האחרונה" view={cur} views={views} onView={pick} flash={intro.flash}
         {...(cur === TABLE ? { win, onWin: setWin } : { fixed: 'הביקורת האחרונה', count: `${list.length} תלמידים` })} />
       {cur === TABLE ? <div className="tpanel ctable">{table}</div> : <ul className="tpanel rcard-list" key={cur}>
         {list.length ? list.map((p) => (
@@ -495,7 +496,7 @@ function Repeats({ data, win, setWin, tab, setTab, onStudent, active }: {
       {intro.show && <IntroPick title="תופעות חוזרות" views={views} view={cur} win={win} needsWin={() => true}
         onDone={(v, w) => { setTab(v); setWin(w); intro.done(); }} />}
       <div className="tcard">
-      <PickTitle view={cur} views={views} onView={setTab} win={win} onWin={setWin} count={`${cnt} תלמידים`} flash={intro.flash} />
+      <PickTitle title="תופעות חוזרות" view={cur} views={views} onView={setTab} win={win} onWin={setWin} count={`${cnt} תלמידים`} flash={intro.flash} />
       {!n ? <div className="empty">עוד לא נערכו ביקורות בזמן הזה.</div> : (
         <ul className="tpanel streak-list" key={cur + n}>
           {lists[cur].length ? lists[cur].map(({ r, run, hits, seen }) => (
@@ -592,10 +593,19 @@ function StudentHist({ token, data, active }: { token: string; data: Data; activ
   const [hist, setHist] = useState<Hist | null>(null);
   const [err, setErr] = useState('');
   const [hwin, setHwin] = useState<HWin>(10);
+  const [hedit, setHedit] = useState(false);
   const inp = useRef<HTMLInputElement>(null);
   useEffect(() => { try { const v = localStorage.getItem('bk_rosh_hist_win'); if (v === 'all') setHwin('all'); else if (Number(v) >= 1 && Number(v) <= 30) setHwin(Number(v)); } catch {} }, []);
   const pickHwin = (w: HWin) => { setHwin(w); try { localStorage.setItem('bk_rosh_hist_win', String(w)); } catch {} };
   useEffect(() => { if (active && !pick) setTimeout(() => inp.current?.focus({ preventScroll: true }), 450); }, [active, pick]);
+  // בטלפון: שדה החיפוש עולה לראש המסך (מתחת לכותרת הנעוצה) — מעל המקלדת, והתוצאות מתחתיו
+  const lift = () => setTimeout(() => {
+    const el = inp.current?.closest('.hs-box') as HTMLElement | null;
+    if (!el || !matchMedia('(pointer: coarse)').matches) return;
+    const fh = (el.closest('.fold')?.querySelector('.fold-h') as HTMLElement | null)?.offsetHeight || 50;
+    const stick = parseFloat(getComputedStyle(el).getPropertyValue('--stick')) || 0;
+    window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - stick - fh - 10, behavior: 'smooth' });
+  }, 320);
   useEffect(() => {
     if (!pick) return;
     setHist(null); setErr('');
@@ -615,7 +625,7 @@ function StudentHist({ token, data, active }: { token: string; data: Data; activ
     <div className="tcard hsearch">
       <label className="hs-box">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-        <input ref={inp} type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="שם התלמיד…" aria-label="חיפוש תלמיד" autoComplete="off" />
+        <input ref={inp} type="search" value={q} onChange={(e) => setQ(e.target.value)} onFocus={lift} placeholder="שם התלמיד…" aria-label="חיפוש תלמיד" autoComplete="off" />
       </label>
       {nq ? (
         <ul className="hs-list">
@@ -627,8 +637,6 @@ function StudentHist({ token, data, active }: { token: string; data: Data; activ
   );
 
   const list = (hist || []).slice(0, hwin === 'all' ? undefined : hwin);
-  const opts: Opt[] = [...Array.from({ length: 30 }, (_, i) => ({ key: String(i + 1), label: i === 0 ? 'רק הביקורת האחרונה' : `${i + 1} ביקורות אחורה` })),
-    { key: 'all', label: 'כל הביקורות שלו' }];
   const counts = ORDER.map((st) => ({ st, n: list.filter((h) => h.status === st).length })).filter((c) => c.n);
   return (
     <div className="tcard">
@@ -637,7 +645,9 @@ function StudentHist({ token, data, active }: { token: string; data: Data; activ
           <span className="tsel-v">{pick.name}</span>
           <svg className="tsel-c" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6" /><path d="m19 19-3-3" /></svg>
         </button>
-        <TSel label="כמה ביקורות אחורה" value={String(hwin)} opts={opts} onChange={(k) => pickHwin(k === 'all' ? 'all' : Number(k))} />
+        <TBtn label="כמה ביקורות אחורה" text={hwin === 'all' ? 'כל הביקורות שלו' : winText(hwin)} onClick={() => setHedit(true)} />
+        {hedit && <IntroPick title={pick.name} only="win" zmanLabel="כל הביקורות שלו" views={[]} view="" win={hwin === 'all' ? 'zman' : hwin} needsWin={() => false}
+          onDone={(_, w) => { setHedit(false); pickHwin(w === 'zman' ? 'all' : w); }} />}
         {hist && <span className="rtitle-n hs-sum">
           {counts.map((c) => <span key={c.st} className={'st-tag ct-' + (stCls[c.st] || 'x')}>{c.st} {c.n}</span>)}
         </span>}

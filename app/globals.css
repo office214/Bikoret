@@ -1548,3 +1548,13 @@ ul.tpanel { list-style: none; margin: 0; padding: 4px 14px 10px; }
 .tsel.hs-name { border: 0; font: inherit; font-weight: 800; color: var(--accent); }
 .hs-sum { display: flex; flex-wrap: wrap; gap: 4px; }
 .st-tag { display: inline-block; padding: 2px 9px; border-radius: 999px; font-size: .8em; font-weight: 800; color: #fff; background: var(--muted); white-space: nowrap; }
+button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); }
+/* כפתורי הכרטיסים: בלי חץ; מסגרת בצבע הדגש, פס עליון וצל — נראים לחיצים, ונלחצים פנימה במגע */
+.fold-chev { display: none; }
+.fold:not(.open) { border: 2px solid color-mix(in srgb, var(--accent) 55%, var(--line)); position: relative; overflow: clip;
+  box-shadow: 0 2px 0 color-mix(in srgb, var(--accent) 35%, transparent), 0 12px 26px -16px rgb(20 40 70 / .45); transition: transform .12s, box-shadow .2s, border-color .2s; }
+.fold:not(.open)::before { content: ''; position: absolute; top: 0; inset-inline: 0; height: 5px; background: var(--accent); pointer-events: none; }
+.fold:not(.open) .fold-t { color: var(--accent); }
+.fold:not(.open):hover { border-color: var(--accent); }
+.fold:not(.open):active { transform: translateY(2px) scale(.985); box-shadow: 0 0 0 color-mix(in srgb, var(--accent) 35%, transparent), 0 6px 16px -12px rgb(20 40 70 / .45); }
+@media (pointer: coarse) { .hsearch { min-height: 75dvh; } }
