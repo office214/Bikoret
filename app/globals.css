@@ -1309,65 +1309,110 @@ nav.tabs .claude-tab > svg { width: 51px; height: 12px; color: inherit; } /* ב�
 .rsec .rosh-sub { text-align: center; margin-bottom: 10px; }
 .rosh-sel.wide { grid-template-columns: repeat(11, minmax(0, 1fr)); max-width: 640px; }
 @media (min-width: 560px) { .rosh-sel.wide { grid-template-columns: repeat(11, minmax(0, 1fr)) auto; max-width: 700px; } }
-.rlast-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 6px; width: 100%; margin: 0 0 10px; padding: 10px 12px;
-  border: 1px solid var(--line); border-radius: 14px; background: var(--surface); color: var(--text); font: inherit; font-size: .92em; cursor: pointer; }
-.rlast-h .rlast-more { color: var(--accent); font-weight: 700; margin-inline-start: 6px; }
+
 .rosh-table td.pcol.out { color: var(--muted); opacity: .5; }
 
-/* לשוניות בסגנון כרום: הלשונית הנבחרת "נפתחת" אל התוכן שמתחתיה — ברור מה מוצג, לא רק בצבע */
-.ctabs { display: flex; align-items: flex-end; gap: 2px; padding: 0 6px; border-bottom: 1px solid var(--line); flex: none; }
-.ctabs button {
-  flex: 1 1 0; min-width: 0; position: relative; margin-bottom: -1px; padding: 6px 2px 7px; border: 1px solid transparent; border-bottom: 0;
-  border-radius: 12px 12px 0 0; background: none; color: var(--muted); font: inherit; font-size: .82em; font-weight: 700; cursor: pointer;
-  display: flex; flex-direction: column-reverse; align-items: center; gap: 1px; line-height: 1.15; white-space: nowrap;
+@keyframes fold-jump-in { from { opacity: 0; transform: translate(-50%, 14px) scale(.92); } to { opacity: 1; transform: translateX(-50%); } }
+@media print { .fold-jump { display: none !important; } }
+/* קו הפרדה דק בין שלוש הלשוניות לבין Claude — צף באמצע הגובה, לא נוגע בקצוות */
+nav.tabs .claude-tab .ct-sep { position: absolute; inset-inline-start: 0; top: 22%; bottom: 22%; width: 2px; border-radius: 2px; background: var(--muted); opacity: .45; pointer-events: none; }
+
+
+/* כל כרטיס עומד בפני עצמו: מסגרת עדינה, צל עמוק יותר, רווח ביניהם, וכותרת בגוון משלה */
+.rosh-top { position: static; }
+
+
+/* ======================= תוצאות: שני כרטיסים מתקפלים ======================= */
+.rosh { padding-bottom: 0; }
+.rosh:has(.folds.has-open) { padding-bottom: 90px; }
+.folds { display: grid; gap: 14px; max-width: 760px; margin: 0 auto; padding: 14px 12px 14px; }
+.fold {
+  --fh: 50px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line);
+  box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 10px 26px -18px rgb(20 40 70 / .4); scroll-margin-top: calc(var(--stick, 0px) + 8px);
+  transition: background .35s, box-shadow .35s;
 }
-.ctabs button span { font-size: 1.45em; font-weight: 800; color: var(--text); opacity: .75; line-height: 1.1; font-variant-numeric: tabular-nums; }
-.ctabs button:hover:not([aria-selected="true"]) { background: color-mix(in srgb, var(--line) 45%, transparent); }
-.ctabs button[aria-selected="true"] { background: var(--surface); border-color: var(--line); color: var(--text); z-index: 1; }
-.ctabs button[aria-selected="true"] span { opacity: 1; }
-/* פס צבע של הסטטוס בראש הלשונית הנבחרת */
-.ctabs button[aria-selected="true"]::before { content: ''; position: absolute; top: -1px; inset-inline: 8px; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
+.fold-h {
+  width: 100%; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; border-radius: 20px; text-align: center;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px 16px;
+  height: var(--fold-closed, calc(50dvh - 130px)); min-height: 110px;
+  transition: height .45s cubic-bezier(.2,.8,.2,1), min-height .45s cubic-bezier(.2,.8,.2,1);
+}
+.fold-t { font-size: 1.3em; font-weight: 800; }
+.fold-s { color: var(--muted); font-size: .88em; }
+.fold-chev { color: var(--muted); transition: transform .35s ease; }
+.fold.open .fold-chev { transform: rotate(180deg); }
+/* פתוח: הכרטיס כולו בגוון תכלת עדין — שונה מהרקע; הכותרת קטנה ונעוצה */
+.folds.has-open .fold-h { height: var(--fh); min-height: 0; flex-direction: row; gap: 8px; }
+.folds.has-open .fold-s { display: none; }
+.folds.has-open .fold-t { font-size: 1.05em; }
+.fold.open { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); border-color: color-mix(in srgb, var(--accent) 22%, var(--line)); }
+.fold.open .fold-h { position: sticky; top: var(--stick, 0px); z-index: 15; background: color-mix(in srgb, var(--accent) 6%, var(--surface)); border-radius: 20px 20px 0 0; }
+.fold.open .fold-t { color: var(--accent); }
+.fold-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s cubic-bezier(.2,.8,.2,1); }
+.fold.open .fold-body { grid-template-rows: 1fr; }
+.fold-in { min-height: 0; overflow: clip; padding: 0 12px; opacity: 0; transition: opacity .3s ease; }
+.fold.open .fold-in { opacity: 1; padding-bottom: 14px; transition-delay: .1s; }
+@media (prefers-reduced-motion: reduce) { .fold-h, .fold-body, .fold-in, .fold-chev { transition: none; } }
+/* פיל קטן בצבע אחד: כל פרטי הביקורת האחרונה */
+.rpill-row { display: flex; justify-content: center; padding: 2px 0 12px; }
+.rpill { display: inline-flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 0 5px; max-width: 100%; border: 0; border-radius: 999px; padding: 7px 14px;
+  background: var(--accent); color: var(--on-accent); font: inherit; font-size: .8em; font-weight: 600; cursor: pointer; }
+.rpill-go { font-weight: 800; margin-inline-start: 4px; }
+/* בורר מספר הביקורות — קומפקטי */
+.fold .rosh-sel { margin: 0 auto; gap: 4px; }
+.fold .rosh-sel button { height: 30px; border-radius: 8px; font-size: .88em; }
+.fold .rosh-sel button.z { height: 30px; }
+.fold .rosh-sub { text-align: center; font-size: .78em; margin: 6px 0 10px; }
+.rosh-sel.wide { grid-template-columns: repeat(11, minmax(0, 1fr)); max-width: 640px; }
+@media (min-width: 560px) { .rosh-sel.wide { grid-template-columns: repeat(11, minmax(0, 1fr)) auto; max-width: 700px; } }
+
+/* כרטיס פנימי לבן: שורת לשוניות בגוון, והלשונית הנבחרת לבנה ומתמזגת עם התוכן שמתחתיה (כמו בכרום) */
+.tcard { background: var(--surface); border-radius: 16px; box-shadow: 0 1px 2px rgb(0 0 0 / .06), 0 8px 24px -14px rgb(20 40 70 / .45); overflow: clip; }
+.ctabs {
+  --tab-bg: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  display: flex; align-items: flex-end; gap: 0; padding: 8px 10px 0; background: var(--tab-bg); flex: none;
+}
+.fold.open .ctabs { position: sticky; top: calc(var(--stick, 0px) + var(--fh)); z-index: 12; }
+.ctabs button {
+  flex: 1 1 0; min-width: 0; position: relative; min-height: 54px; padding: 6px 1px 7px; border: 0; border-radius: 12px 12px 0 0;
+  background: none; color: var(--muted); font: inherit; font-size: .74em; font-weight: 700; cursor: pointer; line-height: 1.1;
+  display: flex; flex-direction: column-reverse; align-items: center; justify-content: flex-start; gap: 1px; white-space: nowrap;
+}
+.ctabs button span { font-size: 1.5em; font-weight: 800; color: var(--text); opacity: .7; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ctabs .ct-icon { display: grid; place-items: center; height: 1.65em; }
+.ctabs .ct-icon svg { width: 20px; height: 20px; }
+.ctabs button:hover:not([aria-selected="true"]) { color: var(--text); }
+.ctabs button[aria-selected="true"] { background: var(--surface); color: var(--accent); z-index: 1; }
+.ctabs button[aria-selected="true"] span { color: var(--accent); opacity: 1; }
+/* הפינות התחתונות של הלשונית הנבחרת מתעגלות החוצה — אותו צבע כמו התוכן, בלי קווים */
+.ctabs button[aria-selected="true"]::after {
+  content: ''; position: absolute; bottom: 0; inset-inline: -10px; height: 10px; pointer-events: none;
+  background: radial-gradient(circle at 0 0, transparent 10px, var(--surface) 10.5px) left / 10px 10px no-repeat,
+              radial-gradient(circle at 100% 0, transparent 10px, var(--surface) 10.5px) right / 10px 10px no-repeat;
+}
+/* פס הצבע של הסטטוס בראש הלשונית הנבחרת */
+.ctabs button[aria-selected="true"]::before { content: ''; position: absolute; top: 0; inset-inline: 12px; height: 3px; border-radius: 0 0 3px 3px; background: var(--accent); }
 .ctabs .ct-p[aria-selected="true"]::before { background: #2FA55A; }
 .ctabs .ct-b[aria-selected="true"]::before { background: #3B82D6; }
 .ctabs .ct-c[aria-selected="true"]::before { background: #D93025; }
 .ctabs .ct-l[aria-selected="true"]::before { background: #F29900; }
 .ctabs .ct-n[aria-selected="true"]::before { background: #8E6CCF; }
-/* הפינות התחתונות של הלשונית מתעגלות החוצה, כמו בכרום */
-.ctabs button[aria-selected="true"]::after { content: ''; position: absolute; bottom: 0; inset-inline: -9px; height: 9px; pointer-events: none;
-  background: radial-gradient(circle at 0 0, transparent 8px, var(--line) 8px, var(--line) 9px, var(--surface) 9px) left / 9px 9px no-repeat,
-              radial-gradient(circle at 100% 0, transparent 8px, var(--line) 8px, var(--line) 9px, var(--surface) 9px) right / 9px 9px no-repeat; }
-.ctabs button:first-child[aria-selected="true"]::after, .ctabs button:last-child[aria-selected="true"]::after { display: none; }
-.cpanel { background: var(--surface); border: 1px solid var(--line); border-top: 0; border-radius: 0 0 14px 14px; }
-ul.cpanel { list-style: none; margin: 0; padding: 4px 14px 10px; }
-.cpanel.streak-list { padding: 10px; }
-.cpanel.streak-list li:not(.empty-li):not(.sdots-key) { box-shadow: none; border: 1px solid var(--line); }
-.cpanel.streak-list .sdots-key { display: block; background: none; padding: 6px 4px 0; }
-.cpanel.rosh-scroll { margin-top: 0; padding: 0; }
-/* בתוך כרטיס: הלוח הוא הכרטיס עצמו — בלי מסגרת */
-.cpanel.flat { border: 0; border-radius: 0; }
-.rcard .ctabs { margin: 0 10px; padding: 0; }
-
-/* ======== שני כרטיסים מתקפלים: "הביקורת האחרונה" ו"תופעות חוזרות" ======== */
-.folds { display: grid; gap: 12px; max-width: 760px; margin: 0 auto; padding: 12px 12px 0; }
-.fold { border-radius: 20px; background: var(--surface); box-shadow: var(--shadow); scroll-margin-top: 70px; }
-.fold-h {
-  width: 100%; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; border-radius: 20px;
-  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 16px;
-  min-height: max(150px, calc(50dvh - 120px)); transition: min-height .45s cubic-bezier(.2,.8,.2,1), padding .3s;
-}
-.folds.has-open .fold-h { min-height: 64px; padding: 12px 16px; }
-.fold-t { font-size: 1.35em; font-weight: 800; transition: font-size .3s; }
-.folds.has-open .fold-t { font-size: 1.08em; }
-.fold-s { color: var(--muted); font-size: .9em; }
-.fold-chev { color: var(--muted); transition: transform .35s ease; }
-.fold.open .fold-chev { transform: rotate(180deg); }
-.fold-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s cubic-bezier(.2,.8,.2,1); }
-.fold.open .fold-body { grid-template-rows: 1fr; }
-.fold-in { min-height: 0; overflow: hidden; padding: 0 10px; opacity: 0; transition: opacity .3s ease, padding .3s; }
-.fold.open .fold-in { opacity: 1; padding: 0 10px 14px; transition-delay: .1s; }
-.fold .rosh-sel { margin: 0 auto; }
-.fold .rosh-sub { text-align: center; margin-bottom: 10px; }
-@media (prefers-reduced-motion: reduce) { .fold-h, .fold-body, .fold-in, .fold-chev { transition: none; } }
+.ctabs .ct-cl[aria-selected="true"]::before { background: linear-gradient(90deg, #D93025 50%, #F29900 50%); }
+.ctabs button.ct-cl { flex-grow: 1.15; white-space: pre-line; font-size: .66em; }
+.ctabs button.ct-cl span { font-size: 1.68em; }
+/* התוכן */
+.tpanel { background: var(--surface); }
+ul.tpanel { list-style: none; margin: 0; padding: 4px 14px 10px; }
+.tpanel.ctable { padding: 12px 0 0; }
+.tpanel.ctable .rosh-sel { max-width: calc(100% - 20px); }
+.tpanel.ctable .rosh-scroll { margin-top: 10px; }
+.tpanel.streak-list { padding: 2px 10px; gap: 0; }
+.tpanel.streak-list li:not(.empty-li):not(.sdots-key) { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; background: none; padding: 10px 2px; }
+.tpanel.streak-list li:nth-last-child(2) { border-bottom: 0; }
+.tpanel.streak-list .sdots-key { display: block; border-top: 1px solid var(--line); padding: 8px 2px 10px; font-size: .74em; }
+/* בכרטיסים הקופצים (ביקורת / תלמיד): שורת הלשוניות בגוון והרשימה לבנה */
+.rcard .ctabs { margin: 0; padding: 8px 10px 0; }
+.rcard .tpanel { padding-top: 6px; }
 /* כפתור צף: מעביר לכרטיס השני */
 .fold-jump {
   position: fixed; z-index: 40; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom));
@@ -1376,100 +1421,3 @@ ul.cpanel { list-style: none; margin: 0; padding: 4px 14px 10px; }
 }
 .rosh.embedded .fold-jump { bottom: calc(80px + env(safe-area-inset-bottom)); }
 @keyframes fold-jump-in { from { opacity: 0; transform: translate(-50%, 14px) scale(.92); } to { opacity: 1; transform: translateX(-50%); } }
-.rosh { padding-bottom: 80px; }
-@media print { .fold-jump { display: none !important; } }
-/* קו הפרדה דק בין שלוש הלשוניות לבין Claude — צף באמצע הגובה, לא נוגע בקצוות */
-nav.tabs .claude-tab .ct-sep { position: absolute; inset-inline-start: 0; top: 22%; bottom: 22%; width: 2px; border-radius: 2px; background: var(--muted); opacity: .45; pointer-events: none; }
-
-/* ======== תוצאות — סימון ברור של הלשונית, כרטיסים שעומדים בפני עצמם, כותרת נעוצה ======== */
-/* הלשונית הנבחרת: מסגרת כחולה כהה (של האפליקציה) שממשיכה ומקיפה את כל התוכן שמתחתיה */
-.ctabs { border-bottom: 2px solid var(--accent); }
-.ctabs button { margin-bottom: -2px; border-width: 2px; }
-.ctabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); background: var(--surface); }
-.ctabs button[aria-selected="true"] span { color: var(--accent); }
-.ctabs button[aria-selected="true"]::after {
-  inset-inline: -10px; height: 10px;
-  background: radial-gradient(circle at 0 0, transparent 8px, var(--accent) 8px, var(--accent) 10px, var(--surface) 10px) left / 10px 10px no-repeat,
-              radial-gradient(circle at 100% 0, transparent 8px, var(--accent) 8px, var(--accent) 10px, var(--surface) 10px) right / 10px 10px no-repeat;
-}
-.cpanel { border: 2px solid var(--accent); border-top: 0; }
-.cpanel.flat { border: 0; }
-.cpanel.ctable { padding: 10px 0 0; }
-.cpanel.ctable .rosh-sel, .cpanel.ctable .rosh-sub { margin-inline: 10px; }
-.cpanel.ctable .rosh-sel { margin: 0 auto; max-width: calc(100% - 20px); }
-.cpanel.ctable .rosh-sub { text-align: center; }
-.cpanel.ctable .rosh-scroll { margin-top: 10px; }
-
-/* כל כרטיס עומד בפני עצמו: מסגרת עדינה, צל עמוק יותר, רווח ביניהם, וכותרת בגוון משלה */
-.rosh-top { position: static; }
-.folds { gap: 18px; padding-top: 16px; }
-.fold { border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(0 0 0 / .05), 0 14px 34px -18px rgb(20 40 70 / .45); scroll-margin-top: calc(var(--stick, 0px) + 8px); }
-.fold-h { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--surface)), var(--surface)); }
-.fold.open .fold-h {
-  position: sticky; top: var(--stick, 0px); z-index: 15; border-radius: 20px 20px 0 0;
-  background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-bottom: 1px solid var(--line);
-  box-shadow: 0 8px 14px -12px rgb(0 0 0 / .35); margin-bottom: 12px;
-}
-.fold.open .fold-t { color: var(--accent); }
-.folds.has-open .fold.open .fold-h { min-height: 0; padding: 8px 16px; gap: 2px; }
-.fold.open .fold-chev { width: 18px; height: 18px; }
-/* המסגרת הכחולה סביב התוכן — פינות מעוגלות בכל ארבע הפינות; הלשונית הנבחרת "פותחת" את הקו העליון */
-.ctabs { border-bottom: 0; padding: 0 14px; position: relative; z-index: 1; }
-.cpanel { border-top: 2px solid var(--accent); border-radius: 14px; }
-.cpanel.flat { border: 0; border-top: 2px solid var(--accent); border-radius: 0; }
-.ctabs button:first-child[aria-selected="true"]::after, .ctabs button:last-child[aria-selected="true"]::after { display: block; }
-/* לשונית "חסר + לא ענה" — פס בשני הצבעים; לשוניות מעט קטנות יותר כדי שהכל ייכנס */
-.ctabs .ct-cl[aria-selected="true"]::before { background: linear-gradient(90deg, #D93025 50%, #F29900 50%); }
-.ctabs { gap: 1px; padding: 0 10px; }
-.ctabs button { font-size: .74em; padding: 6px 1px 6px; white-space: normal; line-height: 1.1; }
-.ctabs button span { font-size: 1.5em; }
-.ctabs button.ct-cl { flex-grow: 1.6; white-space: nowrap; letter-spacing: -.2px; }
-
-/* ======== תוצאות — עיצוב נקי: כרטיס לבן ופשוט, כותרת + לשוניות נעוצות בגלילה ======== */
-.folds { gap: 14px; }
-.fold { --fh: 48px; background: var(--surface); border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 8px 22px -16px rgb(20 40 70 / .35); transition: border-color .3s, box-shadow .3s; }
-.fold-h { background: none; border-radius: 18px; }
-.fold-t { font-size: 1.25em; }
-.fold-chev { opacity: .7; }
-/* כרטיס פתוח: מסגרת בכחול של האפליקציה לכל אורכו — ברור שנמצאים בתוכו גם כשגוללים */
-.fold.open { border: 1.5px solid var(--accent); box-shadow: 0 10px 28px -18px rgb(20 40 70 / .5); }
-.folds.has-open .fold:not(.open) { opacity: .85; }
-.folds.has-open .fold.open .fold-h {
-  flex-direction: row; justify-content: center; gap: 8px; height: var(--fh); min-height: var(--fh); padding: 0 16px; margin: 0;
-  background: var(--surface); border-radius: 17px 17px 0 0; border-bottom: 1px solid var(--line); box-shadow: none;
-}
-.fold.open .fold-s { display: none; }
-.fold.open .fold-t { font-size: 1.05em; color: var(--accent); }
-.fold-in { overflow: clip; }
-.fold.open .fold-in { padding: 0 12px 14px; }
-/* פרטי הביקורת: שורה פשוטה, בלי קופסה */
-.rlast-h { border: 0; background: none; padding: 10px 4px 6px; margin: 0; font-size: .88em; color: var(--muted); }
-.rlast-h b { color: var(--text); }
-/* בורר מספר הביקורות: שורה קומפקטית */
-.fold .rosh-sel button { height: 30px; border-radius: 8px; font-size: .88em; }
-.fold .rosh-sel button.z { height: 30px; }
-.fold .rosh-sel { gap: 4px; margin-top: 10px; }
-.fold .rosh-sub { font-size: .78em; margin: 6px 0 8px; }
-/* הלשוניות נעוצות מתחת לכותרת — רואים כל הזמן באיזו לשונית נמצאים */
-.fold.open .ctabs { position: sticky; top: calc(var(--stick, 0px) + var(--fh)); z-index: 12; background: var(--surface); margin: 0 -12px; padding: 8px 22px 0; }
-/* הלשוניות כולן באותו גובה — גם "טבלה" (סמל במקום מספר) */
-.ctabs button { justify-content: flex-start; min-height: 52px; }
-.ctabs .ct-icon { display: grid; place-items: center; height: 1.65em; }
-.ctabs .ct-icon svg { width: 20px; height: 20px; }
-/* המסגרת סביב התוכן מתחברת גם בלשוניות הקיצוניות */
-.cpanel { border-width: 1.5px; border-radius: 14px; }
-.ctabs button { border-width: 1.5px; margin-bottom: -1.5px; }
-.ctabs button[aria-selected="true"]::after { inset-inline: -10px; }
-/* רשימת "תופעות חוזרות": שורות שטוחות עם קו מפריד, בלי קופסה בתוך קופסה */
-.cpanel.streak-list { padding: 2px 10px; gap: 0; }
-.cpanel.streak-list li:not(.empty-li):not(.sdots-key) { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; box-shadow: none; background: none; padding: 10px 2px; }
-.cpanel.streak-list li:nth-last-child(2) { border-bottom: 0; }
-.cpanel.streak-list .sdots-key { border-top: 1px solid var(--line); padding: 8px 2px 10px; font-size: .74em; }
-/* "חסר + לא ענה" בשתי שורות קטנות — נכנס בלי להידחס */
-.ctabs button.ct-cl { flex-grow: 1.15; white-space: pre-line; font-size: .66em; letter-spacing: 0; }
-.ctabs button.ct-cl span { font-size: 1.68em; }
-.ctabs button { min-height: 56px; }
-/* כשהלשוניות נעוצות — הקו הכחול שמתחתיהן נשאר איתן (ונפתח מתחת ללשונית הנבחרת) */
-.fold.open .ctabs { margin-bottom: -1.5px; background: linear-gradient(var(--accent), var(--accent)) bottom / calc(100% - 24px) 1.5px no-repeat, var(--surface); }
-.fold.open .ctabs { margin-bottom: 0; background: var(--surface); }
-.fold.open .ctabs.stuck { margin-bottom: -1.5px; background: linear-gradient(var(--accent), var(--accent)) bottom / calc(100% - 24px) 1.5px no-repeat, var(--surface); }

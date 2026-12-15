@@ -106,6 +106,24 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
     m(); addEventListener('resize', m);
     return () => removeEventListener('resize', m);
   }, [embedded]);
+  // שני הכרטיסים הסגורים ממלאים בדיוק את המסך — בלי גלילה (בטלפון ובמחשב)
+  const foldsRef = useRef<HTMLDivElement>(null);
+  const [foldH, setFoldH] = useState(0);
+  const hasBase = !!base?.reviews.length;
+  useEffect(() => {
+    const m = () => {
+      const el = foldsRef.current;
+      if (!el || el.classList.contains('has-open')) return;
+      // כמה חסר/עודף כדי שהדף יהיה בדיוק בגובה המסך — מחלקים בין שני הכרטיסים
+      const card = el.querySelector('.fold-h') as HTMLElement | null;
+      if (!card) return;
+      const slack = window.innerHeight - document.documentElement.scrollHeight;
+      setFoldH((h) => Math.max(110, Math.floor((h || card.offsetHeight) + slack / 2)));
+    };
+    m();
+    addEventListener('resize', m);
+    return () => removeEventListener('resize', m);
+  }, [hasBase, stick, fold]);
   const view: Data | null = win === 'zman' ? zdata : base && sliceData(base, win);
   const cardData = card && 'last' in card && card.last ? base : view;
   const student = (id: string, name: string) => openCard({ kind: 'student', id, name });
@@ -127,7 +145,7 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
         : !base.reviews.length ? <div className="empty">אין ביקורות סגורות.</div>
         : (
           <>
-            <div className={'folds' + (fold ? ' has-open' : '')}>
+            <div ref={foldsRef} className={'folds' + (fold ? ' has-open' : '')} style={foldH ? { '--fold-closed': foldH + 'px' } as React.CSSProperties : undefined}>
               <Fold id="last" open={fold === 'last'} onToggle={() => toggle('last')} title="הביקורת האחרונה"
                 sub={<>#{base.reviews[0].number} · {typeLabel(base.reviews[0].type)} · {base.reviews[0].date_heb}{base.reviews[0].pct !== null && <> · נוכחות <bdi dir="ltr">{pct(base.reviews[0].pct)}</bdi></>}</>}>
                 <LastReview data={base} onOpen={() => openCard({ kind: 'review', col: 0, last: true })} onStudent={student}
@@ -251,16 +269,18 @@ function LastReview({ data, onOpen, onStudent, table }: { data: Data; onOpen: ()
   const list = people.filter((p) => isSt(p.s, cur));
   return (
     <>
-      <button className="rlast-h" onClick={onOpen}>
-        <b>#{r.number} · {typeLabel(r.type)}</b> · {r.date_heb} · {r.time}
-        {r.pct !== null && <> · נוכחות <bdi dir="ltr">{pct(r.pct)}</bdi></>}
-        {r.passed !== null && <> · {r.passed ? <b className="pass">✓ עובר</b> : <b className="fail">✗ נכשל</b>}</>}
-        {r.test && <span className="tbadge">בדיקה</span>}
-        <span className="rlast-more">לכל הפרטים ›</span>
-      </button>
+      <div className="rpill-row">
+        <button className="rpill" onClick={onOpen} title="לכל הפרטים">
+          <b>#{r.number}</b> · {typeLabel(r.type)} · {r.date_heb} · {r.time}
+          {r.pct !== null && <> · <bdi dir="ltr">{pct(r.pct)}</bdi></>}
+          {r.passed !== null && <> · {r.passed ? '✓ עובר' : '✗ נכשל'}</>}
+          {r.test && ' · בדיקה'}
+        </button>
+      </div>
+      <div className="tcard">
       <ChromeTabs label="סטטוס בביקורת האחרונה" cur={cur} onPick={pick}
         tabs={[...sts.map((s) => ({ key: s, label: tabLabel(s), n: people.filter((p) => isSt(p.s, s)).length })), { key: TABLE, label: 'טבלה' }]} />
-      {cur === TABLE ? <div className="cpanel ctable">{table}</div> : <ul className="cpanel rcard-list" key={cur}>
+      {cur === TABLE ? <div className="tpanel ctable">{table}</div> : <ul className="tpanel rcard-list" key={cur}>
         {list.length ? list.map((p) => (
           <li key={p.id} className={p.note ? 'has-note' : undefined}>
             <button className="nm sname" onClick={() => onStudent(p.id, p.name)}>{p.name}</button>
@@ -268,6 +288,7 @@ function LastReview({ data, onOpen, onStudent, table }: { data: Data; onOpen: ()
           </li>
         )) : <li className="empty-li">אין תלמידים בסטטוס הזה</li>}
       </ul>}
+      </div>
     </>
   );
 }
@@ -354,10 +375,11 @@ function Repeats({ data, tab, setTab, onStudent }: { data: Data; tab: string; se
   const dots = Math.min(n, 10);
   return (
     <>
+      <div className="tcard">
       <ChromeTabs label="תצוגה" cur={cur} onPick={setTab}
         tabs={sts.map((s) => ({ key: s, label: tabLabel(s), n: lists[s].length }))} />
       {(
-        <ul className="cpanel streak-list" key={cur + n}>
+        <ul className="tpanel streak-list" key={cur + n}>
           {lists[cur].length ? lists[cur].map(({ r, run, hits, seen }) => (
             <li key={r.id}>
               <span className={'sbadge ' + (good ? 'g' : 'b') + level(hits, seen)} title={`${hits} מתוך ${seen}`}>
@@ -385,6 +407,7 @@ function Repeats({ data, tab, setTab, onStudent }: { data: Data; tab: string; se
           </li>}
         </ul>
       )}
+      </div>
     </>
   );
 }
@@ -417,7 +440,7 @@ function ReviewCard({ data, col, onClose, onStudent, onDelete }: { data: Data; c
           <button className="rcard-x" onClick={onClose} aria-label="סגירה">✕</button>
         </header>
         <ChromeTabs label="סטטוס" cur={cur} onPick={setTab} tabs={tabs} />
-        <ul className="rcard-list cpanel flat" key={cur}>
+        <ul className="rcard-list tpanel" key={cur}>
           {list.length ? list.map((p, i) => (
             <li key={i} className={p.note ? 'has-note' : undefined}>
               <button className="nm sname" onClick={() => onStudent(p.id, p.name)}>{p.name}</button>
@@ -470,7 +493,7 @@ function StudentCard({ token, id, name, onClose }: { token: string; id: string; 
           <>
             <ChromeTabs label="סטטוס" cur={tab} onPick={setTab}
               tabs={[...ORDER.map((st) => ({ key: st, label: st, n: count((s) => s === st) })), { key: 'all', label: 'הכל', n: total }]} />
-            <ul className="rcard-list cpanel flat" key={tab}>
+            <ul className="rcard-list tpanel" key={tab}>
               {list.length ? list.map((h) => (
                 <li key={h.id} className={h.note ? 'has-note' : undefined}>
                   <span className="nm">#{h.number} · {h.date_heb} <small className="rosh-sub">{typeLabel(h.type)}</small></span>
