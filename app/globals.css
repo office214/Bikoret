@@ -1589,3 +1589,9 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .rfab.small .rfab-i { width: 54px; height: 54px; gap: 1px; }
 .rfab .rfab-i small { font-size: 10px; font-weight: 800; line-height: 1.1; max-width: 54px; padding: 0; background: none; backdrop-filter: none; color: inherit; text-align: center; }
 .rfab.small .rfab-i small { font-size: 9px; max-width: 46px; }
+/* הכפתורים הצפים תמיד באותו מקום; המקרא משאיר להם מקום בצד (שני טורים, ארבע שורות) */
+.sleg { height: auto; min-height: 0; padding-inline-end: 86px; }
+.sleg ul { grid-template-rows: repeat(4, auto); }
+.sleg li { white-space: normal; }
+.sleg { padding-inline-end: 46px; }
+.sleg ul { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 12px; }

@@ -186,7 +186,7 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
               </Fold>
             </div>
             {/* כפתורים צפים קטנים בצד: מעבר לכרטיס השני (רק כשאחד פתוח) + חיפוש היסטוריית תלמיד */}
-            <div className={'rfabs' + (fold === 'rep' ? ' over-leg' : '')}>
+            <div className="rfabs">
               {fold && (
                 <button key={fold} className="rfab small" onClick={() => jump(NEXT_FOLD[fold])} aria-label={fold === 'last' ? 'לתופעות חוזרות' : 'לביקורת האחרונה'}>
                   <span className="rfab-i"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{fold === 'last' ? <path d="M12 5v14m-6-6 6 6 6-6" /> : <path d="M12 19V5m-6 6 6-6 6 6" />}</svg><small>{fold === 'last' ? 'תופעות חוזרות' : 'הביקורת האחרונה'}</small></span>
@@ -530,7 +530,7 @@ function Repeats({ data, win, setWin, tab, setTab, onStudent, active }: {
       {lists[cur].length > 0 && (
         <div className="sleg" aria-label="מקרא הנקודות">
           <ul>
-            {([['p', 'נוכח'], ['b', 'בישוב'], ['c', 'חסר'], ['l', 'לא ענה'], ['n', 'נרשם'], ['x', 'מילואים / אשפוז / חתונה'], ['o', 'לא היה ברשימה']] as const).map(([c, l]) => (
+            {([['p', 'נוכח'], ['b', 'בישוב'], ['c', 'חסר'], ['l', 'לא ענה'], ['n', 'נרשם'], ['x', 'מילואים וכד׳'], ['o', 'לא היה ברשימה']] as const).map(([c, l]) => (
               <li key={c}><i className={c} />{l}</li>
             ))}
             <li className="sleg-dir">מימין — החדשה</li>
