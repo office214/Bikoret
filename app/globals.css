@@ -1380,3 +1380,36 @@ ul.cpanel { list-style: none; margin: 0; padding: 4px 14px 10px; }
 @media print { .fold-jump { display: none !important; } }
 /* קו הפרדה דק בין שלוש הלשוניות לבין Claude — צף באמצע הגובה, לא נוגע בקצוות */
 nav.tabs .claude-tab .ct-sep { position: absolute; inset-inline-start: 0; top: 22%; bottom: 22%; width: 2px; border-radius: 2px; background: var(--muted); opacity: .45; pointer-events: none; }
+
+/* ======== תוצאות — סימון ברור של הלשונית, כרטיסים שעומדים בפני עצמם, כותרת נעוצה ======== */
+/* הלשונית הנבחרת: מסגרת כחולה כהה (של האפליקציה) שממשיכה ומקיפה את כל התוכן שמתחתיה */
+.ctabs { border-bottom: 2px solid var(--accent); }
+.ctabs button { margin-bottom: -2px; border-width: 2px; }
+.ctabs button[aria-selected="true"] { border-color: var(--accent); color: var(--accent); background: var(--surface); }
+.ctabs button[aria-selected="true"] span { color: var(--accent); }
+.ctabs button[aria-selected="true"]::after {
+  inset-inline: -10px; height: 10px;
+  background: radial-gradient(circle at 0 0, transparent 8px, var(--accent) 8px, var(--accent) 10px, var(--surface) 10px) left / 10px 10px no-repeat,
+              radial-gradient(circle at 100% 0, transparent 8px, var(--accent) 8px, var(--accent) 10px, var(--surface) 10px) right / 10px 10px no-repeat;
+}
+.cpanel { border: 2px solid var(--accent); border-top: 0; }
+.cpanel.flat { border: 0; }
+.cpanel.ctable { padding: 10px 0 0; }
+.cpanel.ctable .rosh-sel, .cpanel.ctable .rosh-sub { margin-inline: 10px; }
+.cpanel.ctable .rosh-sel { margin: 0 auto; max-width: calc(100% - 20px); }
+.cpanel.ctable .rosh-sub { text-align: center; }
+.cpanel.ctable .rosh-scroll { margin-top: 10px; }
+
+/* כל כרטיס עומד בפני עצמו: מסגרת עדינה, צל עמוק יותר, רווח ביניהם, וכותרת בגוון משלה */
+.rosh-top { position: static; }
+.folds { gap: 18px; padding-top: 16px; }
+.fold { border: 1px solid var(--line); box-shadow: 0 1px 2px rgb(0 0 0 / .05), 0 14px 34px -18px rgb(20 40 70 / .45); scroll-margin-top: calc(var(--stick, 0px) + 8px); }
+.fold-h { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 7%, var(--surface)), var(--surface)); }
+.fold.open .fold-h {
+  position: sticky; top: var(--stick, 0px); z-index: 15; border-radius: 20px 20px 0 0;
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface)); border-bottom: 1px solid var(--line);
+  box-shadow: 0 8px 14px -12px rgb(0 0 0 / .35); margin-bottom: 12px;
+}
+.fold.open .fold-t { color: var(--accent); }
+.folds.has-open .fold.open .fold-h { min-height: 0; padding: 8px 16px; gap: 2px; }
+.fold.open .fold-chev { width: 18px; height: 18px; }
