@@ -277,7 +277,7 @@ function Fold({ id, open, onToggle, title, sub, children }: { id: string; open: 
       <button className="fold-h" aria-expanded={open} onClick={onToggle}>
         <span className="fold-t">{title}</span>
         <span className="fold-s">{sub}</span>
-        <svg className="fold-chev" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+        {open && <span className="fold-x" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="m6 15 6-6 6 6" /></svg>סגירה</span>}
       </button>
       <div className="fold-body" inert={!open}><div className="fold-in">{children}</div></div>
     </section>

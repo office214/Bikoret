@@ -1595,3 +1595,15 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .sleg li { white-space: normal; }
 .sleg { padding-inline-end: 46px; }
 .sleg ul { grid-auto-flow: row; grid-template-rows: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px 12px; }
+/* כרטיס פתוח: הכותרת נראית כמו כפתור סגירה — פס בצבע הדגש, וכפתור "סגירה ⌃" בצד */
+.fold.open .fold-h { position: sticky; justify-content: center; border-bottom: 1px solid color-mix(in srgb, var(--accent) 18%, var(--line)); transition: background .15s; }
+.fold.open .fold-h:hover { background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+.fold.open .fold-h:active { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+.fold-x { position: absolute; inset-inline-end: 10px; top: 50%; transform: translateY(-50%); display: inline-flex; align-items: center; gap: 3px;
+  padding: 4px 10px 4px 9px; border-radius: 999px; background: var(--surface); color: var(--accent); font-size: .74em; font-weight: 800;
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent); animation: rfab-in .3s ease both; }
+.fold.open .fold-h:active .fold-x { transform: translateY(-50%) scale(.94); }
+.fold.open .fold-h { justify-content: flex-start; padding-inline: 16px 10px; }
+.fold.open .fold-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fold-x { position: static; transform: none; margin-inline-start: auto; flex: none; }
+.fold.open .fold-h:active .fold-x { transform: scale(.94); }
