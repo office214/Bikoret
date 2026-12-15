@@ -45,8 +45,20 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   const toggle = (k: 'last' | 'rep') => setFold((f) => (f === k ? null : k));
   const jump = (k: 'last' | 'rep') => {
     setFold(k);
-    // אחרי שהכרטיס הקודם התקפל — גלילה לראש הכרטיס שנפתח
-    setTimeout(() => document.getElementById('fold-' + k)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+    // הכרטיס הקודם מתקפל בהנפשה והגבהים זזים — לכן עוקבים אחרי ראש הכרטיס שנפתח עד שההנפשה נגמרת,
+    // כך שבסוף רואים את ראש הכרטיס (ולא את אמצע הרשימה)
+    const t0 = performance.now();
+    const follow = () => {
+      const el = document.getElementById('fold-' + k);
+      if (!el) return;
+      const off = parseFloat(getComputedStyle(el).scrollMarginTop) || 0;
+      const y = el.getBoundingClientRect().top + window.scrollY - off;
+      const now = performance.now() - t0;
+      // תחילה תנועה רכה אל המקום, ואחר כך נצמדים אליו
+      window.scrollTo(0, now < 250 ? window.scrollY + (y - window.scrollY) * 0.35 : y);
+      if (now < 700) requestAnimationFrame(follow);
+    };
+    requestAnimationFrame(follow);
   };
   const [base, setBase] = useState<Data | null>(null);   // 30 הביקורות האחרונות
   const [zdata, setZdata] = useState<Data | null>(null); // מתחילת הזמן
