@@ -446,6 +446,38 @@ export async function searchStudents(q: string) {
  * ביקורת מיובאת בלי שורה, שנמצאת בין הביקורת הראשונה לאחרונה שבהן התלמיד מופיע — נחשבת "נוכח"
  * (מחוץ לטווח הזה אי אפשר לדעת אם כבר/עוד למד בישיבה). בביקורות מהאפליקציה לכל תלמיד ברשימה יש שורה.
  */
+/* בגיליון הישן כל מי שהיה פעם תלמיד נשאר שורה, ותא ריק = נוכח — גם לבוגרים / חיילים שכבר לא היו בישיבה.
+   לכן לפי עמודת "סטטוס" בגיליון: מי שלא מסומן שם "תלמיד" / "חצי יום" — נחשב ברשימה רק עד הרישום האחרון שלו בביקורות המיובאות.
+   הרשימה נקראת מהגיליון פעם אחת ונשמרת (import_left). */
+let leftCache: Set<string> | null = null;
+async function importLeft(): Promise<Set<string>> {
+  if (leftCache) return leftCache;
+  const sql = await db();
+  try {
+    const [done] = await sql`select 1 from app_settings where key = 'import_left_v1'`;
+    if (!done) {
+      const rows = await readSheet(config.historySheetId, config.historySheetName);
+      const hi = rows.findIndex((r, i) => i < 40 && r.some((c) => normText(c).startsWith('תעודת זהות')));
+      if (hi === -1) throw new Error('no header');
+      const h = rows[hi].map(normText);
+      const cId = h.findIndex((x) => x.startsWith('תעודת זהות')), cSt = h.indexOf('סטטוס');
+      if (cSt === -1) throw new Error('no status column');
+      const ids = [...new Set(rows.slice(hi + 1)
+        .filter((r) => !/^(תלמיד|חצי יום)/.test(normText(r[cSt])))
+        .map((r) => normId(r[cId])).filter(Boolean))];
+      await sql.begin(async (tx) => {
+        for (let i = 0; i < ids.length; i += 500) await tx`insert into import_left ${tx(ids.slice(i, i + 500).map((student_id) => ({ student_id })))} on conflict do nothing`;
+        await tx`insert into app_settings (key, value, updated_by) values ('import_left_v1', ${String(ids.length)}, 'system') on conflict (key) do nothing`;
+      });
+    }
+    leftCache = new Set((await sql`select student_id from import_left`).map((r) => r.student_id as string));
+  } catch (e) {
+    console.error('import_left', e);
+    return new Set();   // בלי הגיליון — כמו קודם
+  }
+  return leftCache;
+}
+
 export async function studentHistory(studentId: string) {
   const sql = await db();
   const id = normId(studentId);
@@ -456,9 +488,12 @@ export async function studentHistory(studentId: string) {
     order by r.number desc`;
   if (!rows.length) return rows;
   const nums = rows.map((r) => r.number as number);
+  // מי שעזב (בוגר / צבא): משלימים "נוכח" רק עד הרישום האחרון שלו בביקורות המיובאות
+  const impNums = rows.filter((r) => r.imported).map((r) => r.number as number);
+  const top = (await importLeft()).has(id) ? (impNums.length ? Math.max(...impNums) : -1) : Math.max(...nums);
   const gaps = await sql`
     select id, number, date_heb, time, type, imported from reviews r
-    where status = 'closed' and imported and number between ${Math.min(...nums)} and ${Math.max(...nums)}
+    where status = 'closed' and imported and number between ${Math.min(...nums)} and ${top}
       and not exists (select 1 from entries e where e.review_id = r.id and e.student_id = ${id})`;
   const filled = gaps.map((g) => ({ ...g, number: g.number as number, status: 'נוכח', note: '', inferred: true, last_name: rows[0].last_name, first_name: rows[0].first_name }));
   return [...rows.map((r) => ({ ...r, number: r.number as number })), ...filled].sort((a, b) => b.number - a.number);
@@ -481,16 +516,22 @@ async function studentTable(reviews: readonly { id?: unknown }[]) {
   const imported = new Set((await sql`select id from reviews where id = any(${ids}) and coalesce(imported, false)`).map((r) => Number(r.id)));
   const num = new Map(reviews.map((r) => [Number(r.id), Number((r as { number?: unknown }).number)]));
   const first = new Map<string, number>();
+  const lastImp = new Map<string, number>();
+  const left = imported.size ? await importLeft() : new Set<string>();
   if (imported.size) {
-    const rows = await sql`select e.student_id, min(r.number) as first from entries e join reviews r on r.id = e.review_id
+    const rows = await sql`select e.student_id, min(r.number) as first, max(r.number) filter (where r.imported) as last_imp
+      from entries e join reviews r on r.id = e.review_id
       where e.student_id = any(${people.map((p) => p.student_id)}) group by e.student_id`;
-    rows.forEach((r) => first.set(r.student_id as string, Number(r.first)));
+    rows.forEach((r) => { first.set(r.student_id as string, Number(r.first)); if (r.last_imp != null) lastImp.set(r.student_id as string, Number(r.last_imp)); });
   }
   const outOf = (rid: number, sid: string) => {
     if (map.has(`${rid}:${sid}`)) return false;
     if (!imported.has(rid)) return true;
     const f = first.get(sid);
-    return f === undefined || (num.get(rid) ?? 0) < f;
+    const n = num.get(rid) ?? 0;
+    if (f === undefined || n < f) return true;
+    // עזב (בוגר / צבא) — אחרי הרישום האחרון שלו בגיליון הישן כבר לא היה ברשימה
+    return left.has(sid) && n > (lastImp.get(sid) ?? -1);
   };
   return people.map((p) => ({
     id: p.student_id as string, last: p.last_name as string, first: p.first_name as string,

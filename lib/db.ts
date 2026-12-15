@@ -80,6 +80,9 @@ create table if not exists sms_log (
 );
 create index if not exists sms_log_review on sms_log (review_id, kind, created_at);
 
+-- תלמידים שבגיליון הישן לא היו "תלמיד" (בוגר / צבא / עזבו): בביקורות המיובאות לא מניחים שנכחו אחרי הרישום האחרון שלהם
+create table if not exists import_left (student_id text primary key);
+
 create table if not exists app_settings (
   key        text primary key,
   value      text not null,
