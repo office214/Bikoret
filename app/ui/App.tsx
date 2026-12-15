@@ -4,7 +4,7 @@ import { UpdateBar, useUpdate } from './update';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { api, AsyncButton, columnOf, errMsg, Icon, ISHPUZ, MILUIM, NO_ANSWER, PRESENT_SUBS, WEDDING, STATUSES, UiProvider, useUi, Warn, type Status } from './kit';
 import { AdminView } from './views';
-import { ClaudeTab, Results } from './results';
+import { Results } from './results';
 import { useSms, ScheduledChip, toNoAnswer } from './useSms';
 import { typeLabel } from './kit';
 import { LockGate } from './lock';
@@ -379,7 +379,6 @@ function Shell({ user }: { user: User }) {
         {([['review', 'check', 'ביקורת'], ['history', 'chart', 'תוצאות'], ['admin', 'gear', 'ניהול']] as const).map(([t, ic, label]) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => go(t)}><Icon name={ic} />{label}</button>
         ))}
-        <ClaudeTab />
       </nav>
     </div>
   );
