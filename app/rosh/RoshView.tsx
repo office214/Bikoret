@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { PushToggle } from '../ui/push';
 import { useSoftOverscroll } from '../ui/overscroll';
 import { WhenDialog } from '../ui/when';
@@ -138,7 +138,7 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
                       : <FullTable data={view} onReview={(j) => openCard({ kind: 'review', col: j })} onStudent={student} onNote={(c) => openCard({ kind: 'note', ...c })} />}
                   </>} />
               </Fold>
-              <Fold id="rep" open={fold === 'rep'} onToggle={() => toggle('rep')} title="תופעות חוזרות" sub="מי חוזר שוב ושוב על אותו סטטוס · והטבלה המלאה">
+              <Fold id="rep" open={fold === 'rep'} onToggle={() => toggle('rep')} title="תופעות חוזרות" sub="מי חוזר שוב ושוב על אותו סטטוס">
                 <WinPick win={win} setWin={pickWin} zman={zdata?.zman} total={view?.reviews.length} />
                 {!view ? <div className="loading">טוען…</div>
                   : !view.reviews.length ? <div className="empty">עוד לא נערכו ביקורות בזמן הזה.</div>
@@ -186,6 +186,7 @@ const isReal = (type: string) => type.startsWith('חיצונית');
 // בביקורת אמת אין "בישוב" ו"לא ענה"
 // "חסר + לא ענה": לשונית נוספת שסופרת את שניהם יחד (בביקורת פנימית)
 const BOTH = 'חסר + לא ענה';
+const tabLabel = (st: string) => (st === BOTH ? 'חסר +\nלא ענה' : st);
 const isSt = (s: string, key: string) => (key === BOTH ? s === 'חסר' || s === 'לא ענה' : s === key);
 const statusesFor = (types: string[]) => types.every(isReal) ? ORDER.filter((s) => s !== 'בישוב' && s !== 'לא ענה') : [...ORDER.slice(0, 4), BOTH, ...ORDER.slice(4)];
 const stCls: Record<string, string> = { 'נוכח': 'p', 'בישוב': 'b', 'חסר': 'c', 'לא ענה': 'l', [BOTH]: 'cl', 'נרשם': 'n' };
@@ -197,11 +198,26 @@ function sliceData(d: Data, n: number): Data {
 
 /** לשוניות בסגנון כרום: הלשונית הנבחרת "נפתחת" אל התוכן שמתחתיה */
 function ChromeTabs({ tabs, cur, onPick, label }: { tabs: { key: string; label: string; n?: number }[]; cur: string; onPick: (k: string) => void; label: string }) {
+  // כשהשורה נעוצה בראש המסך (בגלילה) — מציירים מתחתיה את הקו הכחול, כי המסגרת של התוכן כבר גללה למעלה
+  const ref = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => {
+      const cs = getComputedStyle(el);
+      setStuck(cs.position === 'sticky' && el.getBoundingClientRect().top <= parseFloat(cs.top) + 1);
+    };
+    check();
+    addEventListener('scroll', check, { passive: true }); addEventListener('resize', check);
+    return () => { removeEventListener('scroll', check); removeEventListener('resize', check); };
+  }, []);
   return (
-    <div className="ctabs" role="tablist" aria-label={label}>
+    <div ref={ref} className={'ctabs' + (stuck ? ' stuck' : '')} role="tablist" aria-label={label}>
       {tabs.map((t) => (
         <button key={t.key} role="tab" aria-selected={cur === t.key} className={'ct-' + (stCls[t.key] || 'x')} onClick={() => onPick(t.key)}>
-          {t.label}{t.n !== undefined && <span>{t.n}</span>}
+          {t.label}{t.n !== undefined ? <span>{t.n}</span>
+            : <span className="ct-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5" /><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10" /></svg></span>}
         </button>
       ))}
     </div>
@@ -243,7 +259,7 @@ function LastReview({ data, onOpen, onStudent, table }: { data: Data; onOpen: ()
         <span className="rlast-more">לכל הפרטים ›</span>
       </button>
       <ChromeTabs label="סטטוס בביקורת האחרונה" cur={cur} onPick={pick}
-        tabs={[...sts.map((s) => ({ key: s, label: s, n: people.filter((p) => isSt(p.s, s)).length })), { key: TABLE, label: 'טבלה' }]} />
+        tabs={[...sts.map((s) => ({ key: s, label: tabLabel(s), n: people.filter((p) => isSt(p.s, s)).length })), { key: TABLE, label: 'טבלה' }]} />
       {cur === TABLE ? <div className="cpanel ctable">{table}</div> : <ul className="cpanel rcard-list" key={cur}>
         {list.length ? list.map((p) => (
           <li key={p.id} className={p.note ? 'has-note' : undefined}>
@@ -339,7 +355,7 @@ function Repeats({ data, tab, setTab, onStudent }: { data: Data; tab: string; se
   return (
     <>
       <ChromeTabs label="תצוגה" cur={cur} onPick={setTab}
-        tabs={sts.map((s) => ({ key: s, label: s, n: lists[s].length }))} />
+        tabs={sts.map((s) => ({ key: s, label: tabLabel(s), n: lists[s].length }))} />
       {(
         <ul className="cpanel streak-list" key={cur + n}>
           {lists[cur].length ? lists[cur].map(({ r, run, hits, seen }) => (
@@ -381,7 +397,7 @@ function ReviewCard({ data, col, onClose, onStudent, onDelete }: { data: Data; c
   // תא ריק בטבלה = נוכח; מי שלא היה ברשימה של הביקורת — לא מופיע
   const people = data.rows.filter((row) => !row.out?.[col]).map((row) => ({ id: row.id, name: `${row.last} ${row.first}`, s: row.statuses[col] || 'נוכח', note: row.notes[col] }));
   const sts = statusesFor([r.type]);
-  const tabs = [...sts.map((s) => ({ key: s, label: s, n: people.filter((p) => isSt(p.s, s)).length })), { key: 'all', label: 'הכל', n: people.length }];
+  const tabs = [...sts.map((s) => ({ key: s, label: tabLabel(s), n: people.filter((p) => isSt(p.s, s)).length })), { key: 'all', label: 'הכל', n: people.length }];
   const cur = tabs.some((t) => t.key === tab) ? tab : 'חסר';
   const list = cur === 'all' ? people : people.filter((p) => isSt(p.s, cur));
   useSheet(onClose);
