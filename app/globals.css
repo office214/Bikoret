@@ -1607,3 +1607,15 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .fold.open .fold-t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .fold-x { position: static; transform: none; margin-inline-start: auto; flex: none; }
 .fold.open .fold-h:active .fold-x { transform: scale(.94); }
+/* כרטיס פתוח: כל הכותרת היא כפתור — מסגרת כחולה, צל "בולט", נלחצת פנימה במגע */
+.fold-x { display: none; }
+.fold.open .fold-h { justify-content: center; padding-inline: 14px; gap: 8px; border: 0; border-radius: 20px 20px 0 0; background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.fold.open .fold-h::before { content: ''; position: absolute; inset: 6px 8px; border-radius: 14px; z-index: -1; pointer-events: none;
+  background: var(--surface); border: 2px solid color-mix(in srgb, var(--accent) 60%, var(--line));
+  box-shadow: 0 3px 0 color-mix(in srgb, var(--accent) 35%, transparent), 0 8px 18px -12px rgb(20 40 70 / .5); transition: transform .12s, box-shadow .12s; }
+.fold.open .fold-h { isolation: isolate; }
+.fold.open .fold-h:hover::before { border-color: var(--accent); }
+.fold.open .fold-h:active::before { transform: translateY(2px); box-shadow: 0 1px 0 color-mix(in srgb, var(--accent) 35%, transparent); }
+.fold.open .fold-h:hover, .fold.open .fold-h:active { background: color-mix(in srgb, var(--accent) 6%, var(--surface)); }
+.fold-up { flex: none; color: var(--accent); }
+.fold.open { --fh: 58px; }
