@@ -184,8 +184,11 @@ const ORDER = ['נוכח', 'בישוב', 'חסר', 'לא ענה', 'נרשם'];
 const TABLE = 'טבלה';
 const isReal = (type: string) => type.startsWith('חיצונית');
 // בביקורת אמת אין "בישוב" ו"לא ענה"
-const statusesFor = (types: string[]) => types.every(isReal) ? ORDER.filter((s) => s !== 'בישוב' && s !== 'לא ענה') : ORDER;
-const stCls: Record<string, string> = { 'נוכח': 'p', 'בישוב': 'b', 'חסר': 'c', 'לא ענה': 'l', 'נרשם': 'n' };
+// "חסר + לא ענה": לשונית נוספת שסופרת את שניהם יחד (בביקורת פנימית)
+const BOTH = 'חסר + לא ענה';
+const isSt = (s: string, key: string) => (key === BOTH ? s === 'חסר' || s === 'לא ענה' : s === key);
+const statusesFor = (types: string[]) => types.every(isReal) ? ORDER.filter((s) => s !== 'בישוב' && s !== 'לא ענה') : [...ORDER.slice(0, 4), BOTH, ...ORDER.slice(4)];
+const stCls: Record<string, string> = { 'נוכח': 'p', 'בישוב': 'b', 'חסר': 'c', 'לא ענה': 'l', [BOTH]: 'cl', 'נרשם': 'n' };
 
 type Win = number | 'zman';
 function sliceData(d: Data, n: number): Data {
@@ -229,7 +232,7 @@ function LastReview({ data, onOpen, onStudent, table }: { data: Data; onOpen: ()
   useEffect(() => { try { const t = localStorage.getItem('bk_rosh_last_tab'); if (t) setTab(t); } catch {} }, []);
   const pick = (t: string) => { setTab(t); try { localStorage.setItem('bk_rosh_last_tab', t); } catch {} };
   const cur = tab === TABLE || sts.includes(tab) ? tab : 'חסר';
-  const list = people.filter((p) => p.s === cur);
+  const list = people.filter((p) => isSt(p.s, cur));
   return (
     <>
       <button className="rlast-h" onClick={onOpen}>
@@ -240,7 +243,7 @@ function LastReview({ data, onOpen, onStudent, table }: { data: Data; onOpen: ()
         <span className="rlast-more">לכל הפרטים ›</span>
       </button>
       <ChromeTabs label="סטטוס בביקורת האחרונה" cur={cur} onPick={pick}
-        tabs={[...sts.map((s) => ({ key: s, label: s, n: people.filter((p) => p.s === s).length })), { key: TABLE, label: 'טבלה' }]} />
+        tabs={[...sts.map((s) => ({ key: s, label: s, n: people.filter((p) => isSt(p.s, s)).length })), { key: TABLE, label: 'טבלה' }]} />
       {cur === TABLE ? <div className="cpanel ctable">{table}</div> : <ul className="cpanel rcard-list" key={cur}>
         {list.length ? list.map((p) => (
           <li key={p.id} className={p.note ? 'has-note' : undefined}>
@@ -378,9 +381,9 @@ function ReviewCard({ data, col, onClose, onStudent, onDelete }: { data: Data; c
   // תא ריק בטבלה = נוכח; מי שלא היה ברשימה של הביקורת — לא מופיע
   const people = data.rows.filter((row) => !row.out?.[col]).map((row) => ({ id: row.id, name: `${row.last} ${row.first}`, s: row.statuses[col] || 'נוכח', note: row.notes[col] }));
   const sts = statusesFor([r.type]);
-  const tabs = [...sts.map((s) => ({ key: s, label: s, n: people.filter((p) => p.s === s).length })), { key: 'all', label: 'הכל', n: people.length }];
+  const tabs = [...sts.map((s) => ({ key: s, label: s, n: people.filter((p) => isSt(p.s, s)).length })), { key: 'all', label: 'הכל', n: people.length }];
   const cur = tabs.some((t) => t.key === tab) ? tab : 'חסר';
-  const list = cur === 'all' ? people : people.filter((p) => p.s === cur);
+  const list = cur === 'all' ? people : people.filter((p) => isSt(p.s, cur));
   useSheet(onClose);
 
   return (
@@ -663,7 +666,7 @@ function countOf(statuses: string[], out: boolean[] | undefined, st: string, n: 
     const s = stOf(statuses[i]);
     if (NEUTRAL.has(s)) continue;
     seen++;
-    if (s === st) { hits++; if (!broken) run++; } else broken = true;
+    if (isSt(s, st)) { hits++; if (!broken) run++; } else broken = true;
   }
   return { run, hits, seen };
 }
