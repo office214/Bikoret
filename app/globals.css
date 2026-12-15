@@ -1413,3 +1413,8 @@ nav.tabs .claude-tab .ct-sep { position: absolute; inset-inline-start: 0; top: 2
 .fold.open .fold-t { color: var(--accent); }
 .folds.has-open .fold.open .fold-h { min-height: 0; padding: 8px 16px; gap: 2px; }
 .fold.open .fold-chev { width: 18px; height: 18px; }
+/* המסגרת הכחולה סביב התוכן — פינות מעוגלות בכל ארבע הפינות; הלשונית הנבחרת "פותחת" את הקו העליון */
+.ctabs { border-bottom: 0; padding: 0 14px; position: relative; z-index: 1; }
+.cpanel { border-top: 2px solid var(--accent); border-radius: 14px; }
+.cpanel.flat { border: 0; border-top: 2px solid var(--accent); border-radius: 0; }
+.ctabs button:first-child[aria-selected="true"]::after, .ctabs button:last-child[aria-selected="true"]::after { display: block; }
