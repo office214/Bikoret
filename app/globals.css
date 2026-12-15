@@ -1624,3 +1624,7 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .rpill { padding: 4px 12px; font-size: .84em; line-height: 1.3; width: fit-content; }
 .fold-in .rpill-row { padding: 16px 0 20px; }
 .rpill { padding: 3px 12px; font-size: .8em; }
+/* כותרת קטנה אצל ראש הישיבה */
+.rosh-top.slim { padding: 8px 16px; }
+.rosh-top.slim h1 { margin: 0; font-size: 1.05em; }
+.rosh-top.slim .rreqs { margin-top: 8px; }

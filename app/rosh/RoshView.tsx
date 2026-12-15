@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { PushToggle } from '../ui/push';
 import { useSoftOverscroll } from '../ui/overscroll';
 import { WhenDialog } from '../ui/when';
 import { COUNT_OPTIONS, isLandscape, parseCount, PrintReport, REPORTS, type PrintCount, type PrintData } from '../ui/printReport';
@@ -153,16 +152,13 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   const student = (id: string, name: string) => openCard({ kind: 'student', id, name });
   return (
     <div className={'rosh' + (embedded ? ' embedded' : '')} style={{ '--stick': stick + 'px', '--navh': navH + 'px' } as React.CSSProperties}>
-      <header className="rosh-top">
-        <h1>ביקורות נוכחות</h1>
-        <div className="rosh-actions">
-          {!embedded && <PushToggle api={`/api/rosh/${token}/push`} onLabel="התראות פעילות במחשב הזה" offLabel="הפעלת התראות במחשב הזה"
-            testMsg="נשלחה התראת בדיקה — היא אמורה להופיע בפינת המסך" onRefresh={() => { load(); reqs.reload(); }} />}
-          {!embedded && <button className="rreq-btn" onClick={() => setAsk({ mode: 'create' })}><CalIcon /> בקשה לבצע ביקורת</button>}
-          <button className="rreq-btn" onClick={() => openCard({ kind: 'print' })}><PrintIcon /> הדפסה</button>
-        </div>
-        {!embedded && <RequestsStrip reqs={reqs} onPick={(r) => setAsk({ mode: 'repropose', req: r })} />}
-      </header>
+      {/* בממשק המזכירות יש כבר כותרת לאפליקציה — כאן בלי כותרת נוספת; אצל ראש הישיבה כותרת קטנה בלבד */}
+      {!embedded && (
+        <header className="rosh-top slim">
+          <h1>תוצאות ביקורת נוכחות</h1>
+          <RequestsStrip reqs={reqs} onPick={(r) => setAsk({ mode: 'repropose', req: r })} />
+        </header>
+      )}
 
       {err ? <div className="empty">{err}</div>
         : !base ? <div className="loading">טוען…</div>
@@ -192,6 +188,9 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
                   <span className="rfab-i"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{fold === 'last' ? <path d="M12 5v14m-6-6 6 6 6-6" /> : <path d="M12 19V5m-6 6 6-6 6 6" />}</svg><small>{fold === 'last' ? 'תופעות חוזרות' : 'הביקורת האחרונה'}</small></span>
                 </button>
               )}
+              <button className="rfab small" onClick={() => openCard({ kind: 'print' })} aria-label="הדפסה">
+                <span className="rfab-i"><PrintIcon /><small>הדפסה</small></span>
+              </button>
               <button className="rfab" onClick={() => openCard({ kind: 'student', id: '', name: '' })} aria-label="היסטוריית תלמיד">
                 <span className="rfab-i"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg><small>היסטוריית תלמיד</small></span>
               </button>
@@ -747,9 +746,6 @@ function useRoshRequests(token: string) {
   return { list, reload, act, msg, flash };
 }
 
-function CalIcon() {
-  return <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /></svg>;
-}
 
 function RequestsStrip({ reqs, onPick }: { reqs: ReturnType<typeof useRoshRequests>; onPick: (r: Req) => void }) {
   const [busy, setBusy] = useState(0);
