@@ -46,6 +46,8 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   const pickTab = (t: string) => { setTab(t); try { sessionStorage.setItem('bk_rosh_tab', t); } catch {} };
   // שני כרטיסים מתקפלים — אחד פתוח בכל פעם; כפתור צף מעביר לשני
   const [fold, setFold] = useState<FoldKey | null>(null);
+  // כרטיס פתוח: "חזור" סוגר אותו (אחרי החלונות שמעליו — רמה נמוכה יותר)
+  useSheet(() => setFold(null), -1, fold !== null, false);
   const toggle = (k: FoldKey) => setFold((f) => (f === k ? null : k));
   const jump = (k: FoldKey) => {
     setFold(k);
@@ -691,25 +693,30 @@ function bindPop() {
   });
 }
 /** התנהגות משותפת לחלונות: Escape ו"חזור" סוגרים, והדף מאחור לא נגלל. level=1 לחלונית שנפתחת מעל חלון אחר */
-function useSheet(onClose: () => void, level = 0) {
+function useSheet(onClose: () => void, level = 0, on = true, lock = true) {
   const ref = useRef(onClose);
   ref.current = onClose;
   useEffect(() => {
+    if (!on) return;
     bindPop();
     const e: SheetEntry = { close: () => ref.current(), level, seq: ++sheetSeq, popped: false };
     sheetStack.push(e);
     try { history.pushState({ ...(history.state || {}), sheet: sheetStack.length }, ''); } catch {}
     const esc = (k: KeyboardEvent) => { if (k.key === 'Escape') ref.current(); };
-    document.addEventListener('keydown', esc);
-    // כמה חלונות זה על זה (היסטוריה + חלונית הבחירה): הדף מאחור משתחרר רק כשהאחרון נסגר
-    sheets++; document.body.style.overflow = 'hidden';
+    if (lock) {
+      document.addEventListener('keydown', esc);
+      // כמה חלונות זה על זה (היסטוריה + חלונית הבחירה): הדף מאחור משתחרר רק כשהאחרון נסגר
+      sheets++; document.body.style.overflow = 'hidden';
+    }
     return () => {
-      document.removeEventListener('keydown', esc);
-      if (--sheets <= 0) { sheets = 0; document.body.style.overflow = ''; }
+      if (lock) {
+        document.removeEventListener('keydown', esc);
+        if (--sheets <= 0) { sheets = 0; document.body.style.overflow = ''; }
+      }
       const i = sheetStack.indexOf(e); if (i >= 0) sheetStack.splice(i, 1);
       if (!e.popped) { skipPops++; try { history.back(); } catch { skipPops--; } }
     };
-  }, [level]);
+  }, [level, on, lock]);
 }
 
 /* ---------- חלון קטן: ההערה המלאה של משבצת ---------- */
