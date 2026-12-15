@@ -151,8 +151,9 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
       // מסגרת הכרטיס (מעבר לגובה הכפתור שבתוכו)
       const f = el.querySelector('.fold') as HTMLElement | null, fh = el.querySelector('.fold-h') as HTMLElement | null;
       const frame = f && fh && !f.classList.contains('open') ? f.offsetHeight - fh.offsetHeight : 2;
-      const k = el.querySelectorAll('.fold').length || 1;
-      setFoldH(Math.max(84, Math.floor((limit - (top + window.scrollY) - gap * (k - 1)) / k) - frame));
+      // באותו גודל של ריבועי "ביקורת חדשה" במסך הביקורת: שליש מהמקום הפנוי (ולא יותר מהרוחב)
+      const sq = Math.min(el.clientWidth - 24, (limit - (top + window.scrollY) - gap * 2) / 3);
+      setFoldH(Math.max(84, Math.floor(sq) - frame));
     };
     m();
     addEventListener('resize', m);
