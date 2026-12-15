@@ -1650,3 +1650,22 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .folds:not(.has-open) .fold { width: calc(var(--fold-closed, 200px) + 4px); }
 .folds:not(.has-open) .fold-t { font-size: 1.15em; }
 .folds:not(.has-open) .fold-s { font-size: .8em; }
+/* ===== סגורים: כמו כפתורי "ביקורת חדשה" במסך הביקורת ===== */
+.folds:not(.sized) { visibility: hidden; }                       /* לא מציגים לפני שהגודל חושב — בלי "גדול ואז קטן" */
+.folds:not(.sized) .fold, .folds:not(.sized) .fold-h { transition: none !important; }
+.fold-k { display: none; }
+.folds:not(.has-open) .fold { border: 2px solid var(--line-strong); border-radius: 20px; box-shadow: none; overflow: clip; }
+.folds:not(.has-open) .fold::before { display: none; }
+.folds:not(.has-open) .fold:hover { border-color: var(--line-strong); }
+.folds:not(.has-open) .fold-h { font-size: clamp(11px, calc(var(--fold-closed, 200px) * .085), 18px); gap: 4px; padding: 8px; border-radius: 18px; }
+.folds:not(.has-open) .fold-k { display: block; font-size: 1em; font-weight: 600; opacity: .8; }
+.folds:not(.has-open) .fold-t { font-size: 1.9em; font-weight: 800; letter-spacing: -.01em; line-height: 1.15; white-space: nowrap; color: inherit; }
+.folds:not(.has-open) .fold-s { display: block; font-size: .85em; opacity: .75; color: inherit; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.folds:not(.has-open) .fold:first-child { background: var(--accent); border-color: var(--accent); }
+.folds:not(.has-open) .fold:first-child .fold-h { color: var(--on-accent); }
+.folds:not(.has-open) .fold:not(.open):active { transform: scale(.99); box-shadow: none; }
+/* כשכרטיס פתוח — הכותרות בשורה אחת: "הביקורת האחרונה" */
+.folds.has-open .fold-h { gap: 5px; }
+.folds.has-open .fold-k { display: inline; font-size: 1.05em; font-weight: 800; }
+.fold.open .fold-k { color: var(--accent); }
+.folds.has-open .fold-up { margin-inline-start: 3px; }

@@ -181,9 +181,9 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
         : !base.reviews.length ? <div className="empty">אין ביקורות סגורות.</div>
         : (
           <>
-            <div key={epoch} ref={foldsRef} className={'folds' + (fold ? ' has-open' : '')} style={foldH ? { '--fold-closed': foldH + 'px' } as React.CSSProperties : undefined}>
-              <Fold id="last" open={fold === 'last'} onToggle={() => toggle('last')} title="הביקורת האחרונה"
-                sub={<>#{base.reviews[0].number} · {typeLabel(base.reviews[0].type)} · {base.reviews[0].date_heb}{base.reviews[0].pct !== null && <> · נוכחות <bdi dir="ltr">{pct(base.reviews[0].pct)}</bdi></>}</>}>
+            <div key={epoch} ref={foldsRef} className={'folds' + (fold ? ' has-open' : '') + (foldH ? ' sized' : '')} style={foldH ? { '--fold-closed': foldH + 'px' } as React.CSSProperties : undefined}>
+              <Fold id="last" open={fold === 'last'} onToggle={() => toggle('last')} k="הביקורת" t="האחרונה"
+                sub={<>#{base.reviews[0].number} · {base.reviews[0].date_heb}</>}>
                 <LastReview data={base} onOpen={() => openCard({ kind: 'review', col: 0, last: true })} onStudent={student}
                   win={win} setWin={pickWin} active={fold === 'last'}
                   table={<>
@@ -192,7 +192,7 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
                       : <FullTable data={view} onReview={(j) => openCard({ kind: 'review', col: j })} onStudent={student} onNote={(c) => openCard({ kind: 'note', ...c })} />}
                   </>} />
               </Fold>
-              <Fold id="rep" open={fold === 'rep'} onToggle={() => toggle('rep')} title="תופעות חוזרות" sub="מי חוזר שוב ושוב על אותו סטטוס">
+              <Fold id="rep" open={fold === 'rep'} onToggle={() => toggle('rep')} k="תופעות" t="חוזרות" sub="מי חוזר שוב ושוב">
                 {!repView ? <div className="loading">טוען…</div>
                   : <Repeats data={repView} win={repWin} setWin={pickRepWin} tab={tab} setTab={pickTab} onStudent={student} active={fold === 'rep'} />}
               </Fold>
@@ -286,11 +286,13 @@ function ChromeTabs({ tabs, cur, onPick, label }: { tabs: { key: string; label: 
 }
 
 /** כרטיס מתקפל: כפתור גדול; לחיצה פותחת (ומקפלת) בהנפשה */
-function Fold({ id, open, onToggle, title, sub, children }: { id: string; open: boolean; onToggle: () => void; title: string; sub: React.ReactNode; children: React.ReactNode }) {
+/** כרטיס מתקפל. סגור — ריבוע כמו כפתורי "ביקורת חדשה" (מילה קטנה למעלה, מילה גדולה, שורת משנה); פתוח — כותרת-כפתור */
+function Fold({ id, open, onToggle, k, t, sub, children }: { id: string; open: boolean; onToggle: () => void; k: string; t: string; sub: React.ReactNode; children: React.ReactNode }) {
   return (
     <section id={'fold-' + id} className={'fold' + (open ? ' open' : '')}>
-      <button className="fold-h" aria-expanded={open} onClick={onToggle}>
-        <span className="fold-t">{title}</span>
+      <button className="fold-h" aria-expanded={open} onClick={onToggle} aria-label={`${k} ${t}`}>
+        <span className="fold-k">{k}</span>
+        <span className="fold-t">{t}</span>
         <span className="fold-s">{sub}</span>
         {open && <svg className="fold-up" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 15 6-6 6 6" /></svg>}
       </button>
