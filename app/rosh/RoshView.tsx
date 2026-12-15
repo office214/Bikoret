@@ -639,7 +639,9 @@ function StudentHist({ token, data, initial, onClose }: { token: string; data: D
   );
 
   const list = (hist || []).slice(0, hwin === 'all' ? undefined : hwin);
-  const counts = ORDER.map((st) => ({ st, n: list.filter((h) => h.status === st).length })).filter((c) => c.n);
+  // סיכום: הסטטוסים הרגילים לפי הסדר, ואחריהם כל סטטוס אחר שהופיע (מילואים / אשפוז / חתונה…)
+  const sts = [...ORDER, ...[...new Set(list.map((h) => h.status))].filter((st) => !ORDER.includes(st))];
+  const counts = sts.map((st) => ({ st, n: list.filter((h) => h.status === st).length })).filter((c) => c.n);
   return sheet(
     <div className="hview">
       <div className="rtitle ct-x">
