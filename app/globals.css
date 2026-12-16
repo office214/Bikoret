@@ -725,7 +725,7 @@ body:has(.list-wrap.has-alpha) .stu.fbar { padding-inline-end: 8px; margin-inlin
 .sdot.wa { background: #1DA851; }
 .sdot.sms { background: #6F4BD8; }
 .btn.solid .sdot { box-shadow: 0 0 0 2px rgb(255 255 255 / .55); }
-.btn:disabled .sdot { filter: grayscale(1); opacity: .7; }
+.btn:disabled .sdot { opacity: .75; }
 .row2 .btn.sendb { padding-inline: 8px 12px; }
 .wa-bg { flex-direction: column; height: auto !important; padding-block: 10px; white-space: normal; text-align: center; }
 .wa-bg > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
