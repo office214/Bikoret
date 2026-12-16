@@ -30,8 +30,12 @@ export default function HamalView() {
   const [report, setReport] = useState<Row | null>(null);   // חלון "מה הוא אמר?"
   useSoftOverscroll(); // רענון במשיכה (של כרום) בראש הדף
   const [intro, setIntro] = useState(false);                 // הסבר קצר — נפתח לבד בכניסה הראשונה
-  useEffect(() => { try { if (!localStorage.getItem(INTRO)) setIntro(true); } catch {} }, []);
-  const closeIntro = () => { setIntro(false); try { localStorage.setItem(INTRO, '1'); } catch {} };
+  // נפתח לבד בכניסה הראשונה לכל ביקורת אמת (נשמר מספר הביקורת שבה כבר נראה)
+  const rid = data && data.in ? String(data.review.id) : '';
+  const ridRef = useRef(''); ridRef.current = rid;
+  useEffect(() => { if (!rid) return; try { if (localStorage.getItem(INTRO) !== rid) setIntro(true); } catch {} }, [rid]);
+  const seen = () => { try { if (ridRef.current) localStorage.setItem(INTRO, ridRef.current); } catch {} };
+  const closeIntro = () => { setIntro(false); seen(); };
   const [flash, setFlash] = useState('');
 
   const load = useCallback(async () => {
@@ -113,7 +117,7 @@ export default function HamalView() {
     const onPop = () => {
       if (ignorePop.current) { ignorePop.current = false; return; }
       if (reportRef.current || introRef.current) {
-        if (introRef.current) { setIntro(false); try { localStorage.setItem(INTRO, '1'); } catch {} }
+        if (introRef.current) { setIntro(false); seen(); }
         if (reportRef.current) closeRef.current(false);
         if (!history.state?.hg) try { history.pushState({ hg: 1 }, ''); } catch {}
         return;
