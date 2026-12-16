@@ -1671,3 +1671,10 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .folds.has-open .fold-up { margin-inline-start: 3px; }
 /* בלי הנפשה של גודל בכניסה למסך — רק בזמן פתיחה / סגירה (מחלקה anim) */
 .folds:not(.anim) .fold, .folds:not(.anim) .fold-h, .folds:not(.anim) .fold-body, .folds:not(.anim) .fold-in { transition: none !important; }
+/* חמ"ל: במקום פס צבע דק בצד — תווית צבעונית בולטת עם המצב */
+.hrow, .hrow[class*=" s-"] { border-inline-start-color: transparent !important; opacity: 1 !important; }
+.hpill { flex: none; padding: 4px 11px; border-radius: 999px; font-size: .8em; font-weight: 800; color: #fff; background: #9AA6B2; white-space: nowrap; }
+.hpill.s-coming { background: #2FA55A; }
+.hpill.s-noanswer { background: #F29900; }
+.hpill.s-cant { background: #D93025; }
+.hpill.s-busy { background: #3B82D6; }

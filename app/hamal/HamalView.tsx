@@ -189,7 +189,9 @@ export default function HamalView() {
                   const mine = c?.byId === me.id;
                   const line = !c ? '' : c.busy ? `${mine ? 'אתה' : c.by} מתקשר אליו עכשיו`
                     : c.state === 'calling' ? `${mine ? 'התקשרת' : `${c.by} התקשר`} ${ago(c.ago)}`
-                    : `${LABEL[c.state] || ''}${c.note ? `${LABEL[c.state] ? ' — ' : ''}${c.note}` : ''} · ${mine ? 'עדכנת' : c.by} ${ago(c.ago)}`;
+                    : `${c.note ? `${c.note} · ` : ''}${mine ? 'עדכנת' : c.by} ${ago(c.ago)}`;
+                  // תווית צבעונית בולטת למצב (כמו הסטטוס בתוצאות הביקורת)
+                  const pill = !c ? '' : c.busy ? 'מתקשר עכשיו' : c.state === 'calling' ? 'התקשרו' : LABEL[c.state] || '';
                   return (
                     <li key={r.id} className={'hrow' + (c ? ' s-' + (c.busy ? 'busy' : c.state) : '')} onClick={() => setReport(r)}>
                       <button className="hname" aria-label={`${r.name} — פתיחה`}>
@@ -197,6 +199,7 @@ export default function HamalView() {
                         {r.note && <small className="hnote">{r.note}</small>}
                         {line && <small className="hcall">{line}</small>}
                       </button>
+                      {pill && <span className={'hpill s-' + (c!.busy ? 'busy' : c!.state)}>{pill}</span>}
                       {r.phone
                         ? <button className="hphone" onClick={(ev) => { ev.stopPropagation(); call(r); }} aria-label={`התקשרות ל${r.name}`}><PhoneIcon /></button>
                         : <span className="hnophone">אין מספר</span>}
