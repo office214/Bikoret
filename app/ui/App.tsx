@@ -279,21 +279,6 @@ function Shell({ user }: { user: User }) {
 
   const go = (t: Tab) => { setTab(t); window.scrollTo(0, 0); if (t === 'review') rv.reload().catch(() => {}); };
 
-  const cycleSize = () => {
-    const sizes = ['normal', 'large', 'xlarge'];
-    const cur = document.documentElement.getAttribute('data-size') || 'normal';
-    const next = sizes[(sizes.indexOf(cur) + 1) % 3];
-    document.documentElement.setAttribute('data-size', next);
-    try { localStorage.setItem('bk_size', next); } catch {}
-    toast('גודל גופן: ' + ({ normal: 'רגיל', large: 'גדול', xlarge: 'גדול מאוד' } as Record<string, string>)[next]);
-  };
-  const toggleTheme = () => {
-    const root = document.documentElement;
-    const dark = root.getAttribute('data-theme') === 'dark' || (!root.getAttribute('data-theme') && matchMedia('(prefers-color-scheme: dark)').matches);
-    root.setAttribute('data-theme', dark ? 'light' : 'dark');
-    try { localStorage.setItem('bk_theme', dark ? 'light' : 'dark'); } catch {}
-  };
-
   const r = rv.review;
   const cols = isReal(r) ? REAL_COLS : STATUSES;
   // סינון שנשמר עם סטטוס שלא קיים בביקורת הזאת (למשל "לא ענה" בביקורת אמת) — לא מסתיר את כולם
@@ -318,8 +303,6 @@ function Shell({ user }: { user: User }) {
             <div className="meta">{r ? [r.date_heb, r.time].filter(Boolean).join(' · ') : user.name}</div>
           </div>
           <span className={'sync' + (rv.sync.err ? ' err' : '')} role="status" aria-live="polite">{rv.sync.text}</span>
-          <button className="ibtn" onClick={cycleSize} aria-label="שינוי גודל גופן">א+</button>
-          <button className="ibtn" onClick={toggleTheme} aria-label="מעבר בין מצב כהה למצב בהיר"><Icon name="moon" /></button>
         </div>
         {tab === 'review' && r && (
           <div className="tools">

@@ -19,7 +19,8 @@ export const viewport: Viewport = {
 };
 
 // מחיל את הגדרות התצוגה (גודל גופן / מצב כהה) לפני הציור — בלי הבהוב
-const prefsScript = `try{var d=document.documentElement;d.setAttribute('data-size',localStorage.getItem('bk_size')||'normal');var t=localStorage.getItem('bk_theme');if(t)d.setAttribute('data-theme',t)}catch(e){}`;
+// גודל גופן ומצב לילה ידניים הוסרו: גופן רגיל, וצבעים לפי הגדרת הטלפון. מנקים בחירות ישנות שנשמרו
+const prefsScript = `try{var d=document.documentElement;d.setAttribute('data-size','normal');localStorage.removeItem('bk_size');localStorage.removeItem('bk_theme')}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
