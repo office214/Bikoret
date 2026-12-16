@@ -187,9 +187,9 @@ export default function HamalView() {
                 {items.map((r) => {
                   const c = r.call;
                   const mine = c?.byId === me.id;
-                  const line = !c ? '' : c.busy ? (mine ? 'אתה' : c.by)
-                    : c.state === 'calling' ? `${mine ? 'אתה' : c.by} ${ago(c.ago)}`
-                    : `${c.note ? `${c.note} · ` : ''}${mine ? 'עדכנת' : c.by} ${ago(c.ago)}`;
+                  const line = !c ? '' : c.busy ? (mine ? 'אתה מתקשר' : `${c.by} מתקשר`)
+                    : c.state === 'calling' ? `${mine ? 'התקשרת' : `${c.by} התקשר`} ${ago(c.ago)}`
+                    : `${c.note ? `${c.note} · ` : ''}${mine ? 'עדכנת' : `${c.by} עדכן`} ${ago(c.ago)}`;
                   // תווית צבעונית בולטת למצב (כמו הסטטוס בתוצאות הביקורת)
                   const pill = !c ? '' : c.busy ? 'מתקשר עכשיו' : c.state === 'calling' ? 'התקשרו' : LABEL[c.state] || '';
                   return (
