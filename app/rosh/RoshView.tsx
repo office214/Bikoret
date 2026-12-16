@@ -38,7 +38,7 @@ function memSet(k: string, v: string) { try { sessionStorage.setItem(k, v); sess
 export default function RoshView({ token, embedded = false, onDelete }: { token: string; embedded?: boolean; onDelete?: (r: { id: number; number: number; date_heb: string; total: number }) => Promise<boolean> }) {
   useSoftOverscroll(); // רענון במשיכה (של כרום) בראש הדף
   const [win, setWin] = useState<Win>(5);          // כמה ביקורות אחרונות (או מתחילת הזמן)
-  const [tab, setTab] = useState<string>('חסר');   // "טבלה" או סטטוס
+  const [tab, setTab] = useState<string>(BOTH);   // ברירת מחדל: "חסר + לא ענה" (בביקורת אמת — חסר)
   const [ready, setReady] = useState(false);
   // חצי שעה בלי בחירה חדשה — מאפסים גם בתוך האפליקציה (הכרטיסים נבנים מחדש, החלוניות יקפצו שוב)
   const [epoch, setEpoch] = useState(0);
@@ -46,14 +46,14 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
     const t = setInterval(() => {
       if (!memExpired()) return;
       memClear();
-      setWin(5); setTab('חסר'); setRepWin(5); setFold(null); setEpoch((e) => e + 1);
+      setWin(5); setTab(BOTH); setRepWin(5); setFold(null); setEpoch((e) => e + 1);
     }, 30000);
     return () => clearInterval(t);
   }, []);
   // הבחירה האחרונה נזכרת במכשיר (נקראת אחרי הטעינה, כדי שהשרת והדפדפן יציגו אותו דבר)
   useEffect(() => {
     try { const v = memGet('bk_rosh_win'); if (v === 'zman') setWin('zman'); else if (Number(v) >= 1 && Number(v) <= 30) setWin(Number(v)); } catch {}
-    try { const t = memGet('bk_rosh_tab'); if (t && (t === TABLE || ORDER.includes(t))) setTab(t); } catch {}
+    try { const t = memGet('bk_rosh_tab'); if (t && (t === TABLE || t === BOTH || ORDER.includes(t))) setTab(t); } catch {}
     setReady(true);
   }, []);
   const pickWin = (w: Win) => { setWin(w); try { memSet('bk_rosh_win', String(w)); } catch {} };
@@ -504,7 +504,7 @@ function Repeats({ data, win, setWin, tab, setTab, onStudent, active }: {
     .map((r) => ({ r, ...countOf(r.statuses, r.out, st, n) }))
     .filter((x) => x.hits > 0)
     .sort((a, b) => b.hits - a.hits || b.hits / b.seen - a.hits / a.seen || b.run - a.run || a.r.last.localeCompare(b.r.last, 'he'))]));
-  const cur = sts.includes(tab) ? tab : 'חסר';
+  const cur = sts.includes(tab) ? tab : sts.includes(BOTH) ? BOTH : 'חסר';
   const good = cur === 'נוכח';
   // צבע לפי החלק מתוך הביקורות שנספרו: עד חצי צהוב · עד 80% כתום · מעל אדום (בנוכח — ירוק)
   const level = (hits: number, seen: number) => { const f = hits / Math.max(seen, 1); return f > 0.8 ? 4 : f > 0.5 ? 3 : 2; };
