@@ -1669,3 +1669,5 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .folds.has-open .fold-k { display: inline; font-size: 1.05em; font-weight: 800; }
 .fold.open .fold-k { color: var(--accent); }
 .folds.has-open .fold-up { margin-inline-start: 3px; }
+/* בלי הנפשה של גודל בכניסה למסך — רק בזמן פתיחה / סגירה (מחלקה anim) */
+.folds:not(.anim) .fold, .folds:not(.anim) .fold-h, .folds:not(.anim) .fold-body, .folds:not(.anim) .fold-in { transition: none !important; }

@@ -66,6 +66,16 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
   const [fold, setFold] = useState<FoldKey | null>(null);
   // כרטיס פתוח: "חזור" סוגר אותו (אחרי החלונות שמעליו — רמה נמוכה יותר)
   useSheet(() => setFold(null), -1, fold !== null, false);
+  // הנפשה רק בזמן פתיחה / סגירה / מעבר — לא בכניסה למסך ולא בחישוב הגודל
+  const [anim, setAnim] = useState(false);
+  const animT = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const firstFold = useRef(true);
+  useEffect(() => {
+    if (firstFold.current) { firstFold.current = false; return; }
+    setAnim(true);
+    if (animT.current) clearTimeout(animT.current);
+    animT.current = setTimeout(() => setAnim(false), 700);
+  }, [fold]);
   const toggle = (k: FoldKey) => setFold((f) => (f === k ? null : k));
   const jump = (k: FoldKey) => {
     setFold(k);
@@ -149,8 +159,8 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
       const gap = parseFloat(getComputedStyle(el).rowGap) || 0;
       // לפי מיקום בראש הדף (גם אם גללו)
       // מסגרת הכרטיס (מעבר לגובה הכפתור שבתוכו)
-      const f = el.querySelector('.fold') as HTMLElement | null, fh = el.querySelector('.fold-h') as HTMLElement | null;
-      const frame = f && fh && !f.classList.contains('open') ? f.offsetHeight - fh.offsetHeight : 2;
+      // מסגרת הריבוע: 2px מכל צד. (מדידה של הכרטיס באמצע הנפשת סגירה נתנה ריבועים קטנים מדי)
+      const frame = 4;
       // באותו גודל של ריבועי "ביקורת חדשה" במסך הביקורת: שליש מהמקום הפנוי (ולא יותר מהרוחב)
       const sq = Math.min(el.clientWidth - 24, (limit - (top + window.scrollY) - gap * 2) / 3);
       setFoldH(Math.max(84, Math.floor(sq) - frame));
@@ -181,7 +191,7 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
         : !base.reviews.length ? <div className="empty">אין ביקורות סגורות.</div>
         : (
           <>
-            <div key={epoch} ref={foldsRef} className={'folds' + (fold ? ' has-open' : '') + (foldH ? ' sized' : '')} style={foldH ? { '--fold-closed': foldH + 'px' } as React.CSSProperties : undefined}>
+            <div key={epoch} ref={foldsRef} className={'folds' + (fold ? ' has-open' : '') + (foldH ? ' sized' : '') + (anim && foldH ? ' anim' : '')} style={foldH ? { '--fold-closed': foldH + 'px' } as React.CSSProperties : undefined}>
               <Fold id="last" open={fold === 'last'} onToggle={() => toggle('last')} k="הביקורת" t="האחרונה"
                 sub={<>{base.reviews[0].date_heb}{base.reviews[0].pct !== null && <> · <bdi dir="ltr">{pct(base.reviews[0].pct)}</bdi></>}{base.reviews[0].passed !== null && <> {base.reviews[0].passed ? '✓' : '✗'}</>}</>}>
                 <LastReview data={base} onOpen={() => openCard({ kind: 'review', col: 0, last: true })} onStudent={student}
