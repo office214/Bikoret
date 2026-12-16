@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlphaIndex, AttendanceTrack } from '../ui/track';
+import { useSoftOverscroll } from '../ui/overscroll';
 
 type Call = { by: string; byId: string; state: string; note: string; busy: boolean; ago: number };
 type Row = { id: string; name: string; phone: string; note: string; call: Call | null };
@@ -27,6 +28,7 @@ export default function HamalView() {
   const [data, setData] = useState<Data | null>(null);
   const [err, setErr] = useState('');
   const [report, setReport] = useState<Row | null>(null);   // חלון "מה הוא אמר?"
+  useSoftOverscroll(); // רענון במשיכה (של כרום) בראש הדף
   const [intro, setIntro] = useState(false);                 // הסבר קצר — נפתח לבד בכניסה הראשונה
   useEffect(() => { try { if (!localStorage.getItem(INTRO)) setIntro(true); } catch {} }, []);
   const closeIntro = () => { setIntro(false); try { localStorage.setItem(INTRO, '1'); } catch {} };
