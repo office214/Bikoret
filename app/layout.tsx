@@ -15,16 +15,16 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  themeColor: [{ media: '(prefers-color-scheme: dark)', color: '#121821' }, { color: '#ffffff' }],
+  themeColor: '#ffffff',
 };
 
 // מחיל את הגדרות התצוגה (גודל גופן / מצב כהה) לפני הציור — בלי הבהוב
-// גודל גופן ומצב לילה ידניים הוסרו: גופן רגיל, וצבעים לפי הגדרת הטלפון. מנקים בחירות ישנות שנשמרו
-const prefsScript = `try{var d=document.documentElement;d.setAttribute('data-size','normal');localStorage.removeItem('bk_size');localStorage.removeItem('bk_theme')}catch(e){}`;
+// גודל גופן ומצב לילה הוסרו: גופן רגיל ותמיד תצוגה בהירה (גם כשהטלפון במצב כהה). מנקים בחירות ישנות שנשמרו
+const prefsScript = `try{var d=document.documentElement;d.setAttribute('data-size','normal');localStorage.removeItem('bk_size');localStorage.removeItem('bk_theme');d.setAttribute('data-theme','light')}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="he" dir="rtl" className={`${assistant.variable} ${rubik.variable}`} suppressHydrationWarning>
+    <html lang="he" dir="rtl" data-theme="light" className={`${assistant.variable} ${rubik.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: prefsScript }} />
       </head>
