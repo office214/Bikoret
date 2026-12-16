@@ -1679,7 +1679,11 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .hpill.s-cant { background: #D93025; }
 .hpill.s-busy { background: #3B82D6; }
 /* ✓ / ✗ בכפתור "הביקורת האחרונה": עיגול ירוק / אדום */
-.pmark { display: inline-grid; place-items: center; width: 1.45em; height: 1.45em; border-radius: 50%; color: #fff; font-weight: 900; font-size: .95em; line-height: 1; vertical-align: -.25em; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .55); }
-.pmark.ok { background: #2FA55A; }
-.pmark.no { background: #D93025; }
+.pmark { font-weight: 900; font-size: 1.2em; line-height: 1; vertical-align: -.08em; margin-inline-start: 2px; }
+.pmark.ok { color: #5EE08E; }
+.pmark.no { color: #FF8F87; }
 .fold-s:has(.pmark) { opacity: 1; }
+/* חמ"ל: התווית מתחת לשם, ואחריה נקודה ומי עדכן ומתי */
+.hrow .hcall { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 3px; }
+.hrow .hcall .hpill { font-size: .95em; padding: 2px 10px; }
+.hrow .hcall .hdot { color: var(--muted); font-weight: 800; }
