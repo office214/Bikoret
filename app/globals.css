@@ -1678,3 +1678,8 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .hpill.s-noanswer { background: #F29900; }
 .hpill.s-cant { background: #D93025; }
 .hpill.s-busy { background: #3B82D6; }
+/* ✓ / ✗ בכפתור "הביקורת האחרונה": עיגול ירוק / אדום */
+.pmark { display: inline-grid; place-items: center; width: 1.45em; height: 1.45em; border-radius: 50%; color: #fff; font-weight: 900; font-size: .95em; line-height: 1; vertical-align: -.25em; box-shadow: 0 0 0 1.5px rgb(255 255 255 / .55); }
+.pmark.ok { background: #2FA55A; }
+.pmark.no { background: #D93025; }
+.fold-s:has(.pmark) { opacity: 1; }

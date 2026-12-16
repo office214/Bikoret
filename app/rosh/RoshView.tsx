@@ -193,7 +193,7 @@ export default function RoshView({ token, embedded = false, onDelete }: { token:
           <>
             <div key={epoch} ref={foldsRef} className={'folds' + (fold ? ' has-open' : '') + (foldH ? ' sized' : '') + (anim && foldH ? ' anim' : '')} style={foldH ? { '--fold-closed': foldH + 'px' } as React.CSSProperties : undefined}>
               <Fold id="last" open={fold === 'last'} onToggle={() => toggle('last')} k="הביקורת" t="האחרונה"
-                sub={<>{base.reviews[0].date_heb}{base.reviews[0].pct !== null && <> · <bdi dir="ltr">{pct(base.reviews[0].pct)}</bdi></>}{base.reviews[0].passed !== null && <> {base.reviews[0].passed ? '✓' : '✗'}</>}</>}>
+                sub={<>{base.reviews[0].date_heb}{base.reviews[0].pct !== null && <> · <bdi dir="ltr">{pct(base.reviews[0].pct)}</bdi></>}{base.reviews[0].passed !== null && <> <span className={'pmark ' + (base.reviews[0].passed ? 'ok' : 'no')} aria-label={base.reviews[0].passed ? 'עובר' : 'נכשל'}>{base.reviews[0].passed ? '✓' : '✗'}</span></>}</>}>
                 <LastReview data={base} onOpen={() => openCard({ kind: 'review', col: 0, last: true })} onStudent={student}
                   win={win} setWin={pickWin} active={fold === 'last'}
                   table={<>
