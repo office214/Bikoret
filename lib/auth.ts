@@ -9,8 +9,10 @@ import { getSetting, setSetting } from './secure';
 const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 
 export const SESSION_COOKIE = 'bk_session';
-// עוגיית סשן (בלי maxAge) נמחקת כשסוגרים את הדפדפן; ה-JWT עצמו פג אחרי 14 שעות לכל המקרים
+// סיסמה: עוגיית סשן (בלי maxAge) נמחקת כשסוגרים את הדפדפן; ה-JWT עצמו פג אחרי 14 שעות לכל המקרים
 const SESSION_HOURS = 14;
+// Google (מנהל): נשאר מחובר 30 יום, כמו בשירותי המזכירות — בלי להיכנס מחדש בכל פתיחה
+export const GOOGLE_DAYS = 30;
 
 export type Role = 'user' | 'admin';
 export type User = { email: string; name: string; admin: boolean };
@@ -103,7 +105,7 @@ export async function createSession(name: string, role: Role, via: 'password' | 
   return new SignJWT({ name, role, via, fp })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime(`${SESSION_HOURS}h`)
+    .setExpirationTime(via === 'google' ? `${GOOGLE_DAYS}d` : `${SESSION_HOURS}h`)
     .sign(secret());
 }
 

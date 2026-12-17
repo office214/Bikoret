@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
-import { createSession, isAdmin, isAllowed, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth';
+import { createSession, GOOGLE_DAYS, isAdmin, isAllowed, SESSION_COOKIE, sessionCookieOptions } from '@/lib/auth';
 import { exchangeCode, idTokenClaims, redirectUri, saveSheetsConnection, SHEETS_SCOPE } from '@/lib/google';
 import { config } from '@/lib/config';
 import { audit } from '@/lib/db';
@@ -41,7 +41,7 @@ export async function GET(req: Request) {
     }
 
     const res = NextResponse.redirect(new URL(dest, req.url));
-    res.cookies.set(SESSION_COOKIE, await createSession(email, 'admin', 'google'), sessionCookieOptions);
+    res.cookies.set(SESSION_COOKIE, await createSession(email, 'admin', 'google'), { ...sessionCookieOptions, maxAge: GOOGLE_DAYS * 86400 });
     res.cookies.delete('bk_oauth');
     return res;
   } catch (e) {

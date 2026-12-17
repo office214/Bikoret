@@ -23,7 +23,7 @@ export function authorizeUrl(redirectUri: string, state: string, connect: boolea
     response_type: 'code',
     scope: connect ? `openid email profile ${SHEETS_SCOPE}` : 'openid email profile',
     state,
-    prompt: connect ? 'consent' : 'select_account',
+    ...(connect ? { prompt: 'consent' } : {}),   // בכניסה רגילה — בלי מסך בחירת חשבון כשיש חשבון אחד מחובר
     access_type: connect ? 'offline' : 'online',
     include_granted_scopes: 'true',
   });
