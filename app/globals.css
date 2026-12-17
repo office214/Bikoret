@@ -1687,3 +1687,23 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .hrow .hcall { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 3px; }
 .hrow .hcall .hpill { font-size: .95em; padding: 2px 10px; }
 .hrow .hcall .hdot { color: var(--muted); font-weight: 800; }
+
+/* ===== הגדרות: ביקורת פתוחה ===== */
+.rv-end-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.rv-end-btns .btn { width: 100%; justify-content: center; }
+.frows { display: grid; gap: 8px; margin-top: 8px; }
+.frow { display: grid; grid-template-columns: 92px minmax(0, 1fr); align-items: center; gap: 10px; font-weight: 600; font-size: .92em; }
+.frow > span { color: var(--muted); }
+.frow input, .frow select { height: 40px; padding: 0 10px; width: 100%; min-width: 0; border: 0; border-radius: 12px; background: #fff; box-shadow: inset 0 0 0 1px var(--line); font: inherit; font-weight: 500; }
+.frow input:focus, .frow select:focus { outline: none; box-shadow: inset 0 0 0 2px var(--sel-line); }
+.stack-btns { display: grid; gap: 8px; }
+.stack-btns > .btn, .stack-btns > button:not(.sched-chip) { width: 100%; justify-content: center; }
+.stack-btns > .sched-chip { justify-self: center; }
+.stack-btns > :not(.btn):not(button) { justify-self: center; }
+.card h2 .h2-note { font-size: .72em; font-weight: 500; color: var(--muted); margin-inline-start: 6px; }
+/* ===== הגדרות: סידור כללי ===== */
+.card-sep { margin: 18px 0 4px; padding-top: 16px; border-top: 1px solid var(--line); font-size: 1em; }
+.pw-rows { display: grid; gap: 12px; margin-top: 12px; }
+.pw-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.pw-line .btn { height: 46px; padding: 0 18px; }
+.okline + .okline { margin-top: 2px; }

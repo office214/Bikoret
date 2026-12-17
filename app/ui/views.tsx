@@ -346,7 +346,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
   const reloadAll = () => { loadStatus(); rv.reload(); };
 
   const items: { key: AdminSection; title: string; sub: string; warn?: boolean; admin?: boolean }[] = [
-    { key: 'review', title: 'הביקורת הפתוחה', sub: r ? `${typeLabel(r.type)} · ${r.session} · ${counts[NO_ANSWER]} לא ענו — SMS, פרטים וסגירה` : 'אין ביקורת פתוחה' },
+    { key: 'review', title: 'הביקורת הפתוחה', sub: r ? `${typeLabel(r.type)} · ${r.session} · ${counts[NO_ANSWER]} לא ענו — סגירה, פרטים ו-SMS` : 'אין ביקורת פתוחה' },
     { key: 'sms', title: 'הודעות SMS', admin: true, sub: !st ? '…' : st.sms.testPhone ? `מצב בדיקה פעיל — רק ל-${st.sms.testPhone}` : st.sms.ready ? `מוגדר (${st.sms.username})` : 'עדיין לא מוגדר', warn: !!st && (!st.sms.ready || !!st.sms.testPhone) },
     { key: 'rosh', title: 'מסך ראש הישיבה', admin: true, sub: 'קישור קבוע, התראות, וואטסאפ ובקשות לביקורת' },
     { key: 'db', title: 'מסד התלמידים והיסטוריה', admin: true, sub: !st ? '…' : [st.sheetsEmail ? 'מחובר' : 'לא מחובר', st.reviews.gaps?.length ? `חסרים מספרים ברצף` : `רצף תקין עד #${st.reviews.last_number ?? '—'}`].join(' · '), warn: !!st && (!st.sheetsEmail || !!st.reviews.gaps?.length) },
@@ -365,31 +365,38 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
       </div>
       {section === 'review' && (r ? (
         <>
-          <div className="card">
-            <h2>SMS</h2>
-            {/* ביקורת אמת: אין "לא ענה" — ההודעה יוצאת לכל מי שמסומן "חסר" (כמו בשרת, lib/reviews.ts sendReviewSms) */}
-            {r.type.startsWith('חיצונית')
-              ? <p className="sub">נשלח לכל מי שמסומן &quot;חסר&quot; ({counts['חסר'] + counts[NO_ANSWER]}).</p>
-              : <p className="sub">נשלח רק למי שמסומן &quot;לא ענה&quot; ({counts[NO_ANSWER]}){toNoAnswer(rv) < counts[NO_ANSWER] ? ` — "לא ענו" ייצא ל-${toNoAnswer(rv)}: מי ששלח תשובה שממתינה לאישור לא יקבל` : ''}.</p>}
-            <div className="actions">
-              <AsyncButton className="btn sendb solid" busyText="שולח…" onClick={() => sms('start', counts[NO_ANSWER] + (r.type.startsWith('חיצונית') ? counts['חסר'] : 0))}><SendDot k="sms" />סמס התחלה</AsyncButton>
-              <AsyncButton className="btn sendb" busyText="שולח…" onClick={() => sms('noanswer', toNoAnswer(rv))}><SendDot k="sms" />סמס לא ענו ({toNoAnswer(rv)})</AsyncButton><ScheduledChip rv={rv} />
-              <GroupWa reviewId={r.id} text={rv.groupText} />
+          {/* סיום הביקורת — למעלה, בכרטיס משלו */}
+          <div className="card rv-end">
+            <h2>סיום הביקורת</h2>
+            <p className="sub">הסגירה שומרת את התוצאות ומקבלת מספר ביקורת.</p>
+            <div className="rv-end-btns">
+              <AsyncButton className="btn solid" busyText="סוגר…" onClick={close}>סגור ביקורת</AsyncButton>
+              <button className="btn danger" onClick={discard}>מחק ביקורת</button>
             </div>
           </div>
 
+          {/* פרטי הביקורת — שורה לכל שדה, הכותרת ליד השדה */}
           <div className="card">
-            <h2>פרטי הביקורת וסגירה</h2>
-            <p className="sub">הסגירה שומרת את התוצאות ומקבלת מספר ביקורת.</p>
-            <div className="grid">
-              <label className="f">תאריך עברי<input value={meta.date_heb} onChange={(e) => setMeta({ ...meta, date_heb: e.target.value })} /></label>
-              <label className="f">שעה<input type="time" value={meta.time} onChange={(e) => setMeta({ ...meta, time: e.target.value })} /></label>
-              <label className="f">סוג<select value={meta.type} onChange={(e) => setMeta({ ...meta, type: e.target.value })}>{TYPES.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}</select></label>
+            <h2>פרטי הביקורת</h2>
+            <div className="frows">
+              <label className="frow"><span>תאריך עברי</span><input value={meta.date_heb} onChange={(e) => setMeta({ ...meta, date_heb: e.target.value })} /></label>
+              <label className="frow"><span>שעה</span><input type="time" value={meta.time} onChange={(e) => setMeta({ ...meta, time: e.target.value })} /></label>
+              <label className="frow"><span>סוג</span><select value={meta.type} onChange={(e) => setMeta({ ...meta, type: e.target.value })}>{TYPES.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}</select></label>
             </div>
-            <div className="actions">
-              <AsyncButton className="btn ghost" onClick={saveMeta}>שמור פרטים</AsyncButton>
-              <AsyncButton className="btn solid" busyText="סוגר…" onClick={close}>סגור ביקורת</AsyncButton>
-              <button className="btn danger" onClick={discard}>מחק ביקורת</button>
+            <div className="actions"><AsyncButton className="btn ghost" onClick={saveMeta}>שמור פרטים</AsyncButton></div>
+          </div>
+
+          {/* SMS ידני — גיבוי בלבד, למטה. ביקורת אמת: אין "לא ענה" — יוצא לכל מי שמסומן "חסר" (כמו בשרת) */}
+          <div className="card">
+            <h2>שליחה ידנית <span className="h2-note">לגיבוי, אם משהו לא יצא</span></h2>
+            {r.type.startsWith('חיצונית')
+              ? <p className="sub">נשלח לכל מי שמסומן &quot;חסר&quot; ({counts['חסר'] + counts[NO_ANSWER]}).</p>
+              : <p className="sub">נשלח רק למי שמסומן &quot;לא ענה&quot; ({counts[NO_ANSWER]}){toNoAnswer(rv) < counts[NO_ANSWER] ? ` — "לא ענו" ייצא ל-${toNoAnswer(rv)}: מי ששלח תשובה שממתינה לאישור לא יקבל` : ''}.</p>}
+            <div className="stack-btns">
+              <AsyncButton className="btn sendb" busyText="שולח…" onClick={() => sms('start', counts[NO_ANSWER] + (r.type.startsWith('חיצונית') ? counts['חסר'] : 0))}><SendDot k="sms" />סמס התחלה</AsyncButton>
+              <AsyncButton className="btn sendb" busyText="שולח…" onClick={() => sms('noanswer', toNoAnswer(rv))}><SendDot k="sms" />סמס לא ענו ({toNoAnswer(rv)})</AsyncButton>
+              <ScheduledChip rv={rv} />
+              <GroupWa reviewId={r.id} text={rv.groupText} />
             </div>
           </div>
         </>
@@ -449,6 +456,7 @@ function DbSection({ st, reload }: { st: AdminStatus; reload: () => void }) {
   };
   return (
     <>
+      <h2>חיבור והיסטוריה</h2>
       <Line ok={!!st.sheetsEmail}>{st.sheetsEmail ? `מסד התלמידים מחובר דרך ${st.sheetsEmail}` : 'מסד התלמידים עדיין לא מחובר'}</Line>
       <Line ok={st.reviews.imported > 0}>{st.reviews.imported ? `יובאו ${st.reviews.imported} ביקורות מהגיליון הישן` : 'ההיסטוריה עדיין לא יובאה'}</Line>
       <Line ok={!st.reviews.gaps?.length}>
@@ -459,7 +467,7 @@ function DbSection({ st, reload }: { st: AdminStatus; reload: () => void }) {
         <a className="btn solid" href="/api/auth/login?connect=1">{st.sheetsEmail ? 'חיבור מחדש למסד' : 'חיבור למסד התלמידים'}</a>
         <AsyncButton className="btn" busyText="מייבא…" onClick={importHist} disabled={!st.sheetsEmail}>ייבוא היסטוריה</AsyncButton>
       </div>
-      <h3 style={{ marginTop: 18 }}>רשימת מוסדות 00 / 02 לתלייה</h3>
+      <h3 className="card-sep">רשימת מוסדות 00 / 02 לתלייה</h3>
       <p className="sub">כל התלמידים ולאיזה מוסד כל אחד שייך — כדי שידעו אם הודעת ביקורת אמת (00) או (02) קוראת להם. נבנית מחדש מהמסד המרכזי בכל פתיחה.</p>
       <div className="actions">
         <a className="btn solid" href="/list?print=1" target="_blank" rel="noreferrer">הדפס רשימה</a>
@@ -768,7 +776,8 @@ function RoshLink() {
     try { await navigator.clipboard.writeText(url || ''); toast('הקישור הועתק'); } catch { toast('לא הצלחתי להעתיק — סמן את הקישור והעתק ידנית'); }
   };
   return (
-    <div style={{ marginBottom: 18 }}>
+    <div>
+      <h2>קישור לראש הישיבה</h2>
       <p className="sub">קישור קבוע לצפייה בלבד בתוצאות הביקורות (בלי סיסמה, ובלי אפשרות לשנות כלום). מי שיש לו את הקישור — רואה.</p>
       {url === null ? <p className="sub">טוען…</p> : url ? (
         <>
@@ -808,18 +817,18 @@ function Passwords({ st, reload }: { st: AdminStatus; reload: () => void }) {
     <div className="okline"><span className={'dot ' + (ok ? 'on' : 'off')} aria-hidden="true" /><span>{ok ? '✓' : '⚠'} {children}</span></div>
   );
   return (
-    <div style={{ marginBottom: 18 }}>
+    <div>
       <p className="sub">סיסמת כניסה — לכל מי שעושה ביקורות. סיסמת מנהל — נותנת גם גישה להגדרות, SMS ומחיקת ביקורות. שתיהן לפחות 6 תווים.</p>
       <Line ok={st.passwords.user}>{st.passwords.user ? 'סיסמת כניסה מוגדרת' : 'סיסמת כניסה עוד לא הוגדרה — אף אחד לא יכול להיכנס עם סיסמה'}</Line>
       <Line ok={st.passwords.admin}>{st.passwords.admin ? 'סיסמת מנהל מוגדרת' : 'סיסמת מנהל עוד לא הוגדרה'}</Line>
-      <div className="grid" style={{ marginTop: 8 }}>
+      <div className="pw-rows">
         {(['user', 'admin'] as const).map((role) => (
-          <div key={role} className="f">
-            <label className="f">{role === 'user' ? 'סיסמת כניסה חדשה' : 'סיסמת מנהל חדשה'}
+          <label key={role} className="f pw-row">{role === 'user' ? 'סיסמת כניסה חדשה' : 'סיסמת מנהל חדשה'}
+            <span className="pw-line">
               <PasswordInput value={pw[role]} onChange={(v) => setPw({ ...pw, [role]: v })} />
-            </label>
-            <AsyncButton className="btn solid" disabled={pw[role].length < 6} onClick={() => save(role)}>שמור</AsyncButton>
-          </div>
+              <AsyncButton className="btn solid" disabled={pw[role].length < 6} onClick={() => save(role)}>שמור</AsyncButton>
+            </span>
+          </label>
         ))}
       </div>
     </div>
