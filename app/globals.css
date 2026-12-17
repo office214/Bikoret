@@ -1707,3 +1707,22 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .pw-line { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; }
 .pw-line .btn { height: 46px; padding: 0 18px; }
 .okline + .okline { margin-top: 2px; }
+/* ===== הגדרות: כרטיס נפתח עם אייקון צבעוני ===== */
+.acard { padding: 0; overflow: hidden; }
+.acard > summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 14px 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.acard > summary::-webkit-details-marker { display: none; }
+.acard-t { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.acard-t b { font-size: 1.02em; font-weight: 800; }
+.acard-t small { color: var(--muted); font-size: .84em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.acard-t small.ok { color: #1E8E3E; }
+.acard-t small.off { color: #B06000; }
+.acard-chev { flex: none; color: var(--muted); transition: transform .2s; }
+.acard[open] .acard-chev { transform: rotate(180deg); }
+.acard-b { padding: 0 16px 16px; }
+.acard[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.aic { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; }
+.aic.purple { color: #6F4BD8; background: #EFE9FC; }
+.aic.orange { color: #C26401; background: #FEF1DD; }
+.aic.green { color: #1E8E3E; background: #E3F4E8; }
+.aic.blue { color: #1A73E8; background: #E6EFFD; }
+.acard-b .frow > span { min-width: 0; }

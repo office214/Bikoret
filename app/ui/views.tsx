@@ -401,9 +401,9 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
           </div>
         </>
       ) : <div className="card"><p className="sub" style={{ margin: 0 }}>אין ביקורת פתוחה. ביקורת חדשה נפתחת ממסך הבית (לשונית ביקורת).</p></div>)}
-      {user.admin && st && section === 'sms' && <div className="card"><SmsSection st={st} reload={reloadAll} /></div>}
-      {user.admin && section === 'sms' && <div className="card"><InboundSms /></div>}
-      {user.admin && section === 'sms' && <div className="card"><GeminiKey /></div>}
+      {user.admin && st && section === 'sms' && <SmsSection st={st} reload={reloadAll} />}
+      {user.admin && section === 'sms' && <InboundSms />}
+      {user.admin && section === 'sms' && <GeminiKey />}
       {user.admin && section === 'rosh' && <div className="card"><RoshLink /></div>}
       {user.admin && section === 'rosh' && <div className="card"><WaRecipients /></div>}
       {user.admin && section === 'rosh' && (
@@ -478,6 +478,26 @@ function DbSection({ st, reload }: { st: AdminStatus; reload: () => void }) {
 }
 
 /** הגדרות SMS (019) ומצב בדיקה */
+/* ---------- כרטיס הגדרה נפתח: אייקון צבעוני, כותרת, שורת מצב ---------- */
+const AIC: Record<string, React.ReactNode> = {
+  sms: <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />,
+  test: <path d="M9 3h6M10 3v6L4.2 19.5A1 1 0 0 0 5.1 21h13.8a1 1 0 0 0 .9-1.5L14 9V3M7 15h10" />,
+  inbox: <><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></>,
+  ai: <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2zM19 3v4M17 5h4" />,
+};
+function ACard({ icon, tone, title, status, ok, children }: { icon: keyof typeof AIC; tone: string; title: string; status?: React.ReactNode; ok?: boolean; children: React.ReactNode }) {
+  return (
+    <details className="acard card">
+      <summary>
+        <span className={'aic ' + tone} aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{AIC[icon]}</svg></span>
+        <span className="acard-t"><b>{title}</b>{status && <small className={ok === undefined ? '' : ok ? 'ok' : 'off'}>{status}</small>}</span>
+        <svg className="acard-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+      </summary>
+      <div className="acard-b">{children}</div>
+    </details>
+  );
+}
+
 function SmsSection({ st, reload }: { st: AdminStatus; reload: () => void }) {
   const { toast } = useUi();
   const [f, setF] = useState({ token: '', username: '', source: '', adminPhone: '' });
@@ -495,36 +515,36 @@ function SmsSection({ st, reload }: { st: AdminStatus; reload: () => void }) {
   };
   return (
     <>
-      <Line ok={st.sms.ready}>{st.sms.ready ? `SMS מוגדר (${st.sms.username}, שולח ${st.sms.source})` : 'SMS עדיין לא מוגדר'}</Line>
-      <h3 style={{ margin: '16px 0 4px', fontSize: '1em' }}>הגדרות 019</h3>
-      <p className="sub">נשמר מוצפן במסד הנתונים. שדה ריק לא משנה את הערך הקיים. הטוקן לא מוצג בחזרה.</p>
-      <div className="grid">
-        <label className="f">טוקן<input type="password" autoComplete="off" placeholder={st.sms.token ? `מוגדר (${st.sms.token})` : 'לא מוגדר'} value={f.token} onChange={(e) => setF({ ...f, token: e.target.value })} disabled={st.sms.fromEnv.token} /></label>
-        <label className="f">שם משתמש<input autoComplete="off" placeholder={st.sms.username || 'לא מוגדר'} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} disabled={st.sms.fromEnv.username} /></label>
-        <label className="f">שולח (מספר / שם)<input autoComplete="off" placeholder={st.sms.source || 'לא מוגדר'} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} disabled={st.sms.fromEnv.source} /></label>
-        <label className="f">טלפון מנהל לדוחות<input type="tel" autoComplete="off" placeholder={st.sms.adminPhone || 'לא מוגדר'} value={f.adminPhone} onChange={(e) => setF({ ...f, adminPhone: e.target.value })} disabled={st.sms.fromEnv.adminPhone} /></label>
-      </div>
-      <div className="actions">
-        <AsyncButton className="btn solid" onClick={save}>שמור הגדרות SMS</AsyncButton>
-        <AsyncButton className="btn ghost" busyText="שולח…" disabled={!st.sms.ready || !st.sms.adminPhone}
-          onClick={() => api('/api/admin/sms-test', { body: {} }).then(() => toast('הודעת בדיקה נשלחה')).catch((e) => toast(errMsg(e)))}>
-          הודעת בדיקה למנהל
-        </AsyncButton>
-      </div>
-
-      <h3 style={{ margin: '20px 0 4px', fontSize: '1em' }}>מצב בדיקה</h3>
-      <p className="sub">כשמצב הבדיקה פעיל, כל שליחה (התחלה / לא ענו) שולחת הודעה לדוגמה אחת לכל נוסח — רק למספר הבדיקה. תלמידים לא מקבלים כלום.</p>
-      {st.sms.testPhone ? (
-        <>
-          <Line ok={false}>מצב בדיקה פעיל — הודעות נשלחות רק ל-{st.sms.testPhone}</Line>
-          <div className="actions"><AsyncButton className="btn solid" onClick={() => setTest(false)}>כבה מצב בדיקה</AsyncButton></div>
-        </>
-      ) : (
-        <div className="grid">
-          <label className="f">מספר נייד לבדיקה<input type="tel" inputMode="tel" autoComplete="off" placeholder="05X-XXXXXXX" value={testPhone} onChange={(e) => setTestPhone(e.target.value)} /></label>
-          <div className="f" style={{ justifyContent: 'flex-end' }}><AsyncButton className="btn solid" disabled={!testPhone.trim()} onClick={() => setTest(true)}>הפעל מצב בדיקה</AsyncButton></div>
+      <ACard icon="sms" tone="purple" title="שליחת SMS (019)" ok={st.sms.ready}
+        status={st.sms.ready ? `מוגדר · ${st.sms.username} · שולח ${st.sms.source}` : 'עדיין לא מוגדר'}>
+        <p className="sub">נשמר מוצפן. שדה ריק לא משנה את הערך הקיים.</p>
+        <div className="frows">
+          <label className="frow"><span>טוקן</span><input type="password" autoComplete="off" placeholder={st.sms.token ? `מוגדר (${st.sms.token})` : 'לא מוגדר'} value={f.token} onChange={(e) => setF({ ...f, token: e.target.value })} disabled={st.sms.fromEnv.token} /></label>
+          <label className="frow"><span>שם משתמש</span><input autoComplete="off" placeholder={st.sms.username || 'לא מוגדר'} value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} disabled={st.sms.fromEnv.username} /></label>
+          <label className="frow"><span>שולח</span><input autoComplete="off" placeholder={st.sms.source || 'מספר או שם'} value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} disabled={st.sms.fromEnv.source} /></label>
+          <label className="frow"><span>טלפון מנהל</span><input type="tel" autoComplete="off" placeholder={st.sms.adminPhone || 'לדוחות'} value={f.adminPhone} onChange={(e) => setF({ ...f, adminPhone: e.target.value })} disabled={st.sms.fromEnv.adminPhone} /></label>
         </div>
-      )}
+        <div className="actions">
+          <AsyncButton className="btn solid" onClick={save}>שמירה</AsyncButton>
+          <AsyncButton className="btn ghost" busyText="שולח…" disabled={!st.sms.ready || !st.sms.adminPhone}
+            onClick={() => api('/api/admin/sms-test', { body: {} }).then(() => toast('הודעת בדיקה נשלחה')).catch((e) => toast(errMsg(e)))}>
+            הודעת בדיקה למנהל
+          </AsyncButton>
+        </div>
+      </ACard>
+
+      <ACard icon="test" tone="orange" title="מצב בדיקה" ok={!st.sms.testPhone}
+        status={st.sms.testPhone ? `פעיל — הכל נשלח רק ל-${st.sms.testPhone}` : 'כבוי — ההודעות יוצאות לתלמידים'}>
+        <p className="sub">כשפעיל, כל שליחה (התחלה / לא ענו) שולחת הודעה לדוגמה אחת לכל נוסח — רק למספר הבדיקה. תלמידים לא מקבלים כלום.</p>
+        {st.sms.testPhone
+          ? <div className="actions"><AsyncButton className="btn solid" onClick={() => setTest(false)}>כבה מצב בדיקה</AsyncButton></div>
+          : (
+            <div className="pw-line">
+              <input className="search" type="tel" inputMode="tel" autoComplete="off" placeholder="נייד לבדיקה 05X-XXXXXXX" value={testPhone} onChange={(e) => setTestPhone(e.target.value)} aria-label="מספר נייד לבדיקה" />
+              <AsyncButton className="btn solid" disabled={!testPhone.trim()} onClick={() => setTest(true)}>הפעלה</AsyncButton>
+            </div>
+          )}
+      </ACard>
     </>
   );
 }
@@ -671,12 +691,10 @@ function GeminiKey() {
     }
   };
   return (
-    <>
-      <h2>בינה מלאכותית (Gemini)</h2>
+    <ACard icon="ai" tone="blue" title="בינה מלאכותית (Gemini)" ok={st ? st.configured : undefined} status={!st ? 'טוען…' : st.configured ? 'מוגדר מפתח' : 'עוד לא הוגדר מפתח'}>
       <p className="sub">תשובות קצרות (1 / 2, "בישוב", "מחוץ לישוב") מסומנות מיד לפי הכללים הקבועים. תשובות בניסוח חופשי ממתינות, ובמסך הביקורת לוחצים "נתח הודעות" — כולן נשלחות ל-Gemini יחד, בקריאה אחת (יציב, ורחוק מהמכסה החינמית). הסיבה נכתבת בהערה בגוף שלישי. נשלח רק טקסט ההודעות — בלי שמות ובלי טלפונים. בלי מפתח — המערכת עובדת לפי הכללים הקבועים בלבד.</p>
-      {!st ? <p className="sub">טוען…</p> : (
+      {!st ? null : (
         <>
-          <p className="okline"><span className={'dot ' + (st.configured ? 'on' : 'off')} aria-hidden="true" /><span>{st.configured ? '✓ מוגדר מפתח' : 'עוד לא הוגדר מפתח'}</span></p>
           {!st.fromEnv && (
             <label className="f">{st.configured ? 'החלפת מפתח' : 'מפתח API'}
               <input type="password" value={key} onChange={(e) => setKey(e.target.value)} placeholder="AQ.… או AIza…" dir="ltr" autoComplete="off" />
@@ -698,7 +716,7 @@ function GeminiKey() {
           </details>
         </>
       )}
-    </>
+    </ACard>
   );
 }
 
@@ -718,8 +736,8 @@ function InboundSms() {
   const RES: Record<string, string> = { applied: 'סומן', kept: 'כבר היה מסומן', unclear: 'לא ברור — לאישור', unknown: 'מספר לא מוכר', no_review: 'אין ביקורת פתוחה', multi: 'כמה תלמידים באותו מספר' };
   const when = (at: string) => new Date(at).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
   return (
-    <>
-      <h2>קליטת תשובות (SMS ווואטסאפ)</h2>
+    <ACard icon="inbox" tone="green" title="קליטת תשובות (SMS ווואטסאפ)" ok={d ? !!d.window : undefined}
+      status={!d ? 'טוען…' : d.window ? `פתוחה עכשיו — עד ${when(d.window.until)}` : 'סגורה עכשיו'}>
       <p className="sub">לביקורת פנימית בלבד (בביקורת אמת אין קליטת תשובות). הקליטה פתוחה רק כשיש ביקורת פנימית פתוחה, עד <b>24 שעות</b> אחרי ה-SMS האחרון שנשלח בה (התחלה / לא ענו). הודעה שמגיעה מחוץ לחלון הזה לא נשמרת בכלל. תלמיד שכותב שהוא בבית המדרש מסומן <b>נוכח</b>; תלמיד שעונה <b>1</b> או &quot;בישוב&quot; מסומן <b>בישוב</b>; <b>2</b> או &quot;מחוץ לישוב&quot; / &quot;לא בישוב&quot; מסומן <b>חסר</b>. רק מי שעדיין &quot;לא ענה&quot; — מי שכבר סימנת נוכח לא משתנה. תשובה לא ברורה מופיעה במסך הביקורת לאישור בלחיצה.</p>
       {!d ? <p className="sub">טוען…</p> : (
         <>
@@ -755,7 +773,7 @@ function InboundSms() {
           <div className="actions"><button className="btn ghost" onClick={load}>רענון</button></div>
         </>
       )}
-    </>
+    </ACard>
   );
 }
 
