@@ -42,7 +42,7 @@ public class MainActivity extends Activity {
     private TextView backState;
     private TextView sweepState;
     private TextView alertState;
-    private TextView connSum, permSum, backSum, alertSum;
+    private TextView stateSum, connSum, permSum, backSum, alertSum;
     private TextView permSms, permBattery, permNotif, permContacts;
 
     @Override
@@ -64,14 +64,14 @@ public class MainActivity extends Activity {
         col.addView(sub);
 
         // ---- מצב (תמיד גלוי)
-        LinearLayout st = card();
-        st.addView(head(R.drawable.ic_pulse, 0xFF1A73E8, 0xFFE6EFFD, "מצב", null, null));
+        LinearLayout c0 = fold(col, R.drawable.ic_pulse, 0xFF1A73E8, 0xFFE6EFFD, "מצב הקליטה");
+        stateSum = sumOf(c0);
+        LinearLayout st = bodyOf(c0);
         state = text("", 15, false);
         state.setTextColor(INK);
         state.setLineSpacing(dp(3), 1f);
         st.addView(state);
         st.addView(soft("רענון", v -> refresh()));
-        col.addView(st);
 
         // ---- 1. חיבור
         LinearLayout c1 = fold(col, R.drawable.ic_link, 0xFF1A73E8, 0xFFE6EFFD, "חיבור ל\"ביקורת\"");
@@ -283,6 +283,7 @@ public class MainActivity extends Activity {
         sum(alertSum, (wa ? "צ'אט: " + GroupAlert.group(this) : "⚠ אין גישה להתראות") + (wa && !full && !over ? " · בלי מסך מהבהב" : ""), wa ? (full || over ? Boolean.TRUE : null) : Boolean.FALSE);
         if (!hasUrl) sum(connSum, "✗ עוד לא נשמרה כתובת", false);
         state.setText("בודק…");
+        sum(stateSum, "בודק…", null);
         new Thread(() -> {
             String conn;
             Boolean connOk = null;
@@ -309,6 +310,7 @@ public class MainActivity extends Activity {
             runOnUiThread(() -> {
                 state.setText(all);
                 if (hasUrl) sum(connSum, co != null && co ? "✓ מחובר" : "✗ אין חיבור", co);
+                sum(stateSum, co == null || !co ? "✗ לא מחובר ל\"ביקורת\"" : (all.contains("🟢") ? "🟢 פתוחה עכשיו" : "⚪ סגורה — אין ביקורת פנימית") + (perm ? "" : " · ⚠ חסרה הרשאת SMS"), co != null && co && perm);
             });
         }).start();
     }
