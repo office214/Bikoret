@@ -1726,3 +1726,11 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .aic.green { color: #1E8E3E; background: #E3F4E8; }
 .aic.blue { color: #1A73E8; background: #E6EFFD; }
 .acard-b .frow > span { min-width: 0; }
+/* ===== הגדרות: אייקונים בתפריט ===== */
+.amenu-item.has-ic { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; align-items: center; padding-inline-end: 44px; }
+.amenu-item.has-ic .aic { grid-row: span 2; }
+.amenu-item.has-ic .t, .amenu-item.has-ic .s { grid-column: 2; }
+.aic.teal { color: #0E8A7E; background: #E0F4F1; }
+.aic.gray { color: #4F5B69; background: #ECEFF3; }
+.aic.red { color: #C5221F; background: #FCE8E6; }
+.acard + .acard { margin-top: 0; }

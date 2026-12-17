@@ -345,13 +345,13 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
   }, []);
   const reloadAll = () => { loadStatus(); rv.reload(); };
 
-  const items: { key: AdminSection; title: string; sub: string; warn?: boolean; admin?: boolean }[] = [
-    { key: 'review', title: 'הביקורת הפתוחה', sub: r ? `${typeLabel(r.type)} · ${r.session} · ${counts[NO_ANSWER]} לא ענו — סגירה, פרטים ו-SMS` : 'אין ביקורת פתוחה' },
-    { key: 'sms', title: 'הודעות SMS', admin: true, sub: !st ? '…' : st.sms.testPhone ? `מצב בדיקה פעיל — רק ל-${st.sms.testPhone}` : st.sms.ready ? `מוגדר (${st.sms.username})` : 'עדיין לא מוגדר', warn: !!st && (!st.sms.ready || !!st.sms.testPhone) },
-    { key: 'rosh', title: 'מסך ראש הישיבה', admin: true, sub: 'קישור קבוע, התראות, וואטסאפ ובקשות לביקורת' },
-    { key: 'db', title: 'מסד התלמידים והיסטוריה', admin: true, sub: !st ? '…' : [st.sheetsEmail ? 'מחובר' : 'לא מחובר', st.reviews.gaps?.length ? `חסרים מספרים ברצף` : `רצף תקין עד #${st.reviews.last_number ?? '—'}`].join(' · '), warn: !!st && (!st.sheetsEmail || !!st.reviews.gaps?.length) },
-    { key: 'log', title: 'יומן בקשות לשינויים', admin: true, sub: (() => { const n = (reqLog as { status: string }[]).filter((x) => ['waiting', 'open', 'partial', 'failed', 'suggest'].includes(x.status)).length; return `${reqLog.length} בקשות${n ? ` · ${n} פתוחות` : ''}`; })() },
-    { key: 'passwords', title: 'סיסמאות', admin: true, sub: !st ? '…' : st.passwords.user && st.passwords.admin ? 'סיסמת כניסה וסיסמת מנהל מוגדרות' : 'חסרה סיסמה', warn: !!st && !(st.passwords.user && st.passwords.admin) },
+  const items: { key: AdminSection; title: string; sub: string; warn?: boolean; admin?: boolean; icon: keyof typeof AIC; tone: string }[] = [
+    { key: 'review', icon: 'review', tone: 'blue', title: 'הביקורת הפתוחה', sub: r ? `${typeLabel(r.type)} · ${counts[NO_ANSWER]} לא ענו` : 'אין ביקורת פתוחה' },
+    { key: 'sms', icon: 'sms', tone: 'purple', title: 'הודעות SMS', admin: true, sub: !st ? '…' : st.sms.testPhone ? `מצב בדיקה פעיל — רק ל-${st.sms.testPhone}` : st.sms.ready ? `מוגדר (${st.sms.username})` : 'עדיין לא מוגדר', warn: !!st && (!st.sms.ready || !!st.sms.testPhone) },
+    { key: 'rosh', icon: 'rosh', tone: 'teal', title: 'מסך ראש הישיבה', admin: true, sub: 'קישור, וואטסאפ ובקשות' },
+    { key: 'db', icon: 'db', tone: 'orange', title: 'מסד התלמידים והיסטוריה', admin: true, sub: !st ? '…' : [st.sheetsEmail ? 'מחובר' : 'לא מחובר', st.reviews.gaps?.length ? `חסרים מספרים ברצף` : `רצף תקין עד #${st.reviews.last_number ?? '—'}`].join(' · '), warn: !!st && (!st.sheetsEmail || !!st.reviews.gaps?.length) },
+    { key: 'log', icon: 'log', tone: 'gray', title: 'יומן בקשות לשינויים', admin: true, sub: (() => { const n = (reqLog as { status: string }[]).filter((x) => ['waiting', 'open', 'partial', 'failed', 'suggest'].includes(x.status)).length; return `${reqLog.length} בקשות${n ? ` · ${n} פתוחות` : ''}`; })() },
+    { key: 'passwords', icon: 'lock', tone: 'red', title: 'סיסמאות', admin: true, sub: !st ? '…' : st.passwords.user && st.passwords.admin ? 'סיסמת כניסה וסיסמת מנהל מוגדרות' : 'חסרה סיסמה', warn: !!st && !(st.passwords.user && st.passwords.admin) },
   ];
   const cur = items.find((i) => i.key === section);
 
@@ -376,19 +376,17 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
           </div>
 
           {/* פרטי הביקורת — שורה לכל שדה, הכותרת ליד השדה */}
-          <div className="card">
-            <h2>פרטי הביקורת</h2>
+          <ACard icon="review" tone="blue" title="פרטי הביקורת" status={`${meta.date_heb} · ${meta.time} · ${typeLabel(meta.type)}`}>
             <div className="frows">
               <label className="frow"><span>תאריך עברי</span><input value={meta.date_heb} onChange={(e) => setMeta({ ...meta, date_heb: e.target.value })} /></label>
               <label className="frow"><span>שעה</span><input type="time" value={meta.time} onChange={(e) => setMeta({ ...meta, time: e.target.value })} /></label>
               <label className="frow"><span>סוג</span><select value={meta.type} onChange={(e) => setMeta({ ...meta, type: e.target.value })}>{TYPES.map((t) => <option key={t} value={t}>{typeLabel(t)}</option>)}</select></label>
             </div>
             <div className="actions"><AsyncButton className="btn ghost" onClick={saveMeta}>שמור פרטים</AsyncButton></div>
-          </div>
+          </ACard>
 
           {/* SMS ידני — גיבוי בלבד, למטה. ביקורת אמת: אין "לא ענה" — יוצא לכל מי שמסומן "חסר" (כמו בשרת) */}
-          <div className="card">
-            <h2>שליחה ידנית <span className="h2-note">לגיבוי, אם משהו לא יצא</span></h2>
+          <ACard icon="sms" tone="purple" title="שליחה ידנית" status="לגיבוי, אם משהו לא יצא">
             {r.type.startsWith('חיצונית')
               ? <p className="sub">נשלח לכל מי שמסומן &quot;חסר&quot; ({counts['חסר'] + counts[NO_ANSWER]}).</p>
               : <p className="sub">נשלח רק למי שמסומן &quot;לא ענה&quot; ({counts[NO_ANSWER]}){toNoAnswer(rv) < counts[NO_ANSWER] ? ` — "לא ענו" ייצא ל-${toNoAnswer(rv)}: מי ששלח תשובה שממתינה לאישור לא יקבל` : ''}.</p>}
@@ -398,22 +396,21 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
               <ScheduledChip rv={rv} />
               <GroupWa reviewId={r.id} text={rv.groupText} />
             </div>
-          </div>
+          </ACard>
         </>
       ) : <div className="card"><p className="sub" style={{ margin: 0 }}>אין ביקורת פתוחה. ביקורת חדשה נפתחת ממסך הבית (לשונית ביקורת).</p></div>)}
       {user.admin && st && section === 'sms' && <SmsSection st={st} reload={reloadAll} />}
       {user.admin && section === 'sms' && <InboundSms />}
       {user.admin && section === 'sms' && <GeminiKey />}
-      {user.admin && section === 'rosh' && <div className="card"><RoshLink /></div>}
-      {user.admin && section === 'rosh' && <div className="card"><WaRecipients /></div>}
+      {user.admin && section === 'rosh' && <RoshLink />}
+      {user.admin && section === 'rosh' && <WaRecipients />}
       {user.admin && section === 'rosh' && (
-        <div className="card">
-          <h2>בקשות מראש הישיבה</h2>
+        <ACard icon="bell" tone="orange" title="בקשות מראש הישיבה" status="התראה לטלפון הזה כשמבקש ביקורת">
           <p className="sub">במסך שלו יש כפתור &quot;בקשה לבצע ביקורת&quot; עם לוח עברי. הבקשה מגיעה כהתראה לטלפון הזה, ואחרי אישור — תזכורת שעה לפני המועד.</p>
           <PushToggle {...ADMIN_PUSH} />
-        </div>
+        </ACard>
       )}
-      {user.admin && st && section === 'db' && <div className="card"><DbSection st={st} reload={reloadAll} /></div>}
+      {user.admin && st && section === 'db' && <DbSection st={st} reload={reloadAll} />}
       {user.admin && st && section === 'passwords' && <div className="card"><Passwords st={st} reload={reloadAll} /></div>}
       {user.admin && section === 'log' && <div className="card"><p className="sub">כל מה שביקשת לשנות באפליקציה – שורה לכל בקשה, ואיפה היא עומדת. שורה עם חץ נפתחת לפירוט.</p><RequestsLog /></div>}
     </>
@@ -423,7 +420,8 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
     <>
       <nav className="amenu" aria-label="נושאי ניהול">
         {items.filter((i) => !i.admin || user.admin).map((i) => (
-          <button key={i.key} className="amenu-item" onClick={() => openSection(i.key)}>
+          <button key={i.key} className="amenu-item has-ic" onClick={() => openSection(i.key)}>
+            <AIcon icon={i.icon} tone={i.tone} />
             <span className="t">{i.title}</span>
             <span className={'s' + (i.warn ? ' warn' : '')}>{i.warn ? '⚠ ' : ''}{i.sub}</span>
             {/* חץ מצויר (לא תו — בטקסט עברי הדפדפן הופך את התו "‹" לכיוון השני): פונה שמאלה, לאן שהכפתור מוביל */}
@@ -456,7 +454,8 @@ function DbSection({ st, reload }: { st: AdminStatus; reload: () => void }) {
   };
   return (
     <>
-      <h2>חיבור והיסטוריה</h2>
+      <ACard icon="db" tone="orange" title="חיבור למסד" ok={!!st.sheetsEmail && !st.reviews.gaps?.length}
+        status={[st.sheetsEmail ? 'מחובר' : 'לא מחובר', `${st.reviews.imported} ביקורות יובאו`, st.reviews.gaps?.length ? 'חסרים מספרים' : 'רצף תקין'].join(' · ')}>
       <Line ok={!!st.sheetsEmail}>{st.sheetsEmail ? `מסד התלמידים מחובר דרך ${st.sheetsEmail}` : 'מסד התלמידים עדיין לא מחובר'}</Line>
       <Line ok={st.reviews.imported > 0}>{st.reviews.imported ? `יובאו ${st.reviews.imported} ביקורות מהגיליון הישן` : 'ההיסטוריה עדיין לא יובאה'}</Line>
       <Line ok={!st.reviews.gaps?.length}>
@@ -467,12 +466,14 @@ function DbSection({ st, reload }: { st: AdminStatus; reload: () => void }) {
         <a className="btn solid" href="/api/auth/login?connect=1">{st.sheetsEmail ? 'חיבור מחדש למסד' : 'חיבור למסד התלמידים'}</a>
         <AsyncButton className="btn" busyText="מייבא…" onClick={importHist} disabled={!st.sheetsEmail}>ייבוא היסטוריה</AsyncButton>
       </div>
-      <h3 className="card-sep">רשימת מוסדות 00 / 02 לתלייה</h3>
+      </ACard>
+      <ACard icon="print" tone="purple" title="רשימת מוסדות 00 / 02 לתלייה" status="מי שייך לאיזה מוסד — להדפסה">
       <p className="sub">כל התלמידים ולאיזה מוסד כל אחד שייך — כדי שידעו אם הודעת ביקורת אמת (00) או (02) קוראת להם. נבנית מחדש מהמסד המרכזי בכל פתיחה.</p>
       <div className="actions">
         <a className="btn solid" href="/list?print=1" target="_blank" rel="noreferrer">הדפס רשימה</a>
         <a className="btn" href="/list" target="_blank" rel="noreferrer">צפייה</a>
       </div>
+      </ACard>
     </>
   );
 }
@@ -484,12 +485,24 @@ const AIC: Record<string, React.ReactNode> = {
   test: <path d="M9 3h6M10 3v6L4.2 19.5A1 1 0 0 0 5.1 21h13.8a1 1 0 0 0 .9-1.5L14 9V3M7 15h10" />,
   inbox: <><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></>,
   ai: <path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2zM19 3v4M17 5h4" />,
+  review: <><rect x="8" y="2" width="8" height="4" rx="1" /><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><path d="m9 14 2 2 4-4" /></>,
+  link: <><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" /><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" /></>,
+  wa: <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22z" />,
+  bell: <><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" /><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" /></>,
+  db: <><ellipse cx="12" cy="5" rx="9" ry="3" /><path d="M3 5v14a9 3 0 0 0 18 0V5" /><path d="M3 12a9 3 0 0 0 18 0" /></>,
+  print: <><path d="M6 9V2h12v7" /><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><rect x="6" y="14" width="12" height="8" /></>,
+  lock: <><rect x="3" y="11" width="18" height="11" rx="2" /><path d="M7 11V7a5 5 0 0 1 10 0v4" /></>,
+  log: <><path d="M8 6h13M8 12h13M8 18h13" /><path d="M3 6h.01M3 12h.01M3 18h.01" /></>,
+  rosh: <><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></>,
 };
+const AIcon = ({ icon, tone }: { icon: keyof typeof AIC; tone: string }) => (
+  <span className={'aic ' + tone} aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{AIC[icon]}</svg></span>
+);
 function ACard({ icon, tone, title, status, ok, children }: { icon: keyof typeof AIC; tone: string; title: string; status?: React.ReactNode; ok?: boolean; children: React.ReactNode }) {
   return (
     <details className="acard card">
       <summary>
-        <span className={'aic ' + tone} aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{AIC[icon]}</svg></span>
+        <AIcon icon={icon} tone={tone} />
         <span className="acard-t"><b>{title}</b>{status && <small className={ok === undefined ? '' : ok ? 'ok' : 'off'}>{status}</small>}</span>
         <svg className="acard-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
       </summary>
@@ -623,10 +636,10 @@ function WaRecipients() {
     try { const r = await api<{ recipients: R[]; group: G | null }>('/api/admin/notify-list', { body: { recipients: list, group } }); setList(r.recipients); setGroup(r.group); toast('נשמר'); }
     catch (e) { toast(errMsg(e)); }
   };
-  if (!list) return <p className="sub">טוען…</p>;
   return (
-    <>
-      <h2>וואטסאפ</h2>
+    <ACard icon="wa" tone="green" title="וואטסאפ" ok={list ? direct : undefined}
+      status={!list ? 'טוען…' : `${direct ? 'שליחה ישירה' : 'שליחה ידנית'} · ${list.length} נמענים לעדכון`}>
+      {!list ? null : <>
       <p className="sub">{direct
         ? 'ההודעות יוצאות ישר מהמספר של מזכירות הגבוהה (דרך אפליקציית המזכירות): אחת בכל פעם, בהפרש של כמה שניות, וכל הודעה אישית.'
         : 'וואטסאפ ישיר עוד לא מחובר — ההודעות נפתחות ב-WhatsApp ושולחים ידנית.'}</p>
@@ -666,7 +679,8 @@ function WaRecipients() {
         <AsyncButton className="btn solid" onClick={save}>שמירה</AsyncButton>
         {list.length < 6 && <button className="btn ghost" onClick={() => setList((l) => [...l!, { name: '', phone: '', greet: '' }])}>+ נמען</button>}
       </div>
-    </>
+      </>}
+    </ACard>
   );
 }
 
@@ -794,8 +808,7 @@ function RoshLink() {
     try { await navigator.clipboard.writeText(url || ''); toast('הקישור הועתק'); } catch { toast('לא הצלחתי להעתיק — סמן את הקישור והעתק ידנית'); }
   };
   return (
-    <div>
-      <h2>קישור לראש הישיבה</h2>
+    <ACard icon="link" tone="blue" title="קישור לראש הישיבה" ok={url === null ? undefined : !!url} status={url === null ? 'טוען…' : url ? 'קישור פעיל — צפייה בלבד' : 'עוד לא נוצר'}>
       <p className="sub">קישור קבוע לצפייה בלבד בתוצאות הביקורות (בלי סיסמה, ובלי אפשרות לשנות כלום). מי שיש לו את הקישור — רואה.</p>
       {url === null ? <p className="sub">טוען…</p> : url ? (
         <>
@@ -810,7 +823,7 @@ function RoshLink() {
       ) : (
         <div className="actions"><AsyncButton className="btn solid" onClick={() => make(false)}>צור קישור</AsyncButton></div>
       )}
-    </div>
+    </ACard>
   );
 }
 
