@@ -1646,7 +1646,7 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 }
 @media (prefers-reduced-motion: reduce) { .rtitle.flash .tsel { animation: none; background: #FFE27A; } .rtitle-hint { animation: none; background: #FFE27A; } }
 /* סגורים: ריבועים כמו במסך הביקורת, במרכז */
-.folds:not(.has-open) { align-content: start; justify-items: center; }
+.folds:not(.has-open) { align-content: start; justify-items: center; padding-top: calc(14px + var(--fold-off, 0px)); }
 .folds:not(.has-open) .fold { width: calc(var(--fold-closed, 200px) + 4px); }
 .folds:not(.has-open) .fold-t { font-size: 1.15em; }
 .folds:not(.has-open) .fold-s { font-size: .8em; }
