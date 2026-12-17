@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
                 startActivity(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())));
             } catch (Exception e) { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); }
         });
-        permNotif = perm(b2, "גישה להתראות — קולט גם צ'אט (RCS) ותשובות בוואטסאפ (מומלץ מאוד)", "אישור", v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
+        permNotif = perm(b2, "גישה להתראות — קולט גם צ'אט (RCS), וגיבוי לוואטסאפ (מומלץ)", "אישור", v -> startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)));
         permContacts = perm(b2, "אנשי קשר — לזהות תלמיד ששמור אצלך בשם (לא חובה)", "אישור", v -> requestPermissions(new String[]{Manifest.permission.READ_CONTACTS}, 2));
         LinearLayout help = box();
         help.addView(text("המתג אפור ולא לחיץ?", 14, true));
@@ -298,7 +298,8 @@ public class MainActivity extends Activity {
             final String all = conn
                 + "\n" + (perm ? "✓ יש הרשאה לקבל SMS" : "✗ חסרה הרשאה לקבל SMS")
                 + "\n" + (battery ? "✓ הסוללה לא מגבילה" : "⚠ הסוללה עלולה להגביל — מומלץ לבטל")
-                + "\n" + (wa ? "✓ קולט גם הודעות צ'אט (RCS) ותשובות בוואטסאפ" : "⚠ אין גישה להתראות — הודעות צ'אט (RCS) ווואטסאפ לא נקלטות")
+                + "\nℹ וואטסאפ נקלט גם ישירות דרך שירותי המזכירות (בשרת, כשמסך הביקורת פתוח) — לא דרך הטלפון הזה"
+                + "\n" + (wa ? "✓ קולט גם הודעות צ'אט (RCS) ותשובות בוואטסאפ מההתראות (גיבוי)" : "⚠ אין גישה להתראות — הודעות צ'אט (RCS) לא נקלטות, ווואטסאפ רק בדרך הישירה")
                 + (wa ? "\n" + (contacts ? "✓ גישה לאנשי קשר" : "– אין גישה לאנשי קשר (תלמידים שמורים בשם יזוהו לפי השם)") : "")
                 + (seenWa > 0 ? "\nוואטסאפ — תשובה אחרונה שנקראה: " + hm.format(new java.util.Date(seenWa)) : "")
                 + (seenMsg > 0 ? "\nצ'אט/הודעות — אחרונה שנקראה מההתראות: " + hm.format(new java.util.Date(seenMsg)) : "")
