@@ -96,6 +96,45 @@ final class GroupAlert {
             }
             out.sort((a, b) -> Long.compare(o.optLong(b), o.optLong(a)));
         } catch (Exception ignored) {}
+        // גם אנשי הקשר בטלפון (אם אושרה גישה): בשיחה פרטית ההתראה של וואטסאפ מציגה את השם כפי שהוא שמור כאן.
+        // אפשר לחפש לפי שם או לפי מספר.
+        for (String n : contacts(c, q)) if (!out.contains(n)) out.add(n);
+        return out;
+    }
+
+    static boolean contactsAllowed(Context c) {
+        return c.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED;
+    }
+
+    private static java.util.List<String> contacts(Context c, String q) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String t = clean(q);
+        if (t.isEmpty() || !contactsAllowed(c)) return out;
+        String digits = t.replaceAll("\\D", "");
+        android.database.Cursor cur = null;
+        try {
+            android.net.Uri uri = android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI;
+            String name = android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME;
+            String sel; String[] args;
+            if (digits.length() >= 4 && digits.length() * 2 >= t.replace(" ", "").length()) {
+                // לפי מספר: 9 הספרות האחרונות (בלי 0 / 972 בהתחלה)
+                String d = digits.length() > 9 ? digits.substring(digits.length() - 9) : digits.replaceFirst("^0", "");
+                sel = "replace(replace(replace(" + android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER + ",'-',''),' ',''),'+','') LIKE ?";
+                args = new String[]{"%" + d + "%"};
+            } else {
+                String[] words = t.split(" ");
+                StringBuilder sb = new StringBuilder();
+                args = new String[words.length];
+                for (int i = 0; i < words.length; i++) { if (i > 0) sb.append(" AND "); sb.append(name).append(" LIKE ?"); args[i] = "%" + words[i] + "%"; }
+                sel = sb.toString();
+            }
+            cur = c.getContentResolver().query(uri, new String[]{name}, sel, args, name + " ASC");
+            while (cur != null && cur.moveToNext() && out.size() < 20) {
+                String n = clean(cur.getString(0));
+                if (!n.isEmpty() && !out.contains(n)) out.add(n);
+            }
+        } catch (Exception ignored) {
+        } finally { if (cur != null) cur.close(); }
         return out;
     }
 

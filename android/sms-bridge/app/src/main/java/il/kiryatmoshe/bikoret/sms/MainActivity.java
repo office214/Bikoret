@@ -140,7 +140,7 @@ public class MainActivity extends Activity {
         b4.addView(note("כל הודעה בצ'אט שנבחר מדליקה את המסך (גם נעול), מהבהבת בחרדל ומציגה את הטקסט. פועל תמיד, גם בלי ביקורת. צריך גישה להתראות (בהרשאות)."));
         b4.addView(chatPicker("alert_group", "הצ'אט הראשי"));
         b4.addView(chatPicker("alert_test", "צ'אט לבדיקה (למשל שיחה פרטית עם חבר)"));
-        b4.addView(note("מקלידים חלק מהשם ובוחרים מהרשימה. ברשימה — צ'אטים שהגיעה מהם התראה מאז ההתקנה. צ'אט שלא מופיע: מחכים להודעה ממנו, או \"שמירה כפי שהוקלד\"."));
+        b4.addView(note("מקלידים חלק מהשם או מהמספר ובוחרים מהרשימה: אנשי הקשר בטלפון, וקבוצות/צ'אטים שהגיעה מהם התראה. קבוצה שלא מופיעה: מחכים להודעה ממנה, או \"שמירה כפי שהוקלד\"."));
         LinearLayout scr = box();
         scr.addView(text("מסך מהבהב על מסך נעול", 14, true));
         scr.addView(note("מספיק אחד משני האישורים."));
@@ -198,7 +198,7 @@ public class MainActivity extends Activity {
         };
         show.run();
         final EditText q = field();
-        q.setHint("חיפוש צ'אט לפי שם…");
+        q.setHint("שם או מספר…");
         q.setSingleLine(true);
         box.addView(q);
         final LinearLayout results = new LinearLayout(this);
@@ -209,7 +209,9 @@ public class MainActivity extends Activity {
             String t = q.getText().toString().trim();
             if (t.isEmpty()) return;
             java.util.List<String> found = GroupAlert.chats(this, t);
-            if (found.isEmpty()) results.addView(text("לא נמצא צ'אט כזה ברשימה (עוד לא הגיעה ממנו התראה)", 13, false));
+            if (found.isEmpty()) results.addView(note(GroupAlert.contactsAllowed(this)
+                ? "לא נמצא — לא באנשי הקשר ולא בצ'אטים שהגיעה מהם התראה"
+                : "לא נמצא בצ'אטים שהגיעה מהם התראה. כדי לחפש גם באנשי הקשר (לפי שם או מספר) — אשר גישה לאנשי קשר בכרטיס \"הרשאות\""));
             for (int i = 0; i < found.size() && i < 8; i++) {
                 final String name = found.get(i);
                 Button r = soft(name, v -> {
