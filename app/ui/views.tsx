@@ -367,9 +367,12 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
         <>
           <div className="card">
             <h2>SMS</h2>
-            <p className="sub">נשלח רק למי שמסומן &quot;לא ענה&quot; ({counts[NO_ANSWER]}){toNoAnswer(rv) < counts[NO_ANSWER] ? ` — "לא ענו" ייצא ל-${toNoAnswer(rv)}: מי ששלח תשובה שממתינה לאישור לא יקבל` : ''}.</p>
+            {/* ביקורת אמת: אין "לא ענה" — ההודעה יוצאת לכל מי שמסומן "חסר" (כמו בשרת, lib/reviews.ts sendReviewSms) */}
+            {r.type.startsWith('חיצונית')
+              ? <p className="sub">נשלח לכל מי שמסומן &quot;חסר&quot; ({counts['חסר'] + counts[NO_ANSWER]}).</p>
+              : <p className="sub">נשלח רק למי שמסומן &quot;לא ענה&quot; ({counts[NO_ANSWER]}){toNoAnswer(rv) < counts[NO_ANSWER] ? ` — "לא ענו" ייצא ל-${toNoAnswer(rv)}: מי ששלח תשובה שממתינה לאישור לא יקבל` : ''}.</p>}
             <div className="actions">
-              <AsyncButton className="btn sendb solid" busyText="שולח…" onClick={() => sms('start', counts[NO_ANSWER])}><SendDot k="sms" />סמס התחלה</AsyncButton>
+              <AsyncButton className="btn sendb solid" busyText="שולח…" onClick={() => sms('start', counts[NO_ANSWER] + (r.type.startsWith('חיצונית') ? counts['חסר'] : 0))}><SendDot k="sms" />סמס התחלה</AsyncButton>
               <AsyncButton className="btn sendb" busyText="שולח…" onClick={() => sms('noanswer', toNoAnswer(rv))}><SendDot k="sms" />סמס לא ענו ({toNoAnswer(rv)})</AsyncButton><ScheduledChip rv={rv} />
               <GroupWa reviewId={r.id} text={rv.groupText} />
             </div>
