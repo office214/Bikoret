@@ -13,7 +13,7 @@ import { BridgeWarn, RepliesBar, RepliesButton, RepliesJump, RepliesSheet, SendD
 import { RequestsBar } from './requests';
 import { AlphaIndex, AttendanceTrack } from './track';
 
-type User = { email: string; name: string; admin: boolean };
+type User = { email: string; name: string; admin: boolean; google?: boolean };
 export type Review = { id: number; number: number | null; session: string; type: string; date_heb: string; time: string };
 export type Entry = { id: string; last_name: string; first_name: string; status: Status; note?: string; updated_by?: string };
 /** עדכון מהחמ"ל של ביקורת אמת: מי מתקשר / מה התלמיד אמר */
@@ -35,6 +35,8 @@ type Phase = 'stay' | 'leave' | 'arrive' | 'enter'; // אורך אנימציית
 type Tab = 'review' | 'history' | 'admin';
 
 export default function App({ user }: { user: User }) {
+  // כניסת מנהל עם Google נשמרת 30 יום — בלי הנעילה שבכל פתיחה (שנועדה לכניסה בסיסמה משותפת)
+  if (user.google) return <UiProvider><Shell user={user} /></UiProvider>;
   return <LockGate><UiProvider><Shell user={user} /></UiProvider></LockGate>;
 }
 

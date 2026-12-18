@@ -15,7 +15,7 @@ const SESSION_HOURS = 14;
 export const GOOGLE_DAYS = 30;
 
 export type Role = 'user' | 'admin';
-export type User = { email: string; name: string; admin: boolean };
+export type User = { email: string; name: string; admin: boolean; google?: boolean };
 
 function secret() {
   if (!config.authSecret) throw new Error('AUTH_SECRET לא מוגדר');
@@ -134,7 +134,7 @@ export async function getUser(): Promise<User | null> {
     } else {
       return null;
     }
-    return { email: name, name, admin: role === 'admin' };
+    return { email: name, name, admin: role === 'admin', google: payload.via === 'google' };
   } catch {
     return null;
   }
