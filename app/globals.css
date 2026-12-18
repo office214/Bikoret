@@ -1845,3 +1845,42 @@ header.top .bar .sched-chip { flex: none; }
 .tools .row2 .att { height: 34px; }
 header.top .bar .hamal-go { padding: 0 10px; gap: 2px; font-size: 14px; }
 header.top .bar .grow { min-width: 0; }
+
+/* =====================================================================
+   מסך הבית וההגדרות — אותו סגנון כמו מסך הביקורת: רקע לבן, מסגרת דקה, צבע אחד; כחול כהה = פעולה, אדום = דחוף
+   ===================================================================== */
+:root { --sand: #EEF1F6; --sand-2: #E3E8F0; }
+
+/* מסך הבית */
+.home .sub { display: table; margin: 4px auto 14px; padding: 5px 14px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--muted); font-size: .85em; }
+.start { background: #fff; border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 8px 24px -16px rgb(22 41 74 / .35); color: var(--navy); gap: 6px; }
+.start:first-of-type { background: #fff; color: var(--navy); border: 2px solid var(--navy); box-shadow: 0 10px 28px -14px rgb(22 41 74 / .45); }
+.start .k { color: var(--muted); opacity: 1; font-weight: 600; }
+.start .t { color: var(--navy); }
+.start .t::after { content: ''; display: block; width: 34px; height: 3px; margin: 8px auto 2px; border-radius: 2px; background: var(--gold); }
+.start .s { color: var(--muted); opacity: 1; }
+.start.urgent { background: #fff; border: 2px solid #E7A39C; }
+.start.urgent .k { color: #C5221F; }
+.start.urgent .t::after { background: #D93025; }
+@media (hover: hover) { .start:not(:disabled):hover { border-color: var(--navy); } .start.urgent:not(:disabled):hover { border-color: #D93025; } }
+
+/* תפריט ההגדרות וכרטיסים */
+.card, .amenu-item, .acard { background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 6px 18px -14px rgb(22 41 74 / .35); }
+.amenu { gap: 8px; }
+.amenu-item:hover { border-color: #B9C4D6; box-shadow: 0 6px 18px -14px rgb(22 41 74 / .35); }
+.amenu-item .t, .acard-t b, .asec-head h2 { color: var(--navy); }
+.aic, .aic.purple, .aic.orange, .aic.green, .aic.blue, .aic.teal, .aic.gray, .aic.red { color: var(--navy); background: #fff; box-shadow: inset 0 0 0 1.5px #C9D2E0; }
+.amenu-item .chev, .acard-chev { color: #9AA6B8; }
+.acard[open] > summary { border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+.acard-t small.ok { color: #1E8E3E; } .acard-t small.off { color: #C5221F; }
+/* חזרה: עיגול עם מסגרת, כמו הכפתורים בכותרת */
+.asec-head .back-arrow { width: 38px; height: 38px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--navy); display: inline-grid; place-items: center; padding: 0; }
+/* כפתורים משניים: מסגרת וטקסט באותו צבע */
+.btn { background: #fff; box-shadow: inset 0 0 0 1px #C9D2E0; color: var(--navy); }
+.btn:hover:not(:disabled) { background: var(--sand); }
+.btn.ghost { background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.btn.danger { background: #fff; color: #C5221F; box-shadow: inset 0 0 0 1px #E7A39C; }
+.btn.danger:hover:not(:disabled) { background: #FDF1EF; }
+.btn.solid { box-shadow: 0 6px 16px -10px rgb(22 41 74 / .7); }
+.btn.logout { background: #fff; color: #C5221F; border: 0; box-shadow: inset 0 0 0 1px #E7A39C; }
+.btn.logout:hover:not(:disabled) { background: #FDF1EF; }
