@@ -598,6 +598,8 @@ const StudentRow = memoRow(function StudentRow({ e, cols, call, leaving, enterin
   return (
     <li className={'stu' + (na ? ' noans' : '') + (leaving ? ' leaving' : '') + (entering ? ' entering' : '') + (incoming ? ' sms-in' : '')}
       title={incoming ? (e.updated_by === EXITS_BY ? 'סומן עכשיו לפי דף היציאות' : 'סומן עכשיו מתשובת SMS') : undefined}>
+      {/* נקודה בצבע הסטטוס, בשוליים ליד השם — רק למי שכבר סומן (לא לברירת המחדל) */}
+      {!na && <i className={'st-dot ct-' + (e.status === 'בישוב' ? 'b' : e.status === 'חסר' ? 'c' : e.status === 'נרשם' ? 'n' : e.status === NO_ANSWER ? 'l' : 'p')} aria-hidden="true" />}
       <div className="stu-name" id={labelId}>
         {e.last_name} {e.first_name}
         {sms && <button className="stu-sms" onClick={() => onSms(e.id)} aria-label="יש תשובת SMS לא ברורה — לחיצה לאישור"><SendDot k="sms" /></button>}

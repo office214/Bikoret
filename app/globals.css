@@ -1734,3 +1734,67 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .aic.gray { color: #4F5B69; background: #ECEFF3; }
 .aic.red { color: #C5221F; background: #FCE8E6; }
 .acard + .acard { margin-top: 0; }
+
+/* =====================================================================
+   עיצוב 2026: כחול כהה וזהב. כל הכפתורים בצבע אחד, ורק "לא ענה" (ובביקורת אמת "חסר" שעוד לא נמצא) בולט — כתום = מצריך טיפול.
+   צבעי הסטטוסים אחידים בכל האפליקציה: נוכח ירוק · בישוב כחול · חסר אדום · לא ענה כתום · נרשם סגול.
+   ===================================================================== */
+:root {
+  --navy: #16294A; --navy-2: #1F3A66; --gold: #C9A227; --gold-soft: #F6EED3;
+  --bg: #F2F4F8; --surface-2: #F5F7FA; --line: #E3E8EF; --text: #14233B; --muted: #677387;
+  --accent: #16294A; --line-strong: #16294A; --on-accent: #fff;
+  --sel-bg: #16294A; --sel-line: #16294A; --sel-text: #fff;
+  --head: #16294A; --head-2: #1D3560; --head-line: #16294A; --tab-on: transparent;
+  --att: #E8890C; --att-bg: #FFF4E5; --att-text: #8A4A00;
+  --na-bg: #E8890C; --na-line: #E8890C; --na-text: #fff;
+}
+/* הפס העליון: כחול כהה, טקסט לבן */
+header.top { background: var(--navy); border-bottom: 0; color: #fff; }
+header.top::before { display: none; }
+header.top .bar h1 { color: #fff; }
+header.top .meta, header.top .sync { color: #B4C1D6; }
+header.top .sync.err { color: #FFB4A8; }
+.att-track { background: rgba(255, 255, 255, .16); }
+.att-track i { background: #8FA0BC; }
+.att-goal { background: var(--gold); opacity: 1; }
+.att-dot b { background: #fff; color: var(--navy); box-shadow: 0 2px 6px rgb(0 0 0 / .25); }
+.att.pass .att-track i { background: var(--gold); }
+.att.pass .att-dot b { background: var(--gold); color: var(--navy); }
+header.top .search { background: #fff; border: 0; box-shadow: none; }
+.fbar-host { border-top: 0; background: var(--bg); box-shadow: 0 1px 0 var(--line); }
+
+/* כפתורי הסינון — מעל העמודות שלהם */
+.fbar .seg button, .fbar .fall { border: 1px solid var(--line); background: #fff; border-radius: 12px; box-shadow: none; }
+.fbar .seg button[aria-pressed="true"], .fbar .fall[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); box-shadow: none; color: #fff; }
+.fbar .seg button.na .n { color: var(--att); }
+.fbar .seg button.na[aria-pressed="true"] { background: var(--att); border-color: var(--att); box-shadow: none; color: #fff; }
+.fbar [aria-pressed="true"] .n { color: inherit; }
+
+/* שורת תלמיד */
+.stu { background: #fff; }
+.seg button { background: var(--surface-2); border: 1px solid var(--line); color: var(--muted); box-shadow: none; border-radius: 12px; font-weight: 600; }
+.seg button[aria-checked="true"] { background: var(--navy); border-color: var(--navy); color: #fff; box-shadow: 0 2px 6px -2px rgb(22 41 74 / .5); font-weight: 800; }
+.seg button.na[aria-checked="true"] { background: var(--att); border-color: var(--att); color: #fff; box-shadow: 0 2px 6px -2px rgb(232 137 12 / .55); }
+.stu.noans { background: var(--att-bg); box-shadow: inset -4px 0 0 var(--att); }
+.stu.noans .seg button:not([aria-checked="true"]) { background: rgba(255, 255, 255, .75); }
+@media (hover: hover) { .seg button:not([aria-checked="true"]):hover { background: #EBEFF5; color: var(--text); } }
+.st-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 7px; vertical-align: .12em; background: var(--muted); }
+.st-dot.ct-p { background: #2FA55A; } .st-dot.ct-b { background: #3B82D6; } .st-dot.ct-c { background: #D93025; }
+.st-dot.ct-l { background: #F29900; } .st-dot.ct-n { background: #8E6CCF; }
+
+/* ניווט תחתון: הלשונית הפעילה — כחול כהה עם פס זהב */
+nav.tabs { background: #fff; border-top: 1px solid var(--line); }
+nav.tabs button[aria-selected="true"] { color: var(--navy); }
+nav.tabs button[aria-selected="true"]::before { background: transparent; }
+nav.tabs button[aria-selected="true"]::after { inset-inline: 34%; height: 3px; background: var(--gold); }
+
+/* כפתורים ראשיים */
+.btn.solid { background: var(--navy); border-color: var(--navy); color: #fff; }
+
+/* הגדרות: כל האייקונים בצבע אחד */
+.aic, .aic.purple, .aic.orange, .aic.green, .aic.blue, .aic.teal, .aic.gray, .aic.red { color: var(--navy); background: #E8EDF5; }
+/* הנקודה בשוליים — לא דוחפת את השם לשורה שנייה */
+.stu > .st-dot { position: absolute; inset-inline-start: 5px; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0; }
+/* כמה עוד לא ענו באות — כתום (מצריך טיפול), כמו הכפתור */
+.letter .left-n { color: var(--att-text); background: #FFE7C4; }
+.alpha span.left::after { background: var(--att); opacity: 1; }
