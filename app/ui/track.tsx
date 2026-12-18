@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 /** גובה הכותרת הנעוצה למעלה (כולל שורת הסינון) */
 const topOffset = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr')) || 0;
 
-export function AlphaIndex({ letters, left }: { letters: string[]; left: Map<string, number> }) {
+export function AlphaIndex({ letters, left, keep }: { letters: string[]; left: Map<string, number>; keep?: boolean }) {
   const bar = useRef<HTMLDivElement>(null);
   const [bubble, setBubble] = useState('');
   const [active, setActive] = useState(false);
@@ -64,7 +64,8 @@ export function AlphaIndex({ letters, left }: { letters: string[]; left: Map<str
   // ורכיב fixed שנמצא בתוכו היה נמדד לפי <main> במקום לפי המסך — והאותיות היו מתפזרות
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
-  if (letters.length < 4 || !mounted) return null;
+  // keep: הרשימה המלאה ארוכה — הפס נשאר גם כשהסינון משאיר מעט אותיות (שלא ייעלם וייראה כמו תקלה)
+  if ((!keep && letters.length < 4) || !letters.length || !mounted) return null;
   return createPortal(
     <>
       <div ref={bar} className={'alpha' + (active ? ' active' : '')} aria-hidden="true"
@@ -100,13 +101,9 @@ export function AttendanceTrack({ reviewId, present, total, loaded }: { reviewId
 
   return (
     <div className={'att' + (passed ? ' pass' : '')} role="img" aria-label={`אחוז נוכחות ${pct}%${passed ? ' — עובר' : ''}`}>
-      {/* הקו מתחיל בדיוק ב-0% ונגמר ב-100% (רווח קטן בשני הצדדים, כדי שהגלולה לא תיחתך בקצוות) */}
-      <div className="att-track"><i style={{ width: `${ratio * 100}%` }} /></div>
-      <div className="att-in">
-      <b className="att-goal" />
-      {/* גלולה דקה עם האחוז, שמרכזה על הנקודה במסלול */}
-      <span className="att-dot" style={{ '--p': `${ratio * 100}%` } as React.CSSProperties}><b>{pct}%</b></span>
-      </div>
+      {/* פס עבה שמתמלא מימין לשמאל, עם סימון היעד (85%), והאחוז בקצה */}
+      <div className="att-track"><i style={{ width: `${ratio * 100}%` }} /><b className="att-goal" /></div>
+      <b className="att-pct">{pct}%</b>
       {burst > 0 && <Confetti key={burst} />}
     </div>
   );

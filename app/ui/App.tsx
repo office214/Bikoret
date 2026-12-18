@@ -9,7 +9,7 @@ import { useSms, ScheduledChip, toNoAnswer } from './useSms';
 import { typeLabel } from './kit';
 import { LockGate } from './lock';
 import { useSoftOverscroll } from './overscroll';
-import { BridgeWarn, RepliesBar, RepliesButton, RepliesJump, RepliesSheet, SendDot, useReplies } from './replies';
+import { BridgeWarn, RepliesBar, RepliesButton, RepliesJump, RepliesSheet, SendDot, SmsGlyph, useReplies } from './replies';
 import { RequestsBar } from './requests';
 import { AlphaIndex, AttendanceTrack } from './track';
 
@@ -247,6 +247,7 @@ function Shell({ user }: { user: User }) {
     try { localStorage.setItem('bk_filter', JSON.stringify([...filter])); } catch {}
   }, [filter]);
   const [query, setQuery] = useState('');
+  const [searchOpen, setSearchOpen] = useState(false);
   const { toast } = useUi();
 
   const [focusReq, setFocusReq] = useState<number | undefined>();
@@ -308,12 +309,22 @@ function Shell({ user }: { user: User }) {
         </div>
         {tab === 'review' && r && (
           <div className="tools">
-            <AttendanceTrack reviewId={r.id} present={counts['נוכח'] + counts['בישוב']} total={counts.all} loaded={rv.loaded} />
             <div className="row2">
-              <label className="sr-only" htmlFor="search">חיפוש תלמיד</label>
-              <input id="search" className="search" type="search" placeholder="חיפוש תלמיד" autoComplete="off" enterKeyHint="search"
-                value={query} onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} />
+              {searchOpen || query
+                ? <>
+                  <label className="sr-only" htmlFor="search">חיפוש תלמיד</label>
+                  <input id="search" className="search" type="search" placeholder="חיפוש תלמיד" autoComplete="off" enterKeyHint="search" autoFocus
+                    value={query} onChange={(e) => setQuery(e.target.value)}
+                    onBlur={() => { if (!query) setSearchOpen(false); }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } if (e.key === 'Escape') { setQuery(''); setSearchOpen(false); } }} />
+                  <button type="button" className="icon-btn search-x" aria-label="סגירת החיפוש" onMouseDown={(e) => e.preventDefault()} onClick={() => { setQuery(''); setSearchOpen(false); }}>✕</button>
+                </>
+                : <>
+                  <AttendanceTrack reviewId={r.id} present={counts['נוכח'] + counts['בישוב']} total={counts.all} loaded={rv.loaded} />
+                  <button type="button" className="icon-btn search-tg" aria-label="חיפוש תלמיד" onClick={() => setSearchOpen(true)}>
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
+                  </button>
+                </>}
               {!isReal(r) && <NoAnswerButton rv={rv} count={toNoAnswer(rv)} />}
               {/* נפתח בלשונית נפרדת — הביקורת נשארת פתוחה כאן ולא יוצאים ממנה בטעות */}
               {isReal(r) && <a className="btn hamal-go" href="/hamal" target="_blank" rel="noopener" aria-label='פתיחת החמ"ל בלשונית חדשה'>חמ״ל<span aria-hidden="true">↗</span></a>}
@@ -547,6 +558,8 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
 
   if (!visible.length) return <div className="empty">אין תלמידים שמתאימים לסינון.</div>;
 
+  // פס האותיות לפי הרשימה המלאה — לא נעלם כשמסננים
+  const alphaOn = new Set([...rv.entries.values()].map((e) => (e.last_name || e.first_name).charAt(0))).size >= 4;
   const groups: [string, Entry[]][] = [];
   for (const e of visible) {
     const l = (e.last_name || e.first_name).charAt(0);
@@ -555,8 +568,8 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
   }
 
   return (
-    <div ref={listRef} className={'list-wrap' + (groups.length >= 4 ? ' has-alpha' : '')}>
-      <AlphaIndex letters={groups.map((g) => g[0])} left={left} />
+    <div ref={listRef} className={'list-wrap' + (alphaOn ? ' has-alpha' : '')}>
+      <AlphaIndex letters={groups.map((g) => g[0])} left={left} keep={alphaOn} />
       <div ref={contentRef}>
       {groups.map(([letter, items]) => {
         const n = left.get(letter) || 0;
@@ -782,9 +795,9 @@ function NoAnswerButton({ rv, count }: { rv: ReviewState; count: number }) {
   const sms = useSms(rv);
   return (<>
     <ScheduledChip rv={rv} />
-    <AsyncButton className="btn sendb" busyText="שולח…" disabled={!count} onClick={() => sms('noanswer', count)}
+    <AsyncButton className="btn sendb na-send" busyText="שולח…" disabled={!count} onClick={() => sms('noanswer', count)}
       aria-label={`שליחת SMS ל-${count} תלמידים שלא ענו`}>
-      <SendDot k="sms" /> ללא ענו ({count})
+      <SmsGlyph size={17} /> לא ענו <b>{count}</b>
     </AsyncButton>
   </>);
 }

@@ -300,8 +300,13 @@ export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; c
 
 /* ---------- אייקונים קטנים לכפתורי השליחה (כמו באפליקציית שירותי המזכירות) ---------- */
 
-export function SmsGlyph() {
-  return <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinejoin="round" /><path d="M8 9.5h8M8 12.5h5" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" /></svg>;
+export function SmsGlyph({ size = 13 }: { size?: number }) {
+  // הגרסה העדינה (כמו בבורר "לאן לשלוח" ובשירותי המזכירות)
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z" /><path d="M7 11h10" /><path d="M7 15h6" /><path d="M7 7h8" />
+    </svg>
+  );
 }
 export function WaGlyph({ size = 13 }: { size?: number }) {
   return <svg viewBox="7 7 18 18" width={size} height={size} aria-hidden="true"><path fill="currentColor" d="M16 7.2a8.7 8.7 0 0 0-7.5 13.2L7.3 25l4.7-1.2A8.7 8.7 0 1 0 16 7.2Zm0 15.9a7.2 7.2 0 0 1-3.7-1l-.3-.2-2.8.7.8-2.7-.2-.3a7.2 7.2 0 1 1 6.2 3.5Zm4-5.4c-.2-.1-1.3-.6-1.5-.7-.2-.1-.3-.1-.5.1l-.7.9c-.1.2-.3.2-.5.1a5.9 5.9 0 0 1-2.9-2.6c-.2-.4.2-.3.6-1.1.1-.1 0-.3 0-.4l-.7-1.6c-.2-.4-.4-.4-.5-.4h-.4a.8.8 0 0 0-.6.3 2.5 2.5 0 0 0-.8 1.9 4.4 4.4 0 0 0 .9 2.3 10 10 0 0 0 3.8 3.4c1.4.6 2 .6 2.7.5.4-.1 1.3-.5 1.5-1s.2-1 .1-1.1c-.1-.1-.2-.2-.4-.3Z" /></svg>;
