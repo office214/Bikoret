@@ -406,7 +406,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
       {user.admin && section === 'rosh' && <WaRecipients />}
       {user.admin && section === 'rosh' && (
         <ACard icon="bell" tone="orange" title="בקשות מראש הישיבה" status="התראה לטלפון הזה כשמבקש ביקורת">
-          <p className="sub">במסך שלו יש כפתור &quot;בקשה לבצע ביקורת&quot; עם לוח עברי. הבקשה מגיעה כהתראה לטלפון הזה, ואחרי אישור — תזכורת שעה לפני המועד.</p>
+          <Info>במסך שלו יש כפתור &quot;בקשה לבצע ביקורת&quot; עם לוח עברי. הבקשה מגיעה כהתראה לטלפון הזה, ואחרי אישור — תזכורת שעה לפני המועד.</Info>
           <PushToggle {...ADMIN_PUSH} />
         </ACard>
       )}
@@ -468,7 +468,7 @@ function DbSection({ st, reload }: { st: AdminStatus; reload: () => void }) {
       </div>
       </ACard>
       <ACard icon="print" tone="purple" title="רשימת מוסדות 00 / 02 לתלייה" status="מי שייך לאיזה מוסד — להדפסה">
-      <p className="sub">כל התלמידים ולאיזה מוסד כל אחד שייך — כדי שידעו אם הודעת ביקורת אמת (00) או (02) קוראת להם. נבנית מחדש מהמסד המרכזי בכל פתיחה.</p>
+      <Info>כל התלמידים ולאיזה מוסד כל אחד שייך — כדי שידעו אם הודעת ביקורת אמת (00) או (02) קוראת להם. נבנית מחדש מהמסד המרכזי בכל פתיחה.</Info>
       <div className="actions">
         <a className="btn solid" href="/list?print=1" target="_blank" rel="noreferrer">הדפס רשימה</a>
         <a className="btn" href="/list" target="_blank" rel="noreferrer">צפייה</a>
@@ -498,6 +498,16 @@ const AIC: Record<string, React.ReactNode> = {
 const AIcon = ({ icon, tone }: { icon: keyof typeof AIC; tone: string }) => (
   <span className={'aic ' + tone} aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">{AIC[icon]}</svg></span>
 );
+function Info({ children }: { children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={'info-i' + (open ? ' on' : '')} aria-label="הסבר" aria-expanded={open} onClick={() => setOpen(!open)}>i</button>
+      {open && <p className="sub info-txt">{children}</p>}
+    </>
+  );
+}
+
 function ACard({ icon, tone, title, status, ok, children }: { icon: keyof typeof AIC; tone: string; title: string; status?: React.ReactNode; ok?: boolean; children: React.ReactNode }) {
   return (
     <details className="acard card">
@@ -548,7 +558,7 @@ function SmsSection({ st, reload }: { st: AdminStatus; reload: () => void }) {
 
       <ACard icon="test" tone="orange" title="מצב בדיקה" ok={!st.sms.testPhone}
         status={st.sms.testPhone ? `פעיל — הכל נשלח רק ל-${st.sms.testPhone}` : 'כבוי — ההודעות יוצאות לתלמידים'}>
-        <p className="sub">כשפעיל, כל שליחה (התחלה / לא ענו) שולחת הודעה לדוגמה אחת לכל נוסח — רק למספר הבדיקה. תלמידים לא מקבלים כלום.</p>
+        <Info>כשפעיל, כל שליחה (התחלה / לא ענו) שולחת הודעה לדוגמה אחת לכל נוסח — רק למספר הבדיקה. תלמידים לא מקבלים כלום.</Info>
         {st.sms.testPhone
           ? <div className="actions"><AsyncButton className="btn solid" onClick={() => setTest(false)}>כבה מצב בדיקה</AsyncButton></div>
           : (
@@ -666,7 +676,7 @@ function WaRecipients() {
       ) : <p className="sub">בלי חיבור ישיר בוחרים את הקבוצה ב-WhatsApp בכל פעם.</p>}
 
       <h3 style={{ margin: '16px 0 4px', fontSize: '1em' }}>עדכון אחרי סגירת ביקורת</h3>
-      <p className="sub">אחרי סגירת ביקורת (ואישור ההתראה) תישאל אם לעדכן גם בוואטסאפ. כל אחד מקבל הודעה אישית: הפתיחה שלו, הסיכום והקישור. בפתיחה אפשר לכתוב {'{n}'} במקום מספר הביקורת; ריק = פתיחה אוטומטית לפי השם.</p>
+      <Info>אחרי סגירת ביקורת (ואישור ההתראה) תישאל אם לעדכן גם בוואטסאפ. כל אחד מקבל הודעה אישית: הפתיחה שלו, הסיכום והקישור. בפתיחה אפשר לכתוב {'{n}'} במקום מספר הביקורת; ריק = פתיחה אוטומטית לפי השם.</Info>
       {list.map((x, i) => (
         <div key={i} className="wa-row">
           <label className="f">שם<input value={x.name} maxLength={40} onChange={(e) => set(i, 'name', e.target.value)} /></label>
@@ -706,7 +716,7 @@ function GeminiKey() {
   };
   return (
     <ACard icon="ai" tone="blue" title="בינה מלאכותית (Gemini)" ok={st ? st.configured : undefined} status={!st ? 'טוען…' : st.configured ? 'מוגדר מפתח' : 'עוד לא הוגדר מפתח'}>
-      <p className="sub">תשובות קצרות (1 / 2, "בישוב", "מחוץ לישוב") מסומנות מיד לפי הכללים הקבועים. תשובות בניסוח חופשי ממתינות, ובמסך הביקורת לוחצים "נתח הודעות" — כולן נשלחות ל-Gemini יחד, בקריאה אחת (יציב, ורחוק מהמכסה החינמית). הסיבה נכתבת בהערה בגוף שלישי. נשלח רק טקסט ההודעות — בלי שמות ובלי טלפונים. בלי מפתח — המערכת עובדת לפי הכללים הקבועים בלבד.</p>
+      <Info>תשובות קצרות (1 / 2, "בישוב", "מחוץ לישוב") מסומנות מיד לפי הכללים הקבועים. תשובות בניסוח חופשי ממתינות, ובמסך הביקורת לוחצים "נתח הודעות" — כולן נשלחות ל-Gemini יחד, בקריאה אחת (יציב, ורחוק מהמכסה החינמית). הסיבה נכתבת בהערה בגוף שלישי. נשלח רק טקסט ההודעות — בלי שמות ובלי טלפונים. בלי מפתח — המערכת עובדת לפי הכללים הקבועים בלבד.</Info>
       {!st ? null : (
         <>
           {!st.fromEnv && (
@@ -752,7 +762,7 @@ function InboundSms() {
   return (
     <ACard icon="inbox" tone="green" title="קליטת תשובות (SMS ווואטסאפ)" ok={d ? !!d.window : undefined}
       status={!d ? 'טוען…' : d.window ? `פתוחה עכשיו — עד ${when(d.window.until)}` : 'סגורה עכשיו'}>
-      <p className="sub">לביקורת פנימית בלבד (בביקורת אמת אין קליטת תשובות). הקליטה פתוחה רק כשיש ביקורת פנימית פתוחה, עד <b>24 שעות</b> אחרי ה-SMS האחרון שנשלח בה (התחלה / לא ענו). הודעה שמגיעה מחוץ לחלון הזה לא נשמרת בכלל. תלמיד שכותב שהוא בבית המדרש מסומן <b>נוכח</b>; תלמיד שעונה <b>1</b> או &quot;בישוב&quot; מסומן <b>בישוב</b>; <b>2</b> או &quot;מחוץ לישוב&quot; / &quot;לא בישוב&quot; מסומן <b>חסר</b>. רק מי שעדיין &quot;לא ענה&quot; — מי שכבר סימנת נוכח לא משתנה. תשובה לא ברורה מופיעה במסך הביקורת לאישור בלחיצה.</p>
+      <Info>לביקורת פנימית בלבד (בביקורת אמת אין קליטת תשובות). הקליטה פתוחה רק כשיש ביקורת פנימית פתוחה, עד <b>24 שעות</b> אחרי ה-SMS האחרון שנשלח בה (התחלה / לא ענו). הודעה שמגיעה מחוץ לחלון הזה לא נשמרת בכלל. תלמיד שכותב שהוא בבית המדרש מסומן <b>נוכח</b>; תלמיד שעונה <b>1</b> או &quot;בישוב&quot; מסומן <b>בישוב</b>; <b>2</b> או &quot;מחוץ לישוב&quot; / &quot;לא בישוב&quot; מסומן <b>חסר</b>. רק מי שעדיין &quot;לא ענה&quot; — מי שכבר סימנת נוכח לא משתנה. תשובה לא ברורה מופיעה במסך הביקורת לאישור בלחיצה.</Info>
       {!d ? <p className="sub">טוען…</p> : (
         <>
           <p className="okline"><span className={'dot ' + (d.window ? 'on' : 'off')} aria-hidden="true" /><span>{d.window ? `הקליטה פתוחה עכשיו — עד ${when(d.window.until)}` : 'הקליטה סגורה עכשיו (אין ביקורת פנימית פתוחה עם SMS ב-24 השעות האחרונות)'}</span></p>
@@ -774,7 +784,7 @@ function InboundSms() {
               <li><b>וואטסאפ (לא חובה):</b> באותו מסך — <b>אישור גישה להתראות</b>, ומסמנים את &quot;ביקורת – קליטת SMS&quot;. האפליקציה קוראת רק את ההתראות של וואטסאפ שמופיעות על המסך (שיחות פרטיות, לא קבוצות) — היא לא מתחברת לוואטסאפ ולא נוגעת בחשבון או בחיבור של שירותי המזכירות. אפשר גם <b>אישור גישה לאנשי קשר</b>, כדי לזהות תלמיד ששמור אצלך בשם.</li>
               <li>המסך באפליקציה צריך להראות &quot;✓ מחובר ל&apos;ביקורת&apos;&quot;, &quot;✓ יש הרשאה לקבל SMS&quot; (ו-&quot;✓ קולט גם תשובות בוואטסאפ&quot;). זהו.</li>
             </ol>
-            <p className="sub">האפליקציה שואלת את המערכת לפני כל העברה אם הקליטה פתוחה — מחוץ לחלון של 24 השעות שום הודעה לא יוצאת מהטלפון. היא לא יכולה לקרוא את תיבת ההודעות ולא לשלוח SMS, רק לקבל הודעות חדשות. ההודעות ממשיכות להגיע לטלפון כרגיל.</p>
+            <Info>האפליקציה שואלת את המערכת לפני כל העברה אם הקליטה פתוחה — מחוץ לחלון של 24 השעות שום הודעה לא יוצאת מהטלפון. היא לא יכולה לקרוא את תיבת ההודעות ולא לשלוח SMS, רק לקבל הודעות חדשות. ההודעות ממשיכות להגיע לטלפון כרגיל.</Info>
           </details>
           <h3 className="h3">תשובות אחרונות שנקלטו</h3>
           {!d.recent.length ? <p className="sub">עוד לא נקלטה אף תשובה.</p> : (
@@ -809,7 +819,7 @@ function RoshLink() {
   };
   return (
     <ACard icon="link" tone="blue" title="קישור לראש הישיבה" ok={url === null ? undefined : !!url} status={url === null ? 'טוען…' : url ? 'קישור פעיל — צפייה בלבד' : 'עוד לא נוצר'}>
-      <p className="sub">קישור קבוע לצפייה בלבד בתוצאות הביקורות (בלי סיסמה, ובלי אפשרות לשנות כלום). מי שיש לו את הקישור — רואה.</p>
+      <Info>קישור קבוע לצפייה בלבד בתוצאות הביקורות (בלי סיסמה, ובלי אפשרות לשנות כלום). מי שיש לו את הקישור — רואה.</Info>
       {url === null ? <p className="sub">טוען…</p> : url ? (
         <>
           <input className="search" readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="הקישור לראש הישיבה" dir="ltr" />
@@ -849,7 +859,7 @@ function Passwords({ st, reload }: { st: AdminStatus; reload: () => void }) {
   );
   return (
     <div>
-      <p className="sub">סיסמת כניסה — לכל מי שעושה ביקורות. סיסמת מנהל — נותנת גם גישה להגדרות, SMS ומחיקת ביקורות. שתיהן לפחות 6 תווים.</p>
+      <Info>סיסמת כניסה — לכל מי שעושה ביקורות. סיסמת מנהל — נותנת גם גישה להגדרות, SMS ומחיקת ביקורות. שתיהן לפחות 6 תווים.</Info>
       <Line ok={st.passwords.user}>{st.passwords.user ? 'סיסמת כניסה מוגדרת' : 'סיסמת כניסה עוד לא הוגדרה — אף אחד לא יכול להיכנס עם סיסמה'}</Line>
       <Line ok={st.passwords.admin}>{st.passwords.admin ? 'סיסמת מנהל מוגדרת' : 'סיסמת מנהל עוד לא הוגדרה'}</Line>
       <div className="pw-rows">

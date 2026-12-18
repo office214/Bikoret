@@ -1798,3 +1798,9 @@ nav.tabs button[aria-selected="true"]::after { inset-inline: 34%; height: 3px; b
 /* כמה עוד לא ענו באות — כתום (מצריך טיפול), כמו הכפתור */
 .letter .left-n { color: var(--att-text); background: #FFE7C4; }
 .alpha span.left::after { background: var(--att); opacity: 1; }
+
+/* כפתור i בעיגול – טקסט הסבר מוסתר */
+.info-i { float: inline-end; margin: 0 8px 6px 0; width: 24px; height: 24px; padding: 0; border-radius: 50%; border: 1.5px solid #B9C4D6; background: #fff; color: var(--navy); font: italic 700 13px/1 Georgia, 'Times New Roman', serif; display: inline-grid; place-items: center; cursor: pointer; }
+.info-i.on { background: var(--navy); border-color: var(--navy); color: #fff; }
+.info-txt { clear: both; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; margin: 0 0 10px; }
+.acard-b::after, .card::after { content: ''; display: block; clear: both; }
