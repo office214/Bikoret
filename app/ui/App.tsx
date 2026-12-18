@@ -305,7 +305,17 @@ function Shell({ user }: { user: User }) {
             <h1>{r ? `${typeLabel(r.type)} · ${r.session}` : 'ביקורת נוכחות'}</h1>
             <div className="meta">{r ? [r.date_heb, r.time].filter(Boolean).join(' · ') : user.name}</div>
           </div>
-          <span className={'sync' + (rv.sync.err ? ' err' : '')} role="status" aria-live="polite">{rv.sync.text}</span>
+          {/* בשורת הכותרת: חיפוש, SMS ל"לא ענו" (או חמ"ל), וצג השמירה — כדי שפס האחוזים יקבל את כל הרוחב */}
+          {tab === 'review' && r && <>
+            <button type="button" className={'icon-btn search-tg' + (searchOpen || query ? ' on' : '')} aria-label="חיפוש תלמיד" aria-pressed={searchOpen || !!query}
+              onClick={() => { if (searchOpen || query) { setQuery(''); setSearchOpen(false); } else setSearchOpen(true); }}>
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
+            </button>
+            {!isReal(r) && <NoAnswerButton rv={rv} count={toNoAnswer(rv)} />}
+            {/* נפתח בלשונית נפרדת — הביקורת נשארת פתוחה כאן ולא יוצאים ממנה בטעות */}
+            {isReal(r) && <a className="btn hamal-go" href="/hamal" target="_blank" rel="noopener" aria-label='פתיחת החמ"ל בלשונית חדשה'>חמ״ל<span aria-hidden="true">↗</span></a>}
+          </>}
+          <SyncMark text={rv.sync.text} err={rv.sync.err} />
         </div>
         {tab === 'review' && r && (
           <div className="tools">
@@ -319,15 +329,7 @@ function Shell({ user }: { user: User }) {
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } if (e.key === 'Escape') { setQuery(''); setSearchOpen(false); } }} />
                   <button type="button" className="icon-btn search-x" aria-label="סגירת החיפוש" onMouseDown={(e) => e.preventDefault()} onClick={() => { setQuery(''); setSearchOpen(false); }}>✕</button>
                 </>
-                : <>
-                  <AttendanceTrack reviewId={r.id} present={counts['נוכח'] + counts['בישוב']} total={counts.all} loaded={rv.loaded} />
-                  <button type="button" className="icon-btn search-tg" aria-label="חיפוש תלמיד" onClick={() => setSearchOpen(true)}>
-                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m20 20-4.2-4.2" /></svg>
-                  </button>
-                </>}
-              {!isReal(r) && <NoAnswerButton rv={rv} count={toNoAnswer(rv)} />}
-              {/* נפתח בלשונית נפרדת — הביקורת נשארת פתוחה כאן ולא יוצאים ממנה בטעות */}
-              {isReal(r) && <a className="btn hamal-go" href="/hamal" target="_blank" rel="noopener" aria-label='פתיחת החמ"ל בלשונית חדשה'>חמ״ל<span aria-hidden="true">↗</span></a>}
+                : <AttendanceTrack reviewId={r.id} present={counts['נוכח'] + counts['בישוב']} total={counts.all} loaded={rv.loaded} />}
             </div>
           </div>
         )}
@@ -556,10 +558,9 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
     } catch (e) { toast(errMsg(e)); rv.reload(); }
   };
 
-  if (!visible.length) return <div className="empty">אין תלמידים שמתאימים לסינון.</div>;
-
-  // פס האותיות לפי הרשימה המלאה — לא נעלם כשמסננים
+  // פס האותיות לפי הרשימה המלאה — לא נעלם כשמסננים. גם כשאין תוצאות נשארים באותו פריסה, כדי שכפתורי הסינון לא יזוזו
   const alphaOn = new Set([...rv.entries.values()].map((e) => (e.last_name || e.first_name).charAt(0))).size >= 4;
+  if (!visible.length) return <div className={'list-wrap' + (alphaOn ? ' has-alpha' : '')}><div className="empty">אין תלמידים שמתאימים לסינון.</div></div>;
   const groups: [string, Entry[]][] = [];
   for (const e of visible) {
     const l = (e.last_name || e.first_name).charAt(0);
@@ -791,13 +792,30 @@ function memoRow<T extends { e: Entry; cols?: readonly Status[]; call?: HamalCal
   return memo(C, (a, b) => a.e === b.e && a.leaving === b.leaving && a.entering === b.entering && a.incoming === b.incoming && a.cols === b.cols && a.call === b.call && a.sms === b.sms);
 }
 
+/** צג השמירה: ענן עם ✓ (נשמר / מעודכן), עם נקודות (שומר…), או עם ✕ אדום (לא נשמר / אין חיבור) */
+function SyncMark({ text, err }: { text: string; err?: boolean }) {
+  const st = err ? 'err' : /…$/.test(text) ? 'busy' : 'ok';
+  return (
+    <span className={'sync-mark ' + st} role="status" aria-live="polite" title={text}>
+      <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.1 4.75 4.75 0 0 0 7 18.5Z" />
+        {st === 'ok' && <path d="m9.2 13.6 2.1 2.1 3.9-4.1" strokeWidth="2" />}
+        {st === 'busy' && <g className="sm-dots" fill="currentColor" stroke="none"><circle cx="9" cy="14" r="1.1" /><circle cx="12" cy="14" r="1.1" /><circle cx="15" cy="14" r="1.1" /></g>}
+        {st === 'err' && <path d="m10 11.8 4 4m0-4-4 4" strokeWidth="2" />}
+      </svg>
+      <span className="sr-only">{text}</span>
+      {err && <span className="sm-err">{text}</span>}
+    </span>
+  );
+}
+
 function NoAnswerButton({ rv, count }: { rv: ReviewState; count: number }) {
   const sms = useSms(rv);
   return (<>
     <ScheduledChip rv={rv} />
     <AsyncButton className="btn sendb na-send" busyText="שולח…" disabled={!count} onClick={() => sms('noanswer', count)}
       aria-label={`שליחת SMS ל-${count} תלמידים שלא ענו`}>
-      <SmsGlyph size={17} /> לא ענו <b>{count}</b>
+      <SmsGlyph size={16} /><b>{count}</b>
     </AsyncButton>
   </>);
 }

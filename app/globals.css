@@ -1736,8 +1736,8 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
 .acard + .acard { margin-top: 0; }
 
 /* =====================================================================
-   עיצוב 2026: כחול כהה וזהב. כל הכפתורים בצבע אחד, ורק "לא ענה" (ובביקורת אמת "חסר" שעוד לא נמצא) בולט — זהב = מצריך טיפול.
-   צבעי הסטטוסים אחידים בכל האפליקציה: נוכח ירוק · בישוב כחול · חסר אדום · לא ענה זהב · נרשם סגול.
+   עיצוב 2026: כחול כהה וזהב. כל הכפתורים בצבע אחד, ורק "לא ענה" (ובביקורת אמת "חסר" שעוד לא נמצא) בולט — אדום = מצריך טיפול.
+   צבעי הסטטוסים אחידים בכל האפליקציה: נוכח ירוק · בישוב כחול · חסר אדום · לא ענה זהב (בתוצאות) · נרשם סגול.
    ===================================================================== */
 :root {
   --navy: #16294A; --navy-2: #1F3A66; --gold: #C9A227; --gold-soft: #F6EED3;
@@ -1745,8 +1745,8 @@ button.tsel { border: 0; font: inherit; font-weight: 800; color: var(--accent); 
   --accent: #16294A; --line-strong: #16294A; --on-accent: #fff;
   --sel-bg: #E8EDF6; --sel-line: #16294A; --sel-text: #16294A;
   --head: #16294A; --head-2: #1D3560; --head-line: #16294A; --tab-on: transparent;
-  --att: #CFA21C; --att-bg: #FBF6E6; --att-text: #7A5C00;
-  --na-bg: #FAF0CF; --na-line: #CFA21C; --na-text: #7A5C00;
+  --att: #D93025; --att-bg: #FDF1EF; --att-text: #A61B1B;
+  --na-bg: #FCE3E0; --na-line: #D93025; --na-text: #A61B1B;
 }
 /* הפס העליון: כחול כהה, טקסט לבן */
 header.top { background: var(--navy); border-bottom: 0; color: #fff; }
@@ -1810,7 +1810,7 @@ nav.tabs button[aria-selected="true"]::after { inset-inline: 34%; height: 3px; b
 /* הנקודה בשוליים — לא דוחפת את השם לשורה שנייה */
 .stu > .st-dot { position: absolute; inset-inline-start: 5px; top: 50%; width: 7px; height: 7px; margin: -3.5px 0 0; }
 /* כמה עוד לא ענו באות — כתום (מצריך טיפול), כמו הכפתור */
-.letter .left-n { color: var(--att-text); background: #F6E7B4; }
+.letter .left-n { color: var(--att-text); background: #FAD9D5; }
 .alpha span.left::after { background: var(--att); opacity: 1; }
 
 /* כפתור i בעיגול – טקסט הסבר מוסתר */
@@ -1822,3 +1822,26 @@ nav.tabs button[aria-selected="true"]::after { inset-inline: 34%; height: 3px; b
 /* כותרות כחולות (חמ"ל, ראש הישיבה): טקסט בהיר */
 .hamal-top h1, .rosh-top h1 { color: #fff; }
 .hamal-top .hamal-sub, .rosh-top .rosh-sub { color: #B4C1D6; }
+
+/* שורת הכותרת: חיפוש · SMS ל"לא ענו" / חמ"ל · צג שמירה */
+header.top .bar { align-items: center; gap: 8px; }
+header.top .bar .icon-btn { width: 34px; height: 34px; }
+.icon-btn.on { background: #fff; color: var(--navy); border-color: #fff; }
+header.top .bar .btn.sendb.na-send { flex: none; height: 34px; padding: 0 11px 0 12px; gap: 6px; border-radius: 999px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .45); box-shadow: none; color: #fff; }
+header.top .bar .btn.sendb.na-send svg { color: #D9CCFF; }
+header.top .bar .btn.sendb.na-send b { font-weight: 800; color: #fff; font-variant-numeric: tabular-nums; }
+header.top .bar .btn.sendb.na-send:disabled { opacity: .45; }
+header.top .bar .hamal-go { height: 34px; background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .45); box-shadow: none; color: #fff; border-radius: 999px; }
+header.top .bar .sched-chip { flex: none; }
+.sync-mark { flex: none; display: inline-flex; align-items: center; gap: 4px; color: #9FB0CB; }
+.sync-mark.ok { color: #8FD3A8; }
+.sync-mark.err { color: #FF8F87; }
+.sync-mark .sm-err { font-size: 11px; font-weight: 700; max-width: 90px; line-height: 1.2; }
+.sync-mark .sm-dots circle { animation: sm-blink 1s infinite ease-in-out; }
+.sync-mark .sm-dots circle:nth-child(2) { animation-delay: .15s; } .sync-mark .sm-dots circle:nth-child(3) { animation-delay: .3s; }
+@keyframes sm-blink { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sync-mark .sm-dots circle { animation: none; } }
+.tools .row2 { margin-top: 2px; }
+.tools .row2 .att { height: 34px; }
+header.top .bar .hamal-go { padding: 0 10px; gap: 2px; font-size: 14px; }
+header.top .bar .grow { min-width: 0; }
