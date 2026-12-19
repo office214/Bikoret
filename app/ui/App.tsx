@@ -9,7 +9,8 @@ import { useSms, ScheduledChip, toNoAnswer } from './useSms';
 import { typeLabel } from './kit';
 import { LockGate } from './lock';
 import { useSoftOverscroll } from './overscroll';
-import { BridgeWarn, RepliesBar, RepliesButton, RepliesJump, RepliesSheet, SendDot, SmsGlyph, useReplies } from './replies';
+import { BridgeWarn, RepliesBar, RepliesSheet, SendDot, SmsGlyph, useReplies } from './replies';
+import { MicGlyph, useVoice, useVoiceItems, VoiceCards, VoicePanel } from './voice';
 import { RequestsBar } from './requests';
 import { AlphaIndex, AttendanceTrack } from './track';
 
@@ -256,6 +257,11 @@ function Shell({ user }: { user: User }) {
   const rp = useReplies(rv.review && !isReal(rv.review) ? rv.review.id : undefined);
   const newVersion = useUpdate(rv.unsaved);
   const [repOpen, setRepOpen] = useState<{ focus?: string } | null>(null);
+  const vi = useVoiceItems(rv.review?.id);
+  const voice = useVoice({ reviewId: rv.review?.id, entries: rv.entries, real: isReal(rv.review), mark: rv.mark, vi });
+  const toCheck = rp.waiting.length + vi.items.length;
+  const stopVoice = voice.stop;
+  useEffect(() => { if (tab !== 'review' || !rv.review) stopVoice(); }, [tab, rv.review, stopVoice]);
   const openReplies = useCallback((focus?: string) => { setRepOpen({ focus }); try { if (!history.state?.rep) history.pushState({ rep: 1 }, ''); } catch {} }, []);
   const closeReplies = useCallback(() => { if (history.state?.rep) history.back(); else setRepOpen(null); }, []);
   useEffect(() => {
@@ -364,11 +370,36 @@ function Shell({ user }: { user: User }) {
         {tab === 'review' && rv.loaded && <RequestsBar showApproved={!rv.review} focus={focusReq} />}
         {tab === 'review' && rv.loaded && !rv.review && <Home rv={rv} />}
         {tab === 'review' && <ReviewList rv={rv} filter={shown} query={query} smsWait={rp.waitIds} onSms={openReplies} />}
-        {tab === 'review' && rv.review && <RepliesButton rp={rp} onOpen={() => openReplies()} />}
         {tab === 'review' && rv.review && !isReal(rv.review) && <BridgeWarn rp={rp} />}
-        {tab === 'review' && rv.review && <RepliesBar rp={rp} statusOf={(id) => rv.entries.get(id)?.status} />}
-        {tab === 'review' && rv.review && <RepliesJump rp={rp} />}
-        {repOpen && rv.review && <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies} />}
+        {/* כפתורים צפים: "לבדיקה" (תשובות SMS / וואטסאפ ושמות מהמיקרופון) ומעליו — לא מתחת — המיקרופון */}
+        {tab === 'review' && rv.review && !voice.on && (
+          <div className="fabs">
+            {(toCheck > 0 || rp.applied.length > 0 || rp.kept.length > 0 || voice.log.length > 0) && (
+              <button type="button" className={'fab fab-check' + (toCheck ? ' has' : '')} onClick={() => openReplies()}
+                aria-label={toCheck ? `${toCheck} לבדיקה — פתיחה` : 'תשובות שנקלטו ותמלול'}>
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M22 12h-6l-2 3h-4l-2-3H2" /><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z" /></svg>
+                {toCheck > 0 && <span className="fab-n">{toCheck}</span>}
+              </button>
+            )}
+            <button type="button" className="fab fab-mic" onClick={voice.toggle} aria-label="סימון נוכחים בקול">
+              <MicGlyph size={26} />
+            </button>
+          </div>
+        )}
+        {tab === 'review' && rv.review && voice.on && <VoicePanel v={voice} />}
+        {repOpen && rv.review && (
+          <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies}
+            extraCount={vi.items.length} extra={<VoiceCards vi={vi} entries={rv.entries} mark={rv.mark} />}
+            after={(rp.applied.length || rp.kept.length || voice.log.length) ? <>
+              <RepliesBar rp={rp} statusOf={(id) => rv.entries.get(id)?.status} />
+              {voice.log.length > 0 && (
+                <details className="reply done vlog">
+                  <summary className="reply-sum"><span className="sdot mic" aria-hidden="true"><MicGlyph size={13} /></span><b className="rs-title">תמלול המיקרופון</b><span className="rs-n">{voice.log.length} משפטים</span></summary>
+                  <VoicePanel v={voice} full />
+                </details>
+              )}
+            </> : null} />
+        )}
         {tab === 'history' && <Results admin={user.admin} />}
         {tab === 'admin' && <AdminView user={user} rv={rv} counts={counts} goReview={() => go('review')} />}
       </main>

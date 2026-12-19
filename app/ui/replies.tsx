@@ -222,7 +222,10 @@ export function RepliesJump({ rp }: { rp: RepliesState }) {
 }
 
 /** החלונית: כל הכרטיסיות אחת אחרי השנייה; כרטיסייה שטופלה נעלמת, וכשנגמרות — החלונית נסגרת */
-export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; cols: readonly string[]; focus?: string; onClose: () => void }) {
+export function RepliesSheet({ rp, cols, focus, onClose, extra, extraCount = 0, after }: {
+  rp: RepliesState; cols: readonly string[]; focus?: string; onClose: () => void;
+  extra?: React.ReactNode; extraCount?: number; after?: React.ReactNode;   // כרטיסיות מהמיקרופון; ומתחת — "סומנו לבד" והתמלול
+}) {
   const { waiting, resolve } = rp;
   // כמו בשורת התלמיד: הריבוע שנבחר נצבע מיד, ואחרי רגע הכרטיסייה מחליקה הצידה ונסגרת
   const [picked, setPicked] = useState<Record<number, string | null>>({});
@@ -245,8 +248,10 @@ export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; c
   // אותם כפתורים, באותו סדר ובאותה צורה כמו בשורת התלמיד ("לא ענה" — זה בדיוק המצב שממנו יוצאים)
   const opts = cols.filter((s) => s !== 'לא ענה');
   const real = !cols.includes('לא ענה');
-  const [seen] = useState(() => waiting.length);
-  useEffect(() => { if (seen && !waiting.length) onClose(); }, [waiting.length, seen, onClose]);
+  // כשכל הכרטיסיות טופלו — החלונית נסגרת (אם אין בה עוד מה לראות)
+  const total = waiting.length + extraCount;
+  const [seen] = useState(() => total);
+  useEffect(() => { if (seen && !total && !after) onClose(); }, [total, seen, after, onClose]);
   useEffect(() => {
     if (!focus) return;
     requestAnimationFrame(() => document.querySelector(`.rep-sheet [data-sid="${CSS.escape(focus)}"]`)?.scrollIntoView({ block: 'center' }));
@@ -258,9 +263,9 @@ export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; c
   }, []);
   return (
     <div className="rep-bg" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <section className="rep-sheet" role="dialog" aria-modal="true" aria-label="תשובות ממתינות לאישור">
+      <section className="rep-sheet" role="dialog" aria-modal="true" aria-label="לבדיקה">
         <header className="rep-h">
-          <h2>{waiting.length} ממתינות לאישור</h2>
+          <h2>{total ? `${total} לבדיקה` : 'אין מה לבדוק'}</h2>
           <AnalyzeButton rp={rp} />
           <button className="ibtn" onClick={onClose} aria-label="סגירה">✕</button>
         </header>
@@ -292,6 +297,9 @@ export function RepliesSheet({ rp, cols, focus, onClose }: { rp: RepliesState; c
               </div>
             </div>
           ))}
+          {extra}
+          {!total && <p className="rep-none">כל ההודעות והשמות טופלו ✓</p>}
+          {after}
         </div>
       </section>
     </div>
