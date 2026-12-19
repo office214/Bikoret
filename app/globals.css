@@ -2049,3 +2049,14 @@ body:has(.vlive) .vpops { bottom: calc(64px + env(safe-area-inset-bottom) + 100p
 .sched-box .sched input[type="time"] { height: 46px; min-width: 130px; font-size: 1.25em; font-weight: 700; text-align: center; }
 .sched-plus { border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .9em; font-weight: 600; cursor: pointer; }
 .sched-ok { width: 100%; height: 44px; justify-content: center; margin-top: 10px; }
+
+/* "התעלם" — לא עוד אפשרות סימון: בלי מסגרת מלאה, אפור, עם ✕, ומופרד משאר הכפתורים */
+.btn.rep-skip, .rep-a .rep-skip { height: 34px; padding: 0 12px; border-radius: 999px; background: transparent; box-shadow: none;
+  border: 1.5px dashed color-mix(in srgb, var(--muted) 45%, transparent); color: var(--muted); font-size: .85em; font-weight: 600; gap: 5px; }
+.btn.rep-skip::before { content: '✕'; font-size: .85em; opacity: .8; }
+.btn.rep-skip:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.voice-a { align-items: center; }
+.voice-a .rep-skip { margin-inline-start: auto; position: relative; }
+.voice-a .rep-skip::after { content: ''; position: absolute; inset-inline-end: calc(100% + 6px); top: 6px; bottom: 6px; width: 1px; background: var(--line); }
+.rep-a .rep-skip { position: relative; margin-inline-end: 10px; }
+.rep-a .rep-skip::after { content: ''; position: absolute; inset-inline-start: calc(100% + 8px); top: 6px; bottom: 6px; width: 1px; background: var(--line); }
