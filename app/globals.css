@@ -2092,3 +2092,6 @@ body:has(.list-wrap.has-alpha) .stu.fbar { margin-inline-end: 0; margin-inline-s
 .alpha.r span::after, .alpha.r span.left::after, .alpha.r span.done::after { content: none; }
 .alpha.r span { color: var(--muted); }
 @media (min-width: 720px) { .alpha.r { inset-inline-start: max(3px, calc((100vw - 660px) / 2 - 5px)); } }
+/* כפתור "לבדיקה" בולט יותר על הרקע הבהיר: מסגרת כחולה-כהה עדינה וצל חזק יותר; כשיש מה לבדוק — מסגרת סגולה */
+.fab-check { box-shadow: 0 6px 18px -4px rgb(22 41 74 / .55), 0 1px 3px rgb(22 41 74 / .25), inset 0 0 0 1.5px color-mix(in srgb, var(--navy) 45%, transparent); }
+.fab-check.has { box-shadow: 0 6px 18px -4px rgb(111 75 216 / .55), 0 1px 3px rgb(22 41 74 / .25), inset 0 0 0 2px #6F4BD8; }
