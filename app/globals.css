@@ -2043,11 +2043,9 @@ button.vp-chip { border: 0; cursor: pointer; font: inherit; font-size: .78em; fo
 body:has(.vlive) .vpops { bottom: calc(64px + env(safe-area-inset-bottom) + 100px); }
 @media (prefers-reduced-motion: reduce) { .vlive.open, .vlive.closing, .vl-n, .vl-dots i, .fab-mic.proc svg, .fab-mic.done { animation: none; } }
 
-/* תזמון "לא ענו": העיקר = שעה + אישור */
-.sched-lbl { display: block; font-weight: 700; margin-top: 6px; }
-.sched-box .sched { margin-top: 8px; gap: 10px; }
-.sched-box .sched input[type="time"] { height: 56px; min-width: 150px; font-size: 1.7em; font-weight: 700; text-align: center; border: 2px solid var(--accent); background: var(--surface); }
+/* תזמון "לא ענו": משני ל"שליחה עכשיו" — שעה, ואז כפתור שאומר בדיוק מה יקרה */
+.sched-lbl { display: block; font-weight: 700; margin-top: 8px; font-size: .95em; }
+.sched-box .sched { margin-top: 6px; gap: 10px; }
+.sched-box .sched input[type="time"] { height: 46px; min-width: 130px; font-size: 1.25em; font-weight: 700; text-align: center; }
 .sched-plus { border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .9em; font-weight: 600; cursor: pointer; }
-.sched-ok { margin-top: 14px; }
-.send-now { width: 100%; height: 44px; justify-content: center; }
-.send-now.busy .sdot { animation: sd-breathe .9s ease-in-out infinite; }
+.sched-ok { width: 100%; height: 44px; justify-content: center; margin-top: 10px; }
