@@ -45,6 +45,12 @@ export const NO_ANSWER: Status = 'לא ענה';
 export const TYPES = ['פנימית', 'חיצונית 00', 'חיצונית 02'];
 export const typeLabel = (t: string) => t.replace(/^חיצונית/, 'ביקורת אמת').replace(/^פנימית$/, 'ביקורת פנימית');
 
+/** סטטוס בתוך pill צבעוני (כמו בתוצאות): אותיות לבנות על צבע הסטטוס */
+export function StatusTag({ s }: { s: string }) {
+  const c = s === 'בישוב' ? 'b' : s === 'חסר' ? 'c' : s === 'נרשם' ? 'n' : s === 'לא ענה' ? 'l' : 'p';
+  return <span className={'st-tag ct-' + c}>{s}</span>;
+}
+
 export function Warn({ show = true }: { show?: boolean }) {
   return show ? <span className="warn-ic" aria-hidden="true">⚠ </span> : null;
 }

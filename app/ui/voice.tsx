@@ -7,7 +7,7 @@
  *  - התאמה לא ברורה (כמה מתאימים / לא בטוח) או תלמיד שכבר סומן אחרת → כרטיסייה "לבדיקה" בחלונית.
  */
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { api, columnOf, errMsg, NO_ANSWER, useUi, type Status } from './kit';
+import { api, columnOf, errMsg, NO_ANSWER, StatusTag, useUi, type Status } from './kit';
 import type { Entry } from './App';
 
 /* ---------- התאמת שמות ---------- */
@@ -628,14 +628,14 @@ export function VoiceCards({ vd, entries, mark }: { vd: VoiceData; entries: Map<
               <span className="reply-at">{it.by ? `${who(it.by)} · ` : ''}{hhmm(it.at)}</span>
             </p>
             <p className="reply-text">
-              {it.why === 'marked' && one ? <>{one.last_name} {one.first_name} מסומן כרגע <b>{one.status}</b>. לסמן נוכח?</>
+              {it.why === 'marked' && one ? <>{one.last_name} {one.first_name} מסומן כרגע <StatusTag s={one.status} />. לסמן נוכח?</>
                 : it.why === 'amb' ? 'כמה תלמידים מתאימים — מי מהם?' : 'לא בטוח שזיהיתי נכון — התכוונת ל:'}
             </p>
             <div className="voice-a">
               {cands.map((e) => (
                 <button key={e.id} type="button" className="btn voice-pick" onClick={() => { mark(e.id, 'נוכח'); vd.done(it.id); }}>
                   {it.why === 'marked' ? 'סמן נוכח' : `${e.last_name} ${e.first_name}`}
-                  {it.why !== 'marked' && e.status !== NO_ANSWER && !(e.status === 'חסר' && !e.note) ? <small> · {e.status}</small> : null}
+                  {it.why !== 'marked' && e.status !== NO_ANSWER && !(e.status === 'חסר' && !e.note) ? <StatusTag s={e.status} /> : null}
                 </button>
               ))}
               <button type="button" className="btn ghost rep-skip" onClick={() => vd.done(it.id)}>התעלם</button>

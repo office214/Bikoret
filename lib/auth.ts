@@ -21,14 +21,17 @@ export type User = { email: string; name: string; admin: boolean; google?: boole
  * שם מלא למי שנכנס עם Google (בכניסה עם סיסמה — השם שהוזן בכניסה).
  * נשאל פעם אחת באפליקציה ונשמר; מופיע בתמלול ההקלטות ובחמ"ל.
  */
-const KNOWN_NAMES: Record<string, string> = { ygvoha: 'חזקיהו דויטש' };
+/** שמות קבועים (גוברים על שם שהוזן): החשבון של המזכירות מופיע בשם התפקיד */
+const KNOWN_NAMES: Record<string, string> = { ygvoha: 'מזכיר ישב"ג' };
 const nameCache = new Map<string, string>();
 async function googleName(email: string): Promise<string> {
   const key = email.toLowerCase();
   if (nameCache.has(key)) return nameCache.get(key)!;
+  const known = KNOWN_NAMES[key.split('@')[0]];
+  if (known) { nameCache.set(key, known); return known; }
   const sql = await db();
   const [r] = await sql`select name from user_names where email = ${key}`;
-  const n = r ? String(r.name) : KNOWN_NAMES[key.split('@')[0]] || '';
+  const n = r ? String(r.name) : '';
   if (n) nameCache.set(key, n);
   return n;
 }

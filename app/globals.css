@@ -2065,3 +2065,12 @@ body:has(.vlive) .vpops { bottom: calc(64px + env(safe-area-inset-bottom) + 100p
 .voice-a .rep-skip::after { content: ''; position: absolute; inset-inline-end: calc(100% + 6px); top: 6px; bottom: 6px; width: 1px; background: var(--line); }
 .rep-a .rep-skip { position: relative; margin-inline-end: 10px; }
 .rep-a .rep-skip::after { content: ''; position: absolute; inset-inline-start: calc(100% + 8px); top: 6px; bottom: 6px; width: 1px; background: var(--line); }
+
+/* "לבדיקה": כל כרטיסייה נפרדת בבירור — רקע לבן, פס צבע בצד (סגול = הודעה, כחול כהה = הקלטה), כותרת מופרדת בקו */
+.rep-cards { gap: 14px; }
+.rep-cards .reply.wait { background: var(--surface); border: 1.5px solid #D5CAF3; border-inline-start: 6px solid #6F4BD8; border-radius: 16px;
+  box-shadow: 0 8px 18px -12px rgb(22 41 74 / .45); padding: 12px 14px; }
+.rep-cards .reply.wait.voice-card { border-color: #C9D3E0; border-inline-start-color: var(--navy); }
+.rep-cards .reply.wait .reply-t { padding-bottom: 8px; margin-bottom: 2px; border-bottom: 1px solid var(--line); }
+.rep-cards .reply.focus { box-shadow: 0 0 0 2px #6F4BD8, 0 8px 18px -12px rgb(22 41 74 / .45); }
+.voice-pick .st-tag, .reply-text .st-tag { margin-inline-start: 6px; vertical-align: 1px; }

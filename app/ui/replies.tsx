@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, errMsg, useUi } from './kit';
+import { api, errMsg, StatusTag, useUi } from './kit';
 
 /*
  * תשובות SMS שהגיעו בביקורת הפתוחה (דרך אפליקציית ההעברה בטלפון של המזכירות).
@@ -280,7 +280,7 @@ export function RepliesSheet({ rp, cols, focus, onClose, extra, extraCount = 0, 
               </p>
               <p className="reply-text">&quot;{r.text || '(הודעה ריקה)'}&quot;</p>
               {r.result === 'unclear' && r.parsed && r.prev_status && r.parsed !== r.prev_status && (
-                <p className="reply-conf">זוהה: <b>{r.parsed}</b>{r.note ? ` · ${r.note}` : ''} — אבל כרגע מסומן ידנית <b>{r.prev_status}</b>. לאשר?</p>
+                <p className="reply-conf">זוהה: <b>{r.parsed}</b>{r.note ? ` · ${r.note}` : ''} — אבל כרגע מסומן ידנית <StatusTag s={r.prev_status} />. לאשר?</p>
               )}
               {r.ai_wait && <p className="reply-ai"><span className="reply-ai-dot" aria-hidden="true" />ממתינה לניתוח — &quot;נתח הודעות&quot; או סימון ידני</p>}
               <div className="reply-a rep-a">

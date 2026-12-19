@@ -96,18 +96,41 @@ export async function voiceDone(reviewId: number, itemId: number) {
 export async function voiceAiReady() {
   return { ready: !!(await geminiKey().catch(() => '')) };
 }
+/** השוואת שמות בעברית: בלי ניקוד, אותיות סופיות רגילות, ומרחק עריכה קטן */
+const FIN: Record<string, string> = { 'ך': 'כ', 'ם': 'מ', 'ן': 'נ', 'ף': 'פ', 'ץ': 'צ' };
+const heb = (s: string) => s.replace(/[\u0591-\u05C7]/g, '').replace(/[ךםןףץ]/g, (c) => FIN[c]).replace(/[^\u05D0-\u05EA ]/g, ' ').replace(/\s+/g, ' ').trim();
+function close(a: string, b: string) {
+  if (a === b) return true;
+  if (Math.min(a.length, b.length) < 3) return false;
+  const d: number[] = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = d[0]; d[0] = i;
+    for (let j = 1; j <= b.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1)); prev = t; }
+  }
+  return d[b.length] <= (Math.max(a.length, b.length) >= 5 ? 1 : 0) || (b.length >= 3 && a.startsWith(b.slice(0, 3)) && Math.abs(a.length - b.length) <= 2);
+}
+
 export async function voiceAi(reviewId: number, audio: string, mime: string) {
   const { sql } = await openReview(reviewId);
   if (!audio) throw new HttpError(400, 'אין הקלטה');
   if (audio.length > 3_500_000) throw new HttpError(413, 'הקטע ארוך מדי');
   const rows = await sql<{ id: string; last_name: string; first_name: string }[]>`
     select student_id as id, last_name, first_name from entries where review_id = ${reviewId} order by last_name, first_name`;
-  const out = await voiceNames(audio, mime, rows.map((r) => `${r.last_name} ${r.first_name}`));
+  // שם משפחה שיש לכמה תלמידים — מסומן ב-* כדי שה-AI יקשיב לשם הפרטי
+  const fam = new Map<string, number>();
+  for (const r of rows) fam.set(r.last_name.trim(), (fam.get(r.last_name.trim()) || 0) + 1);
+  const out = await voiceNames(audio, mime, rows.map((r) => `${r.last_name} ${r.first_name}${(fam.get(r.last_name.trim()) || 0) > 1 ? ' *' : ''}`));
   if (!out) return { ai: false as const };
   const hits = out.names.map((x) => {
-    const ids = [...new Set(x.i.map((n) => rows[n - 1].id))];
+    let ids = [...new Set(x.i.map((n) => rows[n - 1]?.id).filter((id): id is string => !!id))];
+    // כמה אפשרויות, אבל נאמר גם שם פרטי שמתאים רק לאחד מהם — הוא
+    if (ids.length > 1) {
+      const words = heb(x.heard).split(' ').filter(Boolean);
+      const fits = ids.filter((id) => { const r = rows.find((y) => y.id === id)!; const f = heb(r.first_name); return !!f && words.some((w) => close(w, f)); });
+      if (fits.length === 1) ids = fits;
+    }
     return { kind: ids.length > 1 ? 'amb' : x.sure ? 'ok' : 'low', ids, heard: x.heard, score: 1, off: !x.present };
-  });
+  }).filter((h) => h.ids.length);
   return { ai: true as const, text: out.text, hits };
 }
 
