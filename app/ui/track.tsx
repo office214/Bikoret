@@ -64,6 +64,27 @@ export function AlphaIndex({ letters, left, keep }: { letters: string[]; left: M
   // ורכיב fixed שנמצא בתוכו היה נמדד לפי <main> במקום לפי המסך — והאותיות היו מתפזרות
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
+  // הפס יורד עד ממש מעל הכפתורים הצפים (נמדד, לא מספר קבוע): כל המקום הפנוי מנוצל לאותיות
+  useEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    let raf = 0;
+    const fit = () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const fabs = document.querySelector<HTMLElement>('.fabs');
+        if (!fabs || !fabs.offsetParent) { el.style.removeProperty('--alpha-bottom'); return; }
+        el.style.setProperty('--alpha-bottom', `${Math.max(0, Math.round(window.innerHeight - fabs.getBoundingClientRect().top + 8))}px`);
+      });
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(document.body);
+    const mo = new MutationObserver(fit);       // הכפתור "לבדיקה" מופיע / נעלם
+    mo.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', fit);
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); mo.disconnect(); window.removeEventListener('resize', fit); };
+  }, [mounted, letters.length]);
   // keep: הרשימה המלאה ארוכה — הפס נשאר גם כשהסינון משאיר מעט אותיות (שלא ייעלם וייראה כמו תקלה)
   if ((!keep && letters.length < 4) || !letters.length || !mounted) return null;
   return createPortal(
