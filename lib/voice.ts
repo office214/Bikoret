@@ -19,7 +19,7 @@ async function openReview(reviewId: number) {
 
 export async function voiceData(reviewId: number) {
   const sql = await db();
-  const log = await sql`select id, by_name, sess, at, text, names from voice_log where review_id = ${reviewId} order by sess, at, id limit 1000`;
+  const log = await sql`select id, by_name, sess, at, text, names from voice_log where review_id = ${reviewId} order by sess, by_email, at, id limit 1000`;
   const items = await sql`select id, at, heard, ids, why, by_name from voice_items where review_id = ${reviewId} and not done order by at, id`;
   return {
     log: log.map((l) => ({ id: l.id, by: l.by_name, s: Number(l.sess), at: new Date(l.at).getTime(), text: l.text, names: l.names })),
@@ -27,9 +27,13 @@ export async function voiceData(reviewId: number) {
   };
 }
 
+export const VOICE_BY = 'הקלטה';
+
 /** "נוכח" רק אם עדיין בסטטוס ההתחלתי: פנימית — "לא ענה"; אמת — "חסר" בלי הערה */
-export async function voiceMark(reviewId: number, studentId: string, user: string) {
+export async function voiceMark(reviewId: number, studentId: string, email: string) {
   const { sql, real } = await openReview(reviewId);
+  // מסומן כ"הקלטה" — כדי שהשורה תהבהב עם המשולש אצל כולם, כמו סימון מ-SMS
+  const user = `${VOICE_BY} (${email})`;
   const rows = real
     ? await sql`update entries set status = 'נוכח', note = '', updated_at = clock_timestamp(), updated_by = ${user}
         where review_id = ${reviewId} and student_id = ${studentId} and status = 'חסר' and coalesce(note, '') = '' returning status`

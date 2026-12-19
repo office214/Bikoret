@@ -6,7 +6,7 @@
  *  - התאמה ברורה לתלמיד שעוד בסטטוס ההתחלתי → מסומן "נוכח" מיד (עם ביטול).
  *  - התאמה לא ברורה (כמה מתאימים / לא בטוח) או תלמיד שכבר סומן אחרת → כרטיסייה "לבדיקה" בחלונית.
  */
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, columnOf, errMsg, NO_ANSWER, useUi, type Status } from './kit';
 import type { Entry } from './App';
 
@@ -324,6 +324,8 @@ export function VoicePanel({ v, me, full }: { v: ReturnType<typeof useVoice>; me
   const mine = v.log.filter((l) => !l.by || l.by === me);
   const marked = (full ? v.log : mine).reduce((n, l) => n + l.names.filter((x) => x.r === 'ok').length, 0);
   const key = (l: LogLine) => `${l.s}|${l.by || me}`;
+  // כל הקלטה ברצף אחד — גם כששני מבצעים התחילו להקליט באותו רגע
+  const lines = useMemo(() => [...v.log].sort((a, b) => a.s - b.s || key(a).localeCompare(key(b)) || a.at - b.at), [v.log]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <section className={'vpanel' + (full ? ' full' : '')} aria-label="תמלול">
       {!full && (
@@ -335,8 +337,8 @@ export function VoicePanel({ v, me, full }: { v: ReturnType<typeof useVoice>; me
         </header>
       )}
       <div className="vp-lines" ref={box} aria-live="polite">
-        {v.log.map((l, i) => (<Fragment key={l.id}>
-          {(i === 0 || key(l) !== key(v.log[i - 1])) && (
+        {lines.map((l, i) => (<Fragment key={l.id}>
+          {(i === 0 || key(l) !== key(lines[i - 1])) && (
             <p className="vp-sess"><MicGlyph size={13} /> {hhmm(l.s)}{l.by && l.by !== me ? ` · ${l.by}` : ''}</p>
           )}
           <p className="vp-line">
@@ -344,6 +346,7 @@ export function VoicePanel({ v, me, full }: { v: ReturnType<typeof useVoice>; me
             {l.names.map((x, j) => x.r === 'ok'
               ? <button key={j} type="button" className="vp-chip ok" onClick={() => v.undo(l, j)} aria-label={`${x.n} סומן נוכח — לחיצה לביטול`}>✓ {x.n}<span className="vp-x" aria-hidden="true">✕</span></button>
               : <span key={j} className={'vp-chip ' + x.r}>{x.r === 'check' ? '? ' : ''}{x.n}{x.r === 'already' ? ' · כבר נוכח' : x.r === 'check' ? ' · לבדיקה' : x.r === 'undone' ? ' · בוטל' : ''}</span>)}
+            {!l.names.length && <span className="vp-chip none">לא זוהה שם</span>}
           </p>
         </Fragment>))}
         {v.caption && <p className="vp-line interim"><span className="vp-text">{v.caption}</span></p>}

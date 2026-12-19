@@ -1953,6 +1953,7 @@ body:has(.vpanel) .alpha { --alpha-bottom: 300px; }
 .vp-chip.ok { background: #E6F4EA; color: #1E7B3A; }
 .vp-chip.check { background: #FCE8E6; color: #A61B1B; }
 .vp-chip.already { background: var(--surface-2); color: var(--muted); }
+.vp-chip.none { background: transparent; color: var(--muted); border: 1px dashed var(--line, #d6dbe4); font-weight: 400; }
 .sdot.mic { background: var(--navy); color: #fff; }
 .voice-a { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .btn.voice-pick { height: 40px; padding: 0 14px; font-size: .95em; }
