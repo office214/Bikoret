@@ -166,6 +166,8 @@ const RATE = 16000;
 const GAP_MS = 900;
 /** קטע ארוך — נחתך כבר בהפסקה קצרה, ולא יותר מזה בכל מקרה */
 const SOFT_MS = 9000, HARD_MS = 15000;
+/** לא יותר מקריאה אחת ל-Gemini בכל 6 שניות: שמות שנאמרים ברצף מצטרפים לאותו קטע (בתוך המכסה החינמית) */
+const MIN_GAP_SEND = 6000;
 
 function wav(chunks: Float32Array[], rate: number): string {
   // דגימה מחדש ל-16kHz (ממוצע) ו-PCM של 16 ביט
@@ -202,7 +204,9 @@ async function openMic(onSeg: (b64: string) => void, onLevel: (talking: boolean)
   const proc = ctx.createScriptProcessor(4096, 1, 1);
   const rate = ctx.sampleRate, blockMs = (4096 / rate) * 1000;
   let noise = 0.01, seg: Float32Array[] = [], pre: Float32Array[] = [], talkMs = 0, quietMs = 0, segMs = 0, talking = false;
+  let lastSend = 0;
   const flush = () => {
+    lastSend = Date.now();
     if (seg.length && talkMs >= 300) onSeg(wav(seg, rate));
     seg = []; talkMs = 0; quietMs = 0; segMs = 0;
   };
@@ -217,10 +221,12 @@ async function openMic(onSeg: (b64: string) => void, onLevel: (talking: boolean)
       pre.push(d); if (pre.length > 2) pre.shift();          // קצת לפני תחילת הדיבור — שלא תיחתך ההברה הראשונה
       if (!loud) return;
       seg = [...pre]; pre = []; segMs = blockMs * seg.length;
-    } else seg.push(d);
+    } else if (loud || quietMs < GAP_MS) seg.push(d);      // שתיקה ארוכה לא נכנסת להקלטה (סתם מאריכה אותה)
+    else return void (Date.now() - lastSend >= MIN_GAP_SEND && flush());
     segMs += blockMs;
     if (loud) { talkMs += blockMs; quietMs = 0; } else quietMs += blockMs;
-    if (quietMs >= GAP_MS || (segMs >= SOFT_MS && quietMs >= 250) || segMs >= HARD_MS) flush();
+    const ready = Date.now() - lastSend >= MIN_GAP_SEND;
+    if ((quietMs >= GAP_MS && ready) || (segMs >= SOFT_MS && quietMs >= 250 && ready) || segMs >= HARD_MS) flush();
   };
   src.connect(proc); proc.connect(ctx.destination);
   return {
