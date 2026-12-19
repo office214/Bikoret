@@ -1,0 +1,85 @@
+import { db } from './db';
+import { HttpError } from './http';
+
+/*
+ * סימון נוכחים בקול — הצד של השרת. כמה מבצעי ביקורת יכולים להקליט באותו זמן:
+ *  - הסימון "נוכח" מותנה: רק אם התלמיד עדיין בסטטוס ההתחלתי (נבדק בשרת, בשורה אחת — בלי מרוץ בין טלפונים).
+ *    אם בינתיים מישהו סימן אותו אחרת — חוזר מה מסומן עכשיו, והשם הולך ל"לבדיקה".
+ *  - התמלול והכרטיסיות משותפים: כולם רואים הכל, וכרטיסייה שטופלה אצל אחד נעלמת אצל כולם.
+ */
+
+export type VoiceName = { n: string; r: 'ok' | 'check' | 'already' | 'undone'; id?: string; prev?: string };
+
+async function openReview(reviewId: number) {
+  const sql = await db();
+  const [r] = await sql`select id, type from reviews where id = ${reviewId} and status = 'open'`;
+  if (!r) throw new HttpError(409, 'הביקורת נסגרה — רענן את המסך');
+  return { sql, real: String(r.type).startsWith('חיצונית') };
+}
+
+export async function voiceData(reviewId: number) {
+  const sql = await db();
+  const log = await sql`select id, by_name, sess, at, text, names from voice_log where review_id = ${reviewId} order by sess, at, id limit 1000`;
+  const items = await sql`select id, at, heard, ids, why, by_name from voice_items where review_id = ${reviewId} and not done order by at, id`;
+  return {
+    log: log.map((l) => ({ id: l.id, by: l.by_name, s: Number(l.sess), at: new Date(l.at).getTime(), text: l.text, names: l.names })),
+    items: items.map((i) => ({ id: i.id, at: new Date(i.at).getTime(), heard: i.heard, ids: i.ids, why: i.why, by: i.by_name })),
+  };
+}
+
+/** "נוכח" רק אם עדיין בסטטוס ההתחלתי: פנימית — "לא ענה"; אמת — "חסר" בלי הערה */
+export async function voiceMark(reviewId: number, studentId: string, user: string) {
+  const { sql, real } = await openReview(reviewId);
+  const rows = real
+    ? await sql`update entries set status = 'נוכח', note = '', updated_at = clock_timestamp(), updated_by = ${user}
+        where review_id = ${reviewId} and student_id = ${studentId} and status = 'חסר' and coalesce(note, '') = '' returning status`
+    : await sql`update entries set status = 'נוכח', note = '', updated_at = clock_timestamp(), updated_by = ${user}
+        where review_id = ${reviewId} and student_id = ${studentId} and status = 'לא ענה' returning status`;
+  if (rows.length) return { ok: true as const, prev: real ? 'חסר' : 'לא ענה' };
+  const [cur] = await sql`select status from entries where review_id = ${reviewId} and student_id = ${studentId}`;
+  if (!cur) throw new HttpError(404, 'התלמיד לא נמצא');
+  return { ok: false as const, status: String(cur.status) };
+}
+
+/** ביטול מהתמלול: מחזיר לסטטוס הקודם רק אם עדיין "נוכח" (לא נדרס סימון של מישהו אחר) */
+export async function voiceUndo(reviewId: number, logId: number, idx: number, user: string) {
+  const { sql } = await openReview(reviewId);
+  return sql.begin(async (tx) => {
+    const [l] = await tx`select names from voice_log where id = ${logId} and review_id = ${reviewId} for update`;
+    const names = (l?.names || []) as VoiceName[];
+    const x = names[idx];
+    if (!x || x.r !== 'ok' || !x.id || !x.prev) throw new HttpError(409, 'כבר בוטל');
+    await tx`update entries set status = ${x.prev}, updated_at = clock_timestamp(), updated_by = ${user}
+      where review_id = ${reviewId} and student_id = ${x.id} and status = 'נוכח'`;
+    names[idx] = { ...x, r: 'undone' };
+    await tx`update voice_log set names = ${tx.json(names as never)} where id = ${logId}`;
+    return { ok: true };
+  });
+}
+
+export async function voiceLog(reviewId: number, u: { email: string; name: string }, sess: number, text: string, names: VoiceName[]) {
+  const { sql } = await openReview(reviewId);
+  const clean = names.slice(0, 20).map((x) => ({ n: String(x.n).slice(0, 60), r: x.r, ...(x.id ? { id: String(x.id) } : {}), ...(x.prev ? { prev: String(x.prev) } : {}) }));
+  const [r] = await sql`insert into voice_log (review_id, by_email, by_name, sess, text, names)
+    values (${reviewId}, ${u.email}, ${u.name || u.email}, ${Math.floor(sess)}, ${text.slice(0, 500)}, ${sql.json(clean as never)}) returning id`;
+  return { id: r.id };
+}
+
+export async function voiceItem(reviewId: number, byName: string, heard: string, ids: string[], why: string) {
+  const { sql } = await openReview(reviewId);
+  if (!['amb', 'low', 'marked'].includes(why) || !ids.length) throw new HttpError(400, 'כרטיסייה לא תקינה');
+  const clean = ids.slice(0, 6).map(String);
+  const k = why + ':' + [...clean].sort().join(',');
+  // אותו דבר שנאמר שוב (גם בטלפון אחר) — כרטיסייה אחת; אם כבר טופלה — נפתחת מחדש
+  const [r] = await sql`insert into voice_items (review_id, k, heard, ids, why, by_name)
+    values (${reviewId}, ${k}, ${heard.slice(0, 80)}, ${sql.json(clean as never)}, ${why}, ${byName})
+    on conflict (review_id, k) do update set done = false, at = now(), heard = excluded.heard, by_name = excluded.by_name
+    returning id`;
+  return { id: r.id };
+}
+
+export async function voiceDone(reviewId: number, itemId: number) {
+  const sql = await db();
+  await sql`update voice_items set done = true where id = ${itemId} and review_id = ${reviewId}`;
+  return { ok: true };
+}

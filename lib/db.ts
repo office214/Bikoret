@@ -179,6 +179,31 @@ create table if not exists sms_schedule (
 );
 create table if not exists hamal_tries (ip text not null, at timestamptz not null default now(), ok boolean not null);
 
+-- סימון בקול: התמלול (שורה לכל משפט שנשמע) וכרטיסיות "לבדיקה" — משותפים לכל מי שעושה את הביקורת
+create table if not exists voice_log (
+  id         serial primary key,
+  review_id  integer not null references reviews(id) on delete cascade,
+  by_email   text not null,
+  by_name    text not null,
+  sess       bigint not null,                 -- תחילת ההקלטה (ms) — התמלול מחולק להקלטות
+  at         timestamptz not null default now(),
+  text       text not null,
+  names      jsonb not null default '[]'
+);
+create index if not exists voice_log_review on voice_log (review_id, sess, at);
+create table if not exists voice_items (
+  id         serial primary key,
+  review_id  integer not null references reviews(id) on delete cascade,
+  k          text not null,                   -- why + התלמידים: אותו דבר שנאמר שוב (גם ע"י אחר) — כרטיסייה אחת
+  at         timestamptz not null default now(),
+  heard      text not null,
+  ids        jsonb not null,
+  why        text not null,                   -- amb / low / marked
+  by_name    text not null,
+  done       boolean not null default false,
+  unique (review_id, k)
+);
+
 create table if not exists audit_log (
   id         serial primary key,
   at         timestamptz not null default now(),

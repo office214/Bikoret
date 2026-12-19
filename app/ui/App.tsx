@@ -10,7 +10,7 @@ import { typeLabel } from './kit';
 import { LockGate } from './lock';
 import { useSoftOverscroll } from './overscroll';
 import { BridgeWarn, RepliesBar, RepliesSheet, SendDot, SmsGlyph, useReplies } from './replies';
-import { MicGlyph, useVoice, useVoiceItems, VoiceCards, VoicePanel } from './voice';
+import { MicGlyph, useVoice, useVoiceData, VoiceCards, VoicePanel } from './voice';
 import { RequestsBar } from './requests';
 import { AlphaIndex, AttendanceTrack } from './track';
 
@@ -257,9 +257,11 @@ function Shell({ user }: { user: User }) {
   const rp = useReplies(rv.review && !isReal(rv.review) ? rv.review.id : undefined);
   const newVersion = useUpdate(rv.unsaved);
   const [repOpen, setRepOpen] = useState<{ focus?: string } | null>(null);
-  const vi = useVoiceItems(rv.review?.id);
-  const voice = useVoice({ reviewId: rv.review?.id, entries: rv.entries, real: isReal(rv.review), mark: rv.mark, vi });
-  const toCheck = rp.waiting.length + vi.items.length;
+  const [voiceOn, setVoiceOn] = useState(false);
+  const vd = useVoiceData(rv.review?.id, voiceOn);
+  const voice = useVoice({ reviewId: rv.review?.id, entries: rv.entries, real: isReal(rv.review), vd, refresh: rv.reload });
+  useEffect(() => setVoiceOn(voice.on), [voice.on]);
+  const toCheck = rp.waiting.length + vd.items.length;
   const stopVoice = voice.stop;
   useEffect(() => { if (tab !== 'review' || !rv.review) stopVoice(); }, [tab, rv.review, stopVoice]);
   const openReplies = useCallback((focus?: string) => { setRepOpen({ focus }); try { if (!history.state?.rep) history.pushState({ rep: 1 }, ''); } catch {} }, []);
@@ -386,16 +388,16 @@ function Shell({ user }: { user: User }) {
             </button>
           </div>
         )}
-        {tab === 'review' && rv.review && voice.on && <VoicePanel v={voice} />}
+        {tab === 'review' && rv.review && voice.on && <VoicePanel v={voice} me={user.name} />}
         {repOpen && rv.review && (
           <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies}
-            extraCount={vi.items.length} extra={<VoiceCards vi={vi} entries={rv.entries} mark={rv.mark} />}
+            extraCount={vd.items.length} extra={<VoiceCards vd={vd} entries={rv.entries} mark={rv.mark} />}
             after={(rp.applied.length || rp.kept.length || voice.log.length) ? <>
               <RepliesBar rp={rp} statusOf={(id) => rv.entries.get(id)?.status} />
               {voice.log.length > 0 && (
                 <details className="reply done vlog">
                   <summary className="reply-sum"><span className="sdot mic" aria-hidden="true"><MicGlyph size={13} /></span><b className="rs-title">תמלול המיקרופון</b><span className="rs-n">{voice.log.length} משפטים</span></summary>
-                  <VoicePanel v={voice} full />
+                  <VoicePanel v={voice} me={user.name} full />
                 </details>
               )}
             </> : null} />

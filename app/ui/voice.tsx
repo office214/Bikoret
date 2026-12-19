@@ -7,7 +7,7 @@
  *  - התאמה לא ברורה (כמה מתאימים / לא בטוח) או תלמיד שכבר סומן אחרת → כרטיסייה "לבדיקה" בחלונית.
  */
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
-import { columnOf, NO_ANSWER, useUi, type Status } from './kit';
+import { api, columnOf, errMsg, NO_ANSWER, useUi, type Status } from './kit';
 import type { Entry } from './App';
 
 /* ---------- התאמת שמות ---------- */
@@ -92,41 +92,43 @@ export function people(entries: Iterable<Entry>): Person[] {
   });
 }
 
-/* ---------- מה נשאר לבדיקה ---------- */
+/* ---------- התמלול והכרטיסיות — בשרת, משותפים לכל מבצעי הביקורת ---------- */
 
-export type VoiceItem = { key: string; at: number; heard: string; ids: string[]; why: 'amb' | 'low' | 'marked' };
+export type VName = { n: string; r: 'ok' | 'check' | 'already' | 'undone'; id?: string; prev?: string };
+export type LogLine = { id: number; by: string; s: number; at: number; text: string; names: VName[] };
+export type VoiceItem = { id: number; at: number; heard: string; ids: string[]; why: 'amb' | 'low' | 'marked'; by: string };
 
 /** הסטטוס ההתחלתי: בפנימית "לא ענה", באמת "חסר" בלי הערה */
 export const isInitial = (e: Entry, real: boolean) => (real ? e.status === 'חסר' && !e.note : e.status === NO_ANSWER);
 
-export function useVoiceItems(reviewId: number | undefined) {
-  const k = reviewId ? `bk_voice_${reviewId}` : '';
-  // התמלול והכרטיסיות נשמרים בטלפון עד סגירת הביקורת: כשנפתחת ביקורת אחרת — של הקודמות נמחק
-  useEffect(() => {
-    if (!reviewId) return;
+export function useVoiceData(reviewId: number | undefined, fast: boolean) {
+  const [log, setLog] = useState<LogLine[]>([]);
+  const [items, setItems] = useState<VoiceItem[]>([]);
+  const idRef = useRef(reviewId);
+  idRef.current = reviewId;
+  const load = useCallback(async () => {
+    if (!reviewId) { setLog([]); setItems([]); return; }
     try {
-      for (let i = localStorage.length - 1; i >= 0; i--) {
-        const key = localStorage.key(i) || '';
-        const m = key.match(/^bk_voice(?:log)?_(\d+)$/);
-        if (m && Number(m[1]) !== reviewId) localStorage.removeItem(key);
-      }
+      const r = await api<{ log: LogLine[]; items: VoiceItem[] }>(`/api/review/${reviewId}/voice`);
+      if (idRef.current === reviewId) { setLog(r.log); setItems(r.items); }
     } catch {}
   }, [reviewId]);
-  const [items, setItems] = useState<VoiceItem[]>([]);
   useEffect(() => {
-    if (!k) { setItems([]); return; }
-    try { setItems(JSON.parse(localStorage.getItem(k) || '[]')); } catch { setItems([]); }
-  }, [k]);
-  const save = useCallback((f: (l: VoiceItem[]) => VoiceItem[]) => setItems((l) => {
-    const n = f(l);
-    try { if (k) localStorage.setItem(k, JSON.stringify(n)); } catch {}
-    return n;
-  }), [k]);
-  const add = useCallback((it: VoiceItem) => save((l) => (l.some((x) => x.why === it.why && x.ids.join() === it.ids.join()) ? l : [...l, it])), [save]);
-  const remove = useCallback((key: string) => save((l) => l.filter((x) => x.key !== key)), [save]);
-  return { items, add, remove };
+    load();
+    if (!reviewId) return;
+    // מה שאחרים אמרו / טיפלו מגיע תוך כמה שניות
+    const t = setInterval(() => { if (!document.hidden) load(); }, fast ? 4000 : 10000);
+    return () => clearInterval(t);
+  }, [load, reviewId, fast]);
+  const post = useCallback(<T,>(b: Record<string, unknown>) => api<T>(`/api/review/${reviewId}/voice`, { body: b }), [reviewId]);
+  const done = useCallback(async (itemId: number) => {
+    setItems((l) => l.filter((x) => x.id !== itemId));
+    try { await post({ op: 'done', itemId }); } catch {}
+    load();
+  }, [post, load]);
+  return { log, items, setLog, load, post, done };
 }
-export type VoiceItems = ReturnType<typeof useVoiceItems>;
+export type VoiceData = ReturnType<typeof useVoiceData>;
 
 /* ---------- המיקרופון ---------- */
 
@@ -142,72 +144,69 @@ const getSR = (): (new () => SR) | null => {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 };
 
-export type LogLine = { at: number; s?: number; text: string; names: { n: string; r: 'ok' | 'check' | 'already' | 'undone'; id?: string; prev?: Status }[] };
-
-export function useVoice({ reviewId, entries, real, mark, vi }: {
-  reviewId: number | undefined; entries: Map<string, Entry>; real: boolean; mark: (id: string, s: Status) => void; vi: VoiceItems;
+export function useVoice({ reviewId, entries, real, vd, refresh }: {
+  reviewId: number | undefined; entries: Map<string, Entry>; real: boolean; vd: VoiceData; refresh: () => void;
 }) {
   const { toast } = useUi();
   const [on, setOn] = useState(false);
   const [caption, setCaption] = useState('');     // מה שנשמע עכשיו (עוד לא סופי)
-  // התמלול: כל משפט שנשמע, ואילו שמות זוהו בו — נשמר לביקורת הזו
-  const lk = reviewId ? `bk_voicelog_${reviewId}` : '';
-  const [log, setLog] = useState<LogLine[]>([]);
-  useEffect(() => { try { setLog(lk ? JSON.parse(localStorage.getItem(lk) || '[]') : []); } catch { setLog([]); } }, [lk]);
-  const addLog = useCallback((l: LogLine) => setLog((cur) => {
-    const n = [...cur, l].slice(-200);
-    try { if (lk) localStorage.setItem(lk, JSON.stringify(n)); } catch {}
-    return n;
-  }), [lk]);
   const want = useRef(false);
   const rec = useRef<SR | null>(null);
   const lock = useRef<{ release(): Promise<void> } | null>(null);
   const recent = useRef(new Map<string, number>());       // נגד כפילויות: אותו תלמיד שנאמר שוב תוך זמן קצר
-  const bestAlt = useRef('');
-  const sess = useRef(0);            // מתי התחילה ההקלטה הנוכחית — התמלול מחולק להקלטות
-  const latest = useRef({ entries, real, mark, vi });
-  latest.current = { entries, real, mark, vi };
+  const sess = useRef(0);                                  // תחילת ההקלטה — התמלול מחולק להקלטות
+  const latest = useRef({ entries, real, vd, refresh, reviewId });
+  latest.current = { entries, real, vd, refresh, reviewId };
+  const queue = useRef(Promise.resolve());                 // משפטים מטופלים לפי הסדר
 
   const handle = useCallback((alts: string[]) => {
-    const { entries, real, mark, vi } = latest.current;
-    const ppl = people(entries.values());
-    // בוחרים את הגרסה (מתוך כמה אפשרויות שהזיהוי מחזיר) שהכי מתאימה לשמות ברשימה
-    let best: Hit[] = [], bestScore = -1;
-    bestAlt.current = '';
-    for (const a of alts) {
-      const hits = parse(a, ppl);
-      const s = hits.reduce((t, h) => t + (h.kind === 'ok' ? 2 : h.kind === 'amb' ? 1 : 0.2) * h.score, 0);
-      if (s > bestScore) { best = hits; bestScore = s; bestAlt.current = a; }
-    }
-    const names: LogLine['names'] = [];
-    const now = Date.now();
-    for (const h of best) {
-      if (h.kind === 'ok') {
-        const e = entries.get(h.ids[0]);
-        if (!e) continue;
-        const nm = `${e.last_name} ${e.first_name}`;
-        if ((recent.current.get(e.id) || 0) > now - 15000) continue;
-        recent.current.set(e.id, now);
-        if (columnOf(e.status) === 'נוכח') { names.push({ n: nm, r: 'already' }); continue; }
-        if (isInitial(e, real)) {
-          const prev = e.status;
-          mark(e.id, 'נוכח');
-          names.push({ n: nm, r: 'ok', id: e.id, prev });
-        } else {
-          vi.add({ key: `${now}-${e.id}`, at: now, heard: show(h.heard), ids: [e.id], why: 'marked' });
-          names.push({ n: nm, r: 'check' });
-        }
-      } else {
-        const ids = h.ids.filter((id) => { const e = entries.get(id); return e && columnOf(e.status) !== 'נוכח'; });
-        if (!ids.length) continue;
-        vi.add({ key: `${now}-${h.heard}`, at: now, heard: show(h.heard), ids, why: h.kind === 'amb' ? 'amb' : 'low' });
-        names.push({ n: show(h.heard), r: 'check' });
+    const at = Date.now(), s = sess.current;
+    queue.current = queue.current.then(async () => {
+      const { entries, real, vd, refresh } = latest.current;
+      const ppl = people(entries.values());
+      // בוחרים את הגרסה (מתוך כמה שהזיהוי מחזיר) שהכי מתאימה לשמות ברשימה
+      let best: Hit[] = [], bestScore = -1, bestAlt = alts[0] || '';
+      for (const a of alts) {
+        const hits = parse(a, ppl);
+        const sc = hits.reduce((t, h) => t + (h.kind === 'ok' ? 2 : h.kind === 'amb' ? 1 : 0.2) * h.score, 0);
+        if (sc > bestScore) { best = hits; bestScore = sc; bestAlt = a; }
       }
-    }
-    // בתמלול — הגרסה שנבחרה (זו שהכי מתאימה לשמות)
-    addLog({ at: now, s: sess.current, text: (bestAlt.current || alts[0]).trim(), names });
+      const names: VName[] = [];
+      let changed = false;
+      const item = (heard: string, ids: string[], why: VoiceItem['why']) => vd.post({ op: 'item', heard, ids, why }).catch(() => {});
+      for (const h of best) {
+        if (h.kind === 'ok') {
+          const e = entries.get(h.ids[0]);
+          if (!e) continue;
+          const nm = `${e.last_name} ${e.first_name}`;
+          if ((recent.current.get(e.id) || 0) > at - 15000) continue;
+          recent.current.set(e.id, at);
+          if (columnOf(e.status) === 'נוכח') { names.push({ n: nm, r: 'already' }); continue; }
+          if (!isInitial(e, real)) { await item(show(h.heard), [e.id], 'marked'); names.push({ n: nm, r: 'check' }); continue; }
+          // הסימון נבדק בשרת: אם בינתיים מבצע אחר סימן אותו — לא דורסים, הולך לבדיקה
+          try {
+            const r = await vd.post<{ ok: boolean; prev?: string; status?: string }>({ op: 'mark', studentId: e.id });
+            if (r.ok) { names.push({ n: nm, r: 'ok', id: e.id, prev: r.prev }); changed = true; }
+            else if (r.status && columnOf(r.status as Status) === 'נוכח') names.push({ n: nm, r: 'already' });
+            else { await item(show(h.heard), [e.id], 'marked'); names.push({ n: nm, r: 'check' }); }
+          } catch { names.push({ n: nm, r: 'check' }); await item(show(h.heard), [e.id], 'marked'); }
+        } else {
+          const ids = h.ids.filter((id) => { const e = entries.get(id); return e && columnOf(e.status) !== 'נוכח'; });
+          if (!ids.length) continue;
+          await item(show(h.heard), ids, h.kind === 'amb' ? 'amb' : 'low');
+          names.push({ n: show(h.heard), r: 'check' });
+        }
+      }
+      if (changed) refresh();
+      // בתמלול — הגרסה שנבחרה; מוצג מיד, ונשמר בשרת
+      const text = bestAlt.trim();
+      if (!text) return;
+      vd.setLog((l) => [...l, { id: -at, by: '', s, at, text, names }]);
+      await vd.post({ op: 'log', sess: s, text, names }).catch(() => {});
+      vd.load();
+    });
     setCaption('');
-  }, [toast, addLog]);
+  }, []);
 
   const stop = useCallback(() => {
     want.current = false;
@@ -256,36 +255,36 @@ export function useVoice({ reviewId, entries, real, mark, vi }: {
     return () => document.removeEventListener('visibilitychange', f);
   }, [stop]);
 
-  // ביטול מתוך התמלול: לחיצה על שם שסומן מחזירה אותו לסטטוס הקודם
-  const undo = useCallback((li: number, ni: number) => setLog((cur) => {
-    const x = cur[li]?.names[ni];
-    if (!x || x.r !== 'ok' || !x.id || !x.prev) return cur;
-    latest.current.mark(x.id, x.prev);
-    recent.current.delete(x.id);
-    const n = cur.map((l, i) => (i !== li ? l : { ...l, names: l.names.map((y, j) => (j === ni ? { ...y, r: 'undone' as const } : y)) }));
-    try { if (lk) localStorage.setItem(lk, JSON.stringify(n)); } catch {}
-    return n;
-  }), [lk]);
-  const clearLog = useCallback(() => { setLog([]); try { if (lk) localStorage.removeItem(lk); } catch {} }, [lk]);
-  return { on, caption, log, clearLog, undo, start, stop, toggle: () => (want.current ? stop() : start()) };
+  // ביטול מתוך התמלול: מחזיר לסטטוס הקודם (בשרת — רק אם עדיין "נוכח")
+  const undo = useCallback(async (line: LogLine, idx: number) => {
+    const { vd, refresh } = latest.current;
+    if (line.id < 0) { toast('רגע — עוד נשמר'); return; }
+    const x = line.names[idx];
+    vd.setLog((l) => l.map((y) => (y.id !== line.id ? y : { ...y, names: y.names.map((z, j) => (j === idx ? { ...z, r: 'undone' as const } : z)) })));
+    try { await vd.post({ op: 'undo', logId: line.id, idx }); if (x?.id) recent.current.delete(x.id); }
+    catch (e) { toast(errMsg(e)); }
+    refresh(); vd.load();
+  }, [toast]);
+
+  return { on, caption, log: vd.log, undo, start, stop, toggle: () => (want.current ? stop() : start()) };
 }
 
 /* ---------- כרטיסיות "לבדיקה" מהמיקרופון (בתוך חלונית הבדיקה) ---------- */
 
-export function VoiceCards({ vi, entries, mark }: { vi: VoiceItems; entries: Map<string, Entry>; mark: (id: string, s: Status) => void }) {
-  if (!vi.items.length) return null;
+export function VoiceCards({ vd, entries, mark }: { vd: VoiceData; entries: Map<string, Entry>; mark: (id: string, s: Status) => void }) {
+  if (!vd.items.length) return null;
   const hhmm = (t: number) => new Date(t).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
   return (
     <>
-      {vi.items.map((it) => {
+      {vd.items.map((it) => {
         const cands = it.ids.map((id) => entries.get(id)).filter(Boolean) as Entry[];
         const one = cands[0];
         return (
-          <div key={it.key} className="reply wait voice-card">
+          <div key={it.id} className="reply wait voice-card">
             <p className="reply-t">
               <span className="sdot mic" aria-hidden="true"><MicGlyph size={13} /></span>
               <b>שמעתי: &quot;{it.heard}&quot;</b>
-              <span className="reply-at">{hhmm(it.at)}</span>
+              <span className="reply-at">{it.by ? `${it.by} · ` : ''}{hhmm(it.at)}</span>
             </p>
             <p className="reply-text">
               {it.why === 'marked' && one ? <>{one.last_name} {one.first_name} מסומן כרגע <b>{one.status}</b>. לסמן נוכח?</>
@@ -293,12 +292,12 @@ export function VoiceCards({ vi, entries, mark }: { vi: VoiceItems; entries: Map
             </p>
             <div className="voice-a">
               {cands.map((e) => (
-                <button key={e.id} type="button" className="btn voice-pick" onClick={() => { mark(e.id, 'נוכח'); vi.remove(it.key); }}>
+                <button key={e.id} type="button" className="btn voice-pick" onClick={() => { mark(e.id, 'נוכח'); vd.done(it.id); }}>
                   {it.why === 'marked' ? 'סמן נוכח' : `${e.last_name} ${e.first_name}`}
-                  {it.why !== 'marked' && e.status !== 'לא ענה' && !(e.status === 'חסר' && !e.note) ? <small> · {e.status}</small> : null}
+                  {it.why !== 'marked' && e.status !== NO_ANSWER && !(e.status === 'חסר' && !e.note) ? <small> · {e.status}</small> : null}
                 </button>
               ))}
-              <button type="button" className="btn ghost rep-skip" onClick={() => vi.remove(it.key)}>התעלם</button>
+              <button type="button" className="btn ghost rep-skip" onClick={() => vd.done(it.id)}>התעלם</button>
             </div>
           </div>
         );
@@ -317,12 +316,14 @@ export function MicGlyph({ size = 24 }: { size?: number }) {
 
 /* ---------- התמלול בזמן אמת ---------- */
 
-/** בזמן ההקשבה: חלונית בתחתית עם כל מה שנאמר, ומה זוהה בכל משפט — רואים על מי כבר עברת */
-export function VoicePanel({ v, full }: { v: ReturnType<typeof useVoice>; full?: boolean }) {
+/** בזמן ההקשבה: חלונית בתחתית עם כל מה שנאמר (כל ההקלטות, של כל המבצעים), ומה זוהה בכל משפט */
+export function VoicePanel({ v, me, full }: { v: ReturnType<typeof useVoice>; me: string; full?: boolean }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = box.current; if (el) el.scrollTop = el.scrollHeight; }, [v.log.length, v.caption]);
   const hhmm = (t: number) => new Date(t).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
-  const marked = v.log.reduce((n, l) => n + l.names.filter((x) => x.r === 'ok').length, 0);
+  const mine = v.log.filter((l) => !l.by || l.by === me);
+  const marked = (full ? v.log : mine).reduce((n, l) => n + l.names.filter((x) => x.r === 'ok').length, 0);
+  const key = (l: LogLine) => `${l.s}|${l.by || me}`;
   return (
     <section className={'vpanel' + (full ? ' full' : '')} aria-label="תמלול">
       {!full && (
@@ -334,16 +335,15 @@ export function VoicePanel({ v, full }: { v: ReturnType<typeof useVoice>; full?:
         </header>
       )}
       <div className="vp-lines" ref={box} aria-live="polite">
-        {v.log.map((l, i) => (<Fragment key={i}>
-          {(i === 0 || l.s !== v.log[i - 1].s) && (
-            <p className="vp-sess">הקלטה {v.log.slice(0, i + 1).filter((x, j) => j === 0 || x.s !== v.log[j - 1].s).length} · {hhmm(l.s || l.at)}</p>
+        {v.log.map((l, i) => (<Fragment key={l.id}>
+          {(i === 0 || key(l) !== key(v.log[i - 1])) && (
+            <p className="vp-sess"><MicGlyph size={13} /> {hhmm(l.s)}{l.by && l.by !== me ? ` · ${l.by}` : ''}</p>
           )}
           <p className="vp-line">
-            <span className="vp-at">{hhmm(l.at)}</span>
             <span className="vp-text">{l.text}</span>
             {l.names.map((x, j) => x.r === 'ok'
-              ? <button key={j} type="button" className="vp-chip ok" onClick={() => v.undo(i, j)} aria-label={`${x.n} סומן נוכח — לחיצה לביטול`}>✓ {x.n}<span className="vp-x" aria-hidden="true">✕</span></button>
-              : <span key={j} className={'vp-chip ' + x.r}>{x.r === 'undone' ? '' : x.r === 'already' ? '' : '? '}{x.n}{x.r === 'already' ? ' · כבר נוכח' : x.r === 'check' ? ' · לבדיקה' : x.r === 'undone' ? ' · בוטל' : ''}</span>)}
+              ? <button key={j} type="button" className="vp-chip ok" onClick={() => v.undo(l, j)} aria-label={`${x.n} סומן נוכח — לחיצה לביטול`}>✓ {x.n}<span className="vp-x" aria-hidden="true">✕</span></button>
+              : <span key={j} className={'vp-chip ' + x.r}>{x.r === 'check' ? '? ' : ''}{x.n}{x.r === 'already' ? ' · כבר נוכח' : x.r === 'check' ? ' · לבדיקה' : x.r === 'undone' ? ' · בוטל' : ''}</span>)}
           </p>
         </Fragment>))}
         {v.caption && <p className="vp-line interim"><span className="vp-text">{v.caption}</span></p>}
