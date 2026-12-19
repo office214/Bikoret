@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, errMsg, useUi, Warn } from './kit';
+import { api, errMsg, useDialogSub, useUi, Warn } from './kit';
 import { SendDot, SmsGlyph, WaGlyph } from './replies';
 import type { ReactNode } from 'react';
 
@@ -131,31 +131,40 @@ function atOf(t: string) {
   return d;
 }
 
-/** "לא ענו": שליחה עכשיו, או בשעה שבוחרים */
+/** "לא ענו": "שליחה" (העיקר), ומתחת "תזמון הודעה" — נפתח בתוך אותה חלונית, ואחורה חוזר */
 function NoAnswerBody({ count, test, close, onNow }: { count: number; test: boolean; close: (v: unknown) => void; onNow: () => Promise<Mark> }) {
   const [t, setT] = useState(() => hhmm(new Date(Date.now() + 30 * 60_000)));
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<Mark>(null);
+  const [sched, setSched] = useState(false);
+  const leave = useDialogSub(sched, () => setSched(false));
   const now = async () => { setBusy(true); setOut(await onNow()); };
+  const ok = /^\d{2}:\d{2}$/.test(t);
+  if (sched) return (
+    <div className="sched-view">
+      <button type="button" className="sched-back" onClick={leave}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        חזרה
+      </button>
+      <h3 className="sched-h">⏰ תזמון הודעה</h3>
+      <p className="sub">בוחרים שעה — וההודעה תצא לבד (גם כשהאפליקציה סגורה), רק למי שעדיין &quot;לא ענה&quot; באותו רגע.</p>
+      <div className="sched">
+        <input id="sched-t" type="time" value={t} onChange={(e) => setT(e.target.value)} aria-label="שעת השליחה" />
+        <button type="button" className="sched-plus" onClick={() => setT(hhmm(new Date((ok ? atOf(t).getTime() : Date.now()) + 30 * 60_000)))}>+ חצי שעה</button>
+      </div>
+      <button type="button" className="btn solid send-go sched-ok" disabled={!ok} onClick={() => close({ at: t })}>תזמון ל-{ok ? t : '…'}</button>
+    </div>
+  );
   return (
     <>
       {test
         ? <p><Warn />מצב בדיקה: תישלח הודעה לדוגמה <b>רק למספר הבדיקה</b> (במקום ל-{count} תלמידים).</p>
         : <p>יישלח ל-<b>{count}</b> תלמידים שמסומנים &quot;לא ענה&quot;, בעברית או באנגלית לפי המסד.</p>}
       <button type="button" className={'btn solid sendb send-go' + (busy && !out ? ' busy' : '')} disabled={busy} aria-busy={busy && !out} onClick={now}>
-        {!busy ? 'שליחה עכשיו' : !out ? 'שולח…' : out === 'wait' ? 'ממשיך ברקע…' : out === 'ok' ? 'נשלח' : 'לא נשלח'}
+        {!busy ? 'שליחה' : !out ? 'שולח…' : out === 'wait' ? 'ממשיך ברקע…' : out === 'ok' ? 'נשלח' : 'לא נשלח'}
         <span className="send-dots"><span className="sdot sms" aria-hidden="true"><SmsGlyph /><Badge m={out} /></span></span>
       </button>
-      <fieldset className="sched-box" disabled={busy}>
-        <div className="or-sep"><span>או לשלוח מאוחר יותר</span></div>
-        <label className="sched-lbl" htmlFor="sched-t">באיזו שעה?</label>
-        <div className="sched">
-          <input id="sched-t" type="time" value={t} onChange={(e) => setT(e.target.value)} />
-          <button type="button" className="sched-plus" onClick={() => setT(hhmm(new Date((/^\d{2}:\d{2}$/.test(t) ? atOf(t).getTime() : Date.now()) + 30 * 60_000)))}>+ חצי שעה</button>
-        </div>
-        <button type="button" className="btn sched-ok" disabled={!/^\d{2}:\d{2}$/.test(t)} onClick={() => close({ at: t })}>⏰ לשלוח בשעה {t || '…'}</button>
-        <p className="sub sched-note">ייצא לבד בשעה הזו (גם כשהאפליקציה סגורה) — רק למי שעדיין &quot;לא ענה&quot; אז.</p>
-      </fieldset>
+      <button type="button" className="btn ghost sched-open" disabled={busy} onClick={() => setSched(true)}>⏰ תזמון הודעה</button>
     </>
   );
 }

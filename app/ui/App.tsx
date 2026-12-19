@@ -289,7 +289,7 @@ function Shell({ user }: { user: User }) {
   const openReplies = useCallback((focus?: string) => { setRepOpen({ focus }); try { if (!history.state?.rep) history.pushState({ rep: 1 }, ''); } catch {} }, []);
   const closeReplies = useCallback(() => { if (history.state?.rep) history.back(); else setRepOpen(null); }, []);
   useEffect(() => {
-    const onPop = () => setRepOpen(null);
+    const onPop = () => { if (!history.state?.rep) setRepOpen(null); };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);

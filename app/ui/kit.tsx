@@ -78,6 +78,26 @@ type DialogOpts = { title: string; body: ReactNode | ((close: (v: unknown) => vo
 type UiCtx = { toast: (msg: ReactNode, action?: { label: string; run: () => void }) => void; dialog: (o: DialogOpts) => Promise<unknown> };
 
 const Ctx = createContext<UiCtx>(null as never);
+
+/*
+ * כפתור "אחורה" (בטלפון ובדפדפן) סוגר את החלונית הפתוחה במקום לצאת מהמסך:
+ * כל חלונית — ומסך פנימי בתוכה — מוסיפים רשומה להיסטוריה (שומרים את מה שהיה בה, כדי שמסכים מתחת לא ייסגרו).
+ */
+const st = () => (history.state && typeof history.state === 'object' ? history.state : {}) as Record<string, unknown>;
+const depthNow = () => (st().dlgSub ? 2 : st().dlg ? 1 : 0);
+/** מסך פנימי בתוך חלונית (למשל "תזמון הודעה"): אחורה חוזר ממנו לחלונית */
+export function useDialogSub(open: boolean, onBack: () => void) {
+  const back = useRef(onBack); back.current = onBack;
+  useEffect(() => {
+    if (!open) return;
+    try { history.pushState({ ...st(), dlg: 1, dlgSub: 1 }, ''); } catch {}
+    const f = () => { if (!st().dlgSub) back.current(); };
+    window.addEventListener('popstate', f);
+    return () => window.removeEventListener('popstate', f);
+  }, [open]);
+  // יוצאים מהמסך הפנימי בכפתור — מורידים גם את הרשומה שלו
+  return () => { if (st().dlgSub) { history.back(); } else back.current(); };
+}
 export const useUi = () => useContext(Ctx);
 
 export function UiProvider({ children }: { children: ReactNode }) {
@@ -94,6 +114,17 @@ export function UiProvider({ children }: { children: ReactNode }) {
 
   const dialog = useCallback((o: DialogOpts) => new Promise<unknown>((resolve) => setDlg({ ...o, resolve })), []);
 
+  // אחורה כשחלונית פתוחה — סוגר אותה
+  const open = !!dlg;
+  useEffect(() => {
+    if (!open) return;
+    // חלונית שנפתחת מיד אחרי אחרת — משתמשת באותה רשומה
+    if (!depthNow()) try { history.pushState({ ...st(), dlg: 1, dlgSub: undefined }, ''); } catch {}
+    const f = () => { if (!st().dlg) setDlg((d) => { d?.resolve(false); return null; }); };
+    window.addEventListener('popstate', f);
+    return () => window.removeEventListener('popstate', f);
+  }, [open]);
+
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
@@ -105,7 +136,18 @@ export function UiProvider({ children }: { children: ReactNode }) {
     if (!dlg && d.open) d.close();
   }, [dlg]);
 
-  const close = (v: unknown) => { const r = dlg?.resolve; setDlg(null); r?.(v); };
+  const openRef = useRef(false);
+  openRef.current = !!dlg;
+  const close = (v: unknown) => {
+    const r = dlg?.resolve; setDlg(null); r?.(v);
+    // נסגרה בכפתור — מורידים את הרשומות שלה מההיסטוריה (שאחורה הבא לא "יסגור" כלום),
+    // אלא אם בינתיים נפתחה חלונית חדשה (היא ממשיכה להשתמש ברשומה)
+    setTimeout(() => {
+      const n = depthNow();
+      if (openRef.current || !n) return;
+      try { history.go(-n); } catch {}
+    }, 60);
+  };
 
   return (
     <Ctx.Provider value={{ toast: showToast, dialog }}>

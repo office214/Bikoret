@@ -2043,12 +2043,17 @@ button.vp-chip { border: 0; cursor: pointer; font: inherit; font-size: .78em; fo
 body:has(.vlive) .vpops { bottom: calc(64px + env(safe-area-inset-bottom) + 100px); }
 @media (prefers-reduced-motion: reduce) { .vlive.open, .vlive.closing, .vl-n, .vl-dots i, .fab-mic.proc svg, .fab-mic.done { animation: none; } }
 
-/* תזמון "לא ענו": משני ל"שליחה עכשיו" — שעה, ואז כפתור שאומר בדיוק מה יקרה */
-.sched-lbl { display: block; font-weight: 700; margin-top: 8px; font-size: .95em; }
-.sched-box .sched { margin-top: 6px; gap: 10px; }
-.sched-box .sched input[type="time"] { height: 46px; min-width: 130px; font-size: 1.25em; font-weight: 700; text-align: center; }
+/* "לא ענו": "שליחה" ראשי, "תזמון הודעה" משני — ונפתח כמסך בתוך החלונית */
+.sched-open { width: 100%; height: 44px; justify-content: center; margin-top: 10px; }
+.sched-view { animation: sched-in .22s ease-out both; }
+@keyframes sched-in { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+.sched-back { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; color: var(--muted); font: inherit; font-size: .9em; font-weight: 600; padding: 4px 0; cursor: pointer; }
+.sched-h { margin: 6px 0 4px; font-size: 1.1em; }
+.sched-view .sched { justify-content: center; margin-top: 12px; gap: 10px; }
+.sched-view .sched input[type="time"] { height: 52px; min-width: 140px; font-size: 1.4em; font-weight: 700; text-align: center; }
 .sched-plus { border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: 8px 14px; font: inherit; font-size: .9em; font-weight: 600; cursor: pointer; }
-.sched-ok { width: 100%; height: 44px; justify-content: center; margin-top: 10px; }
+.sched-ok { margin-top: 14px; }
+@media (prefers-reduced-motion: reduce) { .sched-view { animation: none; } }
 
 /* "התעלם" — לא עוד אפשרות סימון: בלי מסגרת מלאה, אפור, עם ✕, ומופרד משאר הכפתורים */
 .btn.rep-skip, .rep-a .rep-skip { height: 34px; padding: 0 12px; border-radius: 999px; background: transparent; box-shadow: none;

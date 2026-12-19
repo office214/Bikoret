@@ -339,7 +339,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
   const openSection = (k: AdminSection) => { setSection(k); window.scrollTo(0, 0); try { history.pushState({ adm: k }, ''); } catch {} };
   const back = () => { if (history.state?.adm) history.back(); else setSection(null); };
   useEffect(() => {
-    const onPop = () => setSection(null);
+    const onPop = () => { if (!history.state?.adm) setSection(null); };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
