@@ -1884,3 +1884,15 @@ header.top .bar .grow { min-width: 0; }
 .btn.solid { box-shadow: 0 6px 16px -10px rgb(22 41 74 / .7); }
 .btn.logout { background: #fff; color: #C5221F; border: 0; box-shadow: inset 0 0 0 1px #E7A39C; }
 .btn.logout:hover:not(:disabled) { background: #FDF1EF; }
+header.top .bar .btn.sendb.na-send { gap: 5px; }
+header.top .bar .na-send .na-warn { font-size: 13px; line-height: 1; color: #FF8F87; margin-inline-end: -2px; }
+/* כפתור SMS ל"לא ענו": שלושה חלקים — אייקון · מספר · משולש עם "לא ענה" מתחתיו */
+header.top .bar .btn.sendb.na-send { gap: 7px; padding: 0 10px 0 12px; }
+header.top .bar .na-send .na-tag { display: inline-flex; flex-direction: column; align-items: center; line-height: 1; gap: 1px; }
+header.top .bar .na-send .na-tag .na-warn { font-size: 12px; color: #FF8F87; margin: 0; }
+header.top .bar .na-send .na-tag small { font-size: 9px; font-weight: 600; color: #C9D3E3; white-space: nowrap; }
+header.top .bar { gap: 6px; }
+header.top .bar .btn.sendb.na-send { gap: 5px; padding: 0 8px 0 10px; }
+header.top .bar .icon-btn { width: 32px; height: 32px; }
+header.top .bar .sync-mark svg { width: 22px; height: 22px; }
+header.top .bar h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

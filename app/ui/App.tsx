@@ -815,7 +815,7 @@ function NoAnswerButton({ rv, count }: { rv: ReviewState; count: number }) {
     <ScheduledChip rv={rv} />
     <AsyncButton className="btn sendb na-send" busyText="שולח…" disabled={!count} onClick={() => sms('noanswer', count)}
       aria-label={`שליחת SMS ל-${count} תלמידים שלא ענו`}>
-      <SmsGlyph size={16} /><b>{count}</b>
+      <SmsGlyph size={16} /><b>{count}</b><span className="na-tag" aria-hidden="true"><span className="na-warn">⚠</span><small>לא ענה</small></span>
     </AsyncButton>
   </>);
 }
