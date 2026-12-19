@@ -111,9 +111,9 @@ function close(a: string, b: string) {
 }
 
 /* בדיקה שנייה, בלי AI: האם מה שנשמע (raw) באמת נשמע כמו התלמיד שה-AI בחר. אם לא — לא מסמנים, שולחים להכרעה */
-const SND: Record<string, string> = { 'ח': 'כ', 'ק': 'כ', 'ט': 'ת', 'ש': 'ס', 'ע': 'א', 'ה': 'א', 'ו': '', 'י': '' };
+const SND: Record<string, string> = { 'ח': 'כ', 'ק': 'כ', 'ט': 'ס', 'ת': 'ס', 'ש': 'ס', 'ע': 'א', 'ה': 'א', 'ו': '', 'י': '' };   // ת≈ס: הגייה אשכנזית
 const snd = (w: string) => w[0] + [...w.slice(1)].map((c) => SND[c] ?? c).join('');
-const FILL = new Set(['גם', 'וגם', 'ו', 'את', 'פה', 'כאן', 'הוא', 'נמצא', 'הגיע', 'יש', 'נוכח'].map((w) => heb(w)));
+const FILL = new Set(['גם', 'וגם', 'ו', 'את', 'פה', 'כאן', 'הוא', 'נמצא', 'נמצאים', 'הגיע', 'הגיעו', 'יש', 'נוכח', 'הרב', 'רב', 'ר'].map((w) => heb(w)));
 const NICK: Record<string, string[]> = { 'משה': ['מוישי', 'מושי'], 'יצחק': ['איצי', 'איציק'], 'דוד': ['דודי'], 'אברהמ': ['אבי', 'אברמי'], 'יעקב': ['יענקי', 'קובי'], 'סמואל': ['שמוליק'], 'ישראל': ['שרוליק', 'שרולי'], 'מנכמ': ['מנדי'], 'אליהו': ['אלי'], 'יוספ': ['יוסי'], 'מרדכי': ['מוטי'], 'שלמה': ['שלומי'], 'יהודה': ['יודה'] };
 function simWords(a: string, b: string) {
   const x = snd(a), y = snd(b);
@@ -209,7 +209,16 @@ export async function voiceAi(reviewId: number, audio: string, mime: string) {
         ids = [...new Set([...others.filter((o) => o.v >= 0.6).slice(0, 2).map((o) => o.id), ...(mine >= 0.45 ? [ids[0]] : [])])];
       }
     }
-    const kind = !ids.length ? 'low' : ids.length > 1 ? (sure === false && x.i.length === 1 ? 'low' : 'amb') : sure ? 'ok' : 'low';
+    // ה-AI אמר שהשם לא ברשימה — אם בכל זאת יש מי שנשמע דומה (שם משפחה זהה וכו') — להכרעה; אין — "לא ברשימה"
+    const said = x.raw || x.heard;
+    if (!ids.length && x.present && heb(said).split(' ').some((w) => w && !FILL.has(w))) {
+      const sw = heb(said).split(' ').filter(Boolean);
+      const sameLast = (r: (typeof rows)[number]) => heb(r.last_name).split(' ').every((p) => sw.some((w) => close(w, p)));
+      ids = rows.map((r) => ({ id: r.id, v: nameSim(said, r.first_name, r.last_name), l: sameLast(r) })).filter((o) => o.v >= 0.6 || o.l)
+        .sort((a, b) => b.v - a.v).slice(0, 2).map((o) => o.id);
+      sure = false;
+    }
+    const kind = !ids.length ? 'low' : ids.length > 1 ? (sure === false && x.i.length <= 1 ? 'low' : 'amb') : sure ? 'ok' : 'low';
     return [{ kind, ids, heard: x.raw && sure === false ? x.raw : x.heard, score: 1, off: !x.present }];
   });
   return { ai: true as const, text: out.text, hits };

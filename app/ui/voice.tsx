@@ -250,6 +250,7 @@ export function VoiceLive({ v, me }: { v: ReturnType<typeof useVoice>; me: strin
               </Fragment>
             ))}
             {v.caption && <span className="interim">{v.caption} </span>}
+            {v.queued && <span className="vl-hint">ממתין ל-AI… </span>}
             {v.thinking && <span className="vl-dots" aria-label="מזהה"><i /><i /><i /></span>}
           </p>
         </div>
@@ -369,7 +370,6 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     setPops((l) => [...l.slice(-3), { id, n, kind }]);
     setTimeout(() => setPops((l) => l.filter((x) => x.id !== id)), 1700);
   }, []);
-  const errShown = useRef(0);
   const [sessAt, setSessAt] = useState(0);
   // עוצמת הקול — ישר למשתנה (בלי רינדור): הקו הרץ בחלונית זז לפי הדיבור
   const setLevel = useCallback((rms: number) => { level = Math.max(level, Math.min(1, rms * 9)); }, []);
@@ -397,6 +397,8 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
   const latest = useRef({ entries, real, vd, refresh, reviewId });
   latest.current = { entries, real, vd, refresh, reviewId };
   const queue = useRef(Promise.resolve());                 // משפטים מטופלים לפי הסדר
+  const waiting = useRef(false);                           // ה-AI עמוס — הקטעים מחכים בתור
+  const [queued, setQueued] = useState(false);
   const dropped = useRef(new Set<number>());               // הקלטות שבוטלו ב-X: מה שעוד חוזר מה-AI לא מסומן
   const dropNow = useRef<() => void>(() => {});
   const marks = useRef<{ s: number; logId: number; idx: number }[]>([]);   // סימונים של כל הקלטה — לביטול ב-X
@@ -538,27 +540,33 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
   // זיהוי ב-AI: כל קטע נשלח מיד (במקביל), והתוצאות מטופלות לפי הסדר
   const startAi = useCallback(async () => {
     setMode('ai');
+    const vd0 = () => latest.current.vd;
+    type AiRes = { ai: boolean; text?: string; hits?: Hit[]; err?: string };
+    const post = (audio: string) => vd0().post<AiRes>({ op: 'ai', audio, mime: 'audio/wav' })
+      .catch(() => vd0().post<AiRes>({ op: 'ai', audio, mime: 'audio/wav' }))   // ניסיון חוזר אחד
+      .catch((e) => ({ ai: false, err: errMsg(e) }) as AiRes);
     const send = (audio: string) => {
       const at = Date.now(), s = sess.current;
-      const { vd } = latest.current;
       busy.current++; setThinking(true);
-      const p = vd.post<{ ai: boolean; text?: string; hits?: Hit[] }>({ op: 'ai', audio, mime: 'audio/wav' })
-        .catch(() => vd.post<{ ai: boolean; text?: string; hits?: Hit[] }>({ op: 'ai', audio, mime: 'audio/wav' }))   // ניסיון חוזר אחד
-        .catch((e) => ({ ai: false, err: errMsg(e) }) as { ai: false; err: string });
+      // כשה-AI עמוס יש תור: קטעים חדשים לא נשלחים עכשיו (שלא "ישרפו" ניסיונות) — מחכים לתורם
+      const early = waiting.current ? null : post(audio);
       const gone = new Promise<null>((res) => { const prev = dropNow.current; dropNow.current = () => { prev(); res(null); }; });
       queue.current = queue.current.then(async () => {
-        const r = dropped.current.has(s) ? null : await Promise.race([p, gone]);
+        let r = dropped.current.has(s) ? null : await Promise.race([early ?? post(audio), gone]);
+        // ה-AI עמוס — לא עוברים לזיהוי אחר: הקטע מחכה בתור ונשלח שוב (כל פעם קצת יותר מאוחר), עד 10 דקות
+        let wait = 4000;
+        while (r && !r.ai && !dropped.current.has(s) && Date.now() - at < 10 * 60_000) {
+          if (!waiting.current) { waiting.current = true; setQueued(true); toast('ה-AI עמוס כרגע — ההקלטות נשמרות בתור ויסומנו כשיתפנה', undefined, 3500); }
+          if (!(await Promise.race([new Promise((res) => setTimeout(() => res(true), wait)), gone]))) { r = null; break; }
+          wait = Math.min(wait * 2, 30_000);
+          r = dropped.current.has(s) ? null : await Promise.race([post(audio), gone]);
+        }
         busy.current--;
         setThinking(busy.current > 0);
+        if (r?.ai || busy.current === 0) { waiting.current = false; setQueued(false); }
         if (!r || dropped.current.has(s)) return;
         if (r.ai) return apply(r.text || '', r.hits || [], at, s);
-        // ה-AI לא זמין כרגע — עוברים לזיהוי של הדפדפן (אם יש)
-        const C = getSR();
-        if (want.current && mic.current && C) {
-          mic.current.stop(false); mic.current = null;
-          toast('ה-AI עמוס כרגע — ממשיך עם הזיהוי של הדפדפן');
-          startSr(C);
-        } else if (want.current && !rec.current && Date.now() - errShown.current > 60_000) { errShown.current = Date.now(); toast('err' in r ? r.err : 'ה-AI עמוס כרגע — נסה שוב בעוד דקה'); }
+        toast('ה-AI לא התפנה — חלק מההקלטה לא זוהה', undefined, 3000);
       });
     };
     try {
@@ -567,7 +575,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     } catch {
       toast('אין הרשאה למיקרופון — מאשרים בהגדרות הדפדפן'); stop();
     }
-  }, [apply, startSr, stop, toast]);
+  }, [apply, stop, toast]);
 
   const start = useCallback(async () => {
     const C = getSR();
@@ -612,7 +620,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     refresh(); vd.load();
   }, [toast]);
 
-  return { on, caption, mode, hearing, thinking, done, pops, sessAt, log: vd.log, undo, start, stop, cancel, toggle: () => (want.current ? stop() : start()) };
+  return { on, caption, mode, hearing, thinking, queued, done, pops, sessAt, log: vd.log, undo, start, stop, cancel, toggle: () => (want.current ? stop() : start()) };
 }
 
 /* ---------- כרטיסיות "לבדיקה" מהמיקרופון (בתוך חלונית הבדיקה) ---------- */

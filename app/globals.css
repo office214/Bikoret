@@ -2110,3 +2110,10 @@ body:has(.list-wrap.has-alpha) .stu.fbar { margin-inline-end: 0; margin-inline-s
 @keyframes toast-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
 @keyframes toast-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px) scale(.97); } }
 @media (prefers-reduced-motion: reduce) { .toast, .toast.out { animation-duration: .01s; } }
+/* ה-pill של האותיות — צמוד יותר לאותיות */
+.alpha.r { width: 20px; inset-inline-start: 4px; padding: 6px 0; border-radius: 10px; }
+.alpha.r.active { border-radius: 10px; }
+.alpha.r span { width: 18px; font-size: 13px; }
+.list-wrap.has-alpha .list, body:has(.list-wrap.has-alpha) .stu.fbar { margin-inline-start: 26px; }
+.list-wrap.has-alpha .letter { padding-inline-start: 34px; }
+@media (min-width: 720px) { .alpha.r { inset-inline-start: max(4px, calc((100vw - 660px) / 2 - 4px)); } }
