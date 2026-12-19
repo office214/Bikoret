@@ -142,21 +142,20 @@ function NoAnswerBody({ count, test, close, onNow }: { count: number; test: bool
       {test
         ? <p><Warn />מצב בדיקה: תישלח הודעה לדוגמה <b>רק למספר הבדיקה</b> (במקום ל-{count} תלמידים).</p>
         : <p>יישלח ל-<b>{count}</b> תלמידים שמסומנים &quot;לא ענה&quot;, בעברית או באנגלית לפי המסד.</p>}
-      <button type="button" className={'btn solid sendb send-go' + (busy && !out ? ' busy' : '')} disabled={busy} aria-busy={busy && !out} onClick={now}>
+      <fieldset className="sched-box" disabled={busy}>
+        <label className="sched-lbl" htmlFor="sched-t">באיזו שעה לשלוח?</label>
+        <div className="sched">
+          <input id="sched-t" type="time" value={t} onChange={(e) => setT(e.target.value)} aria-label="שעת השליחה" />
+          <button type="button" className="sched-plus" onClick={() => setT(hhmm(new Date((/^\d{2}:\d{2}$/.test(t) ? atOf(t).getTime() : Date.now()) + 30 * 60_000)))}>+ חצי שעה</button>
+        </div>
+        <button type="button" className="btn solid send-go sched-ok" disabled={!/^\d{2}:\d{2}$/.test(t)} onClick={() => close({ at: t })}>אישור התזמון ל-{t || '…'}</button>
+        <p className="sub sched-note">ההודעה תצא לבד בשעה הזו (גם כשהאפליקציה סגורה) — למי שעדיין &quot;לא ענה&quot; באותו רגע.</p>
+      </fieldset>
+      <div className="or-sep"><span>או</span></div>
+      <button type="button" className={'btn sendb send-now' + (busy && !out ? ' busy' : '')} disabled={busy} aria-busy={busy && !out} onClick={now}>
         {!busy ? 'שליחה עכשיו' : !out ? 'שולח…' : out === 'wait' ? 'ממשיך ברקע…' : out === 'ok' ? 'נשלח' : 'לא נשלח'}
         <span className="send-dots"><span className="sdot sms" aria-hidden="true"><SmsGlyph /><Badge m={out} /></span></span>
       </button>
-      <fieldset className="sched-box" disabled={busy}>
-        <div className="or-sep"><span>או בשעה מסוימת</span></div>
-        <div className="sched">
-          <input type="time" value={t} onChange={(e) => setT(e.target.value)} aria-label="שעת השליחה" />
-          <button type="button" className="btn" disabled={!/^\d{2}:\d{2}$/.test(t)} onClick={() => close({ at: t })}>⏰ תזמון</button>
-        </div>
-        <div className="sched-quick">
-          {[15, 30, 60].map((m) => <button type="button" key={m} onClick={() => setT(hhmm(new Date(Date.now() + m * 60_000)))}>בעוד {m === 60 ? 'שעה' : `${m} דק׳`}</button>)}
-        </div>
-        <p className="sub sched-note">ההודעה תצא לבד בשעה שנבחרה (גם כשהאפליקציה סגורה) — למי שעדיין &quot;לא ענה&quot; באותו רגע.</p>
-      </fieldset>
     </>
   );
 }

@@ -178,38 +178,82 @@ export function VoicePops({ pops }: { pops: Pop[] }) {
   );
 }
 
+/** עוצמת הקול עכשיו (0–1) — הקו הרץ בחלונית קורא ממנה, בלי רינדור של React */
+let level = 0;
+
+/** קו רץ (כמו בממשק של Claude): כל כמה עשיריות שנייה נכנסת מקף חדש לפי הקול, והקו זז הלאה. צבע אחיד. */
+function Wave() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c) return;
+    const g = c.getContext('2d');
+    if (!g) return;
+    const STEP = 6, BAR = 3;
+    let hist: number[] = [], raf = 0, last = 0, smooth = 0;
+    const draw = (t: number) => {
+      raf = requestAnimationFrame(draw);
+      if (t - last < 60) return;
+      last = t;
+      const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+      if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+      smooth = Math.max(level, smooth * 0.6);
+      level *= 0.9;                                          // בלי קול חדש — יורד לאט חזרה לנקודות
+      const n = Math.ceil(w / STEP) + 1;
+      hist = [smooth, ...hist].slice(0, n);
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = getComputedStyle(c).color;
+      hist.forEach((v, i) => {
+        const bh = Math.max(BAR, Math.min(h, v * h * 1.25));
+        const x = i * STEP;                                  // החדש ליד הכפתור (שמאל), וזז ימינה
+        g.globalAlpha = Math.max(0.25, 1 - (i / n) * 0.7);
+        g.beginPath();
+        g.roundRect(x, (h - bh) / 2, BAR, bh, BAR / 2);
+        g.fill();
+      });
+    };
+    raf = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  return <canvas ref={ref} className="vl-wave" aria-hidden="true" />;
+}
+
 /**
- * בזמן ההקלטה: חלונית קטנה שיוצאת מכפתור המיקרופון — המילים שנשמעו (עם השמות שסומנו), ומתחתם פסים שזזים לפי הקול.
- * נסגרת לתוך הכפתור (כפתור ה-✓) כשעוצרים.
+ * בזמן ההקלטה: חלונית בגובה הכפתור שיוצאת ממנו (הכפתור — חץ שליחה — בתוכה, בקצה), ובתוכה המילים שנשמעו
+ * (עם השמות שסומנו) וקו רץ לפי הקול. X בצד השני מבטל את ההקלטה. נסגרת לתוך הכפתור.
  */
 export function VoiceLive({ v, me }: { v: ReturnType<typeof useVoice>; me: string }) {
   const [shown, setShown] = useState(v.on);
   useEffect(() => {
     if (v.on) { setShown(true); return; }
-    const t = setTimeout(() => setShown(false), 260);          // אנימציית הסגירה
+    const t = setTimeout(() => setShown(false), 280);          // אנימציית הסגירה
     return () => clearTimeout(t);
   }, [v.on]);
-  const box = useRef<HTMLDivElement>(null);
-  const lines = v.log.filter((l) => l.s === v.sessAt && isMine(l, me)).slice(-4);
-  useEffect(() => { const el = box.current; if (el) el.scrollTop = el.scrollHeight; }, [lines.length, v.caption, v.thinking]);
   if (!shown) return null;
+  const lines = v.log.filter((l) => l.s === v.sessAt && isMine(l, me)).slice(-3);
   return (
     <div className={'vlive' + (v.on ? ' open' : ' closing')} role="status" aria-live="polite">
-      <div className="vl-text" ref={box}>
-        {!lines.length && !v.caption && !v.thinking && <p className="vl-hint">אמור שמות של תלמידים שנמצאים…</p>}
-        {lines.map((l) => (
-          <p key={l.id} className="vl-line">
-            {l.text}{' '}
-            {l.names.map((x, j) => (
-              <span key={j} className={'vl-n ' + x.r}>{x.r === 'ok' ? '✓ ' : x.r === 'off' ? '✕ ' : x.r === 'check' ? '? ' : ''}{x.n}</span>
+      <button type="button" className="vl-x" onClick={v.cancel} aria-label="ביטול ההקלטה" disabled={!v.on}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" /></svg>
+      </button>
+      <div className="vl-mid">
+        <div className="vl-text">
+          <p className="vl-line">
+            {!lines.length && !v.caption && !v.thinking && <span className="vl-hint">אמור שמות של מי שנמצא…</span>}
+            {lines.map((l) => (
+              <Fragment key={l.id}>
+                {l.text}{' '}
+                {l.names.map((x, j) => (
+                  <span key={j} className={'vl-n ' + x.r}>{x.r === 'ok' ? '✓ ' : x.r === 'off' ? '✕ ' : x.r === 'check' ? '? ' : ''}{x.n}</span>
+                ))}{' '}
+              </Fragment>
             ))}
+            {v.caption && <span className="interim">{v.caption} </span>}
+            {v.thinking && <span className="vl-dots" aria-label="מזהה"><i /><i /><i /></span>}
           </p>
-        ))}
-        {v.caption && <p className="vl-line interim">{v.caption}</p>}
-        {v.thinking && <p className="vl-line interim"><span className="vl-dots" aria-label="מזהה"><i /><i /><i /></span></p>}
-      </div>
-      <div className={'vl-wave' + (v.hearing ? ' hear' : '')} aria-hidden="true">
-        {Array.from({ length: 13 }, (_, i) => <i key={i} style={{ ['--k' as string]: String(0.35 + ((i * 7) % 5) / 6), animationDelay: `${-(i * 0.13)}s` }} />)}
+        </div>
+        <Wave />
       </div>
     </div>
   );
@@ -219,11 +263,13 @@ export function VoiceLive({ v, me }: { v: ReturnType<typeof useVoice>; me: strin
 
 const RATE = 16000;
 /** קטע דיבור נחתך אחרי שתיקה כזו */
-const GAP_MS = 900;
+const GAP_MS = 700;
 /** קטע ארוך — נחתך כבר בהפסקה קצרה, ולא יותר מזה בכל מקרה */
 const SOFT_MS = 9000, HARD_MS = 15000;
-/** לא יותר מקריאה אחת ל-Gemini בכל 6 שניות: שמות שנאמרים ברצף מצטרפים לאותו קטע (בתוך המכסה החינמית) */
-const MIN_GAP_SEND = 6000;
+/** לא יותר מקריאה אחת ל-Gemini בכל 4 שניות: שמות שנאמרים ברצף מצטרפים לאותו קטע (בתוך המכסה החינמית) */
+const MIN_GAP_SEND = 4000;
+/** כשחותכים באמצע דיבור — הסוף נכנס גם לקטע הבא, שלא ייחתך שם באמצע (כפילות מסוננת) */
+const OVERLAP_MS = 800;
 
 function wav(chunks: Float32Array[], rate: number): string {
   // דגימה מחדש ל-16kHz (ממוצע) ו-PCM של 16 ביט
@@ -263,8 +309,10 @@ async function openMic(onSeg: (b64: string) => void, onLevel: (talking: boolean)
   let lastSend = 0;
   const flush = () => {
     lastSend = Date.now();
+    const mid = quietMs < 250 && seg.length > 0;            // נחתך תוך כדי דיבור
     if (seg.length && talkMs >= 300) onSeg(wav(seg, rate));
-    seg = []; talkMs = 0; quietMs = 0; segMs = 0;
+    const keep = mid ? Math.ceil(OVERLAP_MS / blockMs) : 0;
+    seg = keep ? seg.slice(-keep) : []; talkMs = 0; quietMs = 0; segMs = blockMs * seg.length;
   };
   proc.onaudioprocess = (ev) => {
     const d = new Float32Array(ev.inputBuffer.getChannelData(0));
@@ -283,7 +331,7 @@ async function openMic(onSeg: (b64: string) => void, onLevel: (talking: boolean)
     segMs += blockMs;
     if (loud) { talkMs += blockMs; quietMs = 0; } else quietMs += blockMs;
     const ready = Date.now() - lastSend >= MIN_GAP_SEND;
-    if ((quietMs >= GAP_MS && ready) || (segMs >= SOFT_MS && quietMs >= 250 && ready) || segMs >= HARD_MS) flush();
+    if ((quietMs >= GAP_MS && ready) || (segMs >= SOFT_MS && quietMs >= 150 && ready) || segMs >= HARD_MS) flush();
   };
   src.connect(proc); proc.connect(ctx.destination);
   return {
@@ -304,7 +352,7 @@ const checkAi = (reviewId: number) => (aiReady ??= api<{ ready: boolean }>(`/api
 export function useVoice({ reviewId, entries, real, vd, refresh }: {
   reviewId: number | undefined; entries: Map<string, Entry>; real: boolean; vd: VoiceData; refresh: () => void;
 }) {
-  const { toast } = useUi();
+  const { toast, dialog } = useUi();
   const [on, setOn] = useState(false);
   const [caption, setCaption] = useState('');     // מה שנשמע עכשיו (עוד לא סופי) / מצב ההקלטה
   const [hearing, setHearing] = useState(false);  // מישהו מדבר עכשיו
@@ -318,10 +366,20 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
   }, []);
   const errShown = useRef(0);
   const [sessAt, setSessAt] = useState(0);
-  // עוצמת הקול — ישר למשתנה CSS (בלי רינדור): הפסים בחלונית זזים לפי הדיבור
-  const setLevel = useCallback((rms: number) => {
-    document.documentElement.style.setProperty('--vlevel', Math.min(1, rms * 9).toFixed(2));
-  }, []);
+  // עוצמת הקול — ישר למשתנה (בלי רינדור): הקו הרץ בחלונית זז לפי הדיבור
+  const setLevel = useCallback((rms: number) => { level = Math.max(level, Math.min(1, rms * 9)); }, []);
+  // אחרי סיום ההקלטה: הכפתור מראה שעוד מעבדים, ובסוף ✓ לרגע
+  const [done, setDone] = useState(false);
+  const wasBusy = useRef(false);
+  useEffect(() => {
+    if (thinking || on) { wasBusy.current = wasBusy.current || (thinking && !on); return; }
+    if (!wasBusy.current) return;
+    wasBusy.current = false;
+    if (dropped.current.has(sess.current)) return;        // בוטל ב-X — בלי ✓
+    setDone(true);
+    const t = setTimeout(() => setDone(false), 1400);
+    return () => clearTimeout(t);
+  }, [thinking, on]);
   const [mode, setMode] = useState<'ai' | 'sr'>('sr');
   const want = useRef(false);
   const rec = useRef<SR | null>(null);
@@ -333,6 +391,9 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
   const latest = useRef({ entries, real, vd, refresh, reviewId });
   latest.current = { entries, real, vd, refresh, reviewId };
   const queue = useRef(Promise.resolve());                 // משפטים מטופלים לפי הסדר
+  const dropped = useRef(new Set<number>());               // הקלטות שבוטלו ב-X: מה שעוד חוזר מה-AI לא מסומן
+  const dropNow = useRef<() => void>(() => {});
+  const marks = useRef<{ s: number; logId: number; idx: number }[]>([]);   // סימונים של כל הקלטה — לביטול ב-X
 
   /** משפט שזוהה: מסמן את מי שבטוח, שולח ל"לבדיקה" את השאר, ושומר בתמלול */
   const apply = useCallback(async (text: string, best: Hit[], at: number, s: number) => {
@@ -381,7 +442,8 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     text = text.trim();
     if (!text) return;
     vd.setLog((l) => [...l, { id: -at, by: '', dev: myDev(), s, at, text, names }]);
-    await vd.post({ op: 'log', sess: s, text, names, dev: myDev() }).catch(() => {});
+    const r = await vd.post<{ id: number }>({ op: 'log', sess: s, text, names, dev: myDev() }).catch(() => null);
+    if (r?.id) names.forEach((x, idx) => { if (x.r === 'ok') marks.current.push({ s, logId: r.id, idx }); });
     vd.load();
   }, [pop]);
 
@@ -412,6 +474,32 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     lock.current?.release().catch(() => {}); lock.current = null;
   }, []);
 
+  /** X: עוצר בלי לשלוח את מה שנשאר, ומציע לבטל גם את מי שכבר סומן בהקלטה הזו */
+  const cancel = useCallback(async () => {
+    const s = sess.current;
+    want.current = false;
+    setOn(false); setCaption(''); setHearing(false);
+    try { rec.current?.abort(); } catch {}
+    rec.current = null;
+    mic.current?.stop(false); mic.current = null;
+    lock.current?.release().catch(() => {}); lock.current = null;
+    dropped.current.add(s); dropNow.current(); dropNow.current = () => {};
+    await queue.current;                                   // משפט שבאמצע הסימון — שיסתיים קודם
+    const mine = marks.current.filter((m) => m.s === s);
+    if (!mine.length) { toast('ההקלטה בוטלה'); return; }
+    const yes = await dialog({ title: 'ההקלטה בוטלה', body: <p>{mine.length === 1 ? <>בהקלטה הזו כבר סומן <b>תלמיד אחד</b> כנוכח. לבטל גם אותו?</> : <>בהקלטה הזו כבר סומנו <b>{mine.length}</b> נוכחים. לבטל גם אותם?</>}</p>, ok: 'לבטל את הסימונים', cancel: 'להשאיר' });
+    if (!yes) return;
+    const { vd, refresh } = latest.current;
+    let n = 0;
+    for (const m of mine) {
+      try { await vd.post({ op: 'undo', logId: m.logId, idx: m.idx }); n++; } catch {}
+    }
+    marks.current = marks.current.filter((m) => m.s !== s);
+    recent.current.clear();
+    refresh(); vd.load();
+    toast(n ? `בוטלו ${n} סימונים` : 'הסימונים כבר שונו — לא בוטל דבר');
+  }, [dialog, toast]);
+
   const startSr = useCallback((C: new () => SR) => {
     setMode('sr');
     const run = () => {
@@ -421,7 +509,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
         for (let i = e.resultIndex; i < e.results.length; i++) {
           const res = e.results[i];
           if (res.isFinal) handle(Array.from(res, (a) => a.transcript));
-          else setCaption(res[0].transcript);
+          else { setCaption(res[0].transcript); level = Math.max(level, 0.45 + Math.random() * 0.45); }
         }
       };
       r.onerror = (e) => {
@@ -446,10 +534,12 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
       const p = vd.post<{ ai: boolean; text?: string; hits?: Hit[] }>({ op: 'ai', audio, mime: 'audio/wav' })
         .catch(() => vd.post<{ ai: boolean; text?: string; hits?: Hit[] }>({ op: 'ai', audio, mime: 'audio/wav' }))   // ניסיון חוזר אחד
         .catch((e) => ({ ai: false, err: errMsg(e) }) as { ai: false; err: string });
+      const gone = new Promise<null>((res) => { const prev = dropNow.current; dropNow.current = () => { prev(); res(null); }; });
       queue.current = queue.current.then(async () => {
-        const r = await p;
+        const r = dropped.current.has(s) ? null : await Promise.race([p, gone]);
         busy.current--;
         setThinking(busy.current > 0);
+        if (!r || dropped.current.has(s)) return;
         if (r.ai) return apply(r.text || '', r.hits || [], at, s);
         // ה-AI לא זמין כרגע — עוברים לזיהוי של הדפדפן (אם יש)
         const C = getSR();
@@ -505,7 +595,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     refresh(); vd.load();
   }, [toast]);
 
-  return { on, caption, mode, hearing, thinking, pops, sessAt, log: vd.log, undo, start, stop, toggle: () => (want.current ? stop() : start()) };
+  return { on, caption, mode, hearing, thinking, done, pops, sessAt, log: vd.log, undo, start, stop, cancel, toggle: () => (want.current ? stop() : start()) };
 }
 
 /* ---------- כרטיסיות "לבדיקה" מהמיקרופון (בתוך חלונית הבדיקה) ---------- */
