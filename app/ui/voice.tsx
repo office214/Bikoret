@@ -426,7 +426,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
         const e = entries.get(h.ids[0]);
         if (!e) continue;
         const nm = `${e.last_name} ${e.first_name}`;
-        if ((recent.current.get(e.id) || 0) > at - 15000) continue;
+        if ((recent.current.get(e.id) || 0) > at - 15000) { names.push({ n: nm, r: 'already' }); continue; }   // נאמר שוב — מופיע בתמלול (לא נעלם בשקט)
         recent.current.set(e.id, at);
         if (columnOf(e.status) === 'נוכח') { names.push({ n: nm, r: 'already' }); continue; }
         if (!isInitial(e, real)) { await item(show(h.heard), [e.id], 'marked'); names.push({ n: nm, r: 'check' }); continue; }

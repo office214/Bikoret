@@ -402,7 +402,7 @@ export async function transcribeAudio(audio: string, mime: string, partial = fal
  * null = אין מפתח / כל הדגמים עמוסים (המסך עובר לזיהוי של הדפדפן).
  */
 export type VoiceAi = { text: string; names: { heard: string; i: number[]; sure: boolean; present: boolean }[] };
-export async function voiceNames(audio: string, mime: string, roster: string[]): Promise<VoiceAi | null> {
+export async function voiceNames(audio: string, mime: string, roster: string[], notes: string[] = []): Promise<VoiceAi | null> {
   const key = await geminiKey();
   if (!key) return null;
   const list = roster.map((n, i) => `${i + 1}. ${n}`).join('\n');
@@ -416,7 +416,7 @@ Return JSON:
 - names: one entry for each student name said, in order:
   - heard: the words said for that name.
   - i: the list number(s). One number when it is clear who it is. Several numbers only when the speaker said something that fits several students equally (e.g. a last name shared by several students and no first name).
-Students marked * in the list share their last name with another student. For them the FIRST name decides: listen carefully for it — it may come before or after the last name ("כהן משה", "משה כהן"), right after a quick run of names, or as a common short form or nickname (משה→מוישי/מושי, יצחק→איצי, דוד→דודי, אברהם→אבי, יעקב→יענקי, שמואל→שמוליק, ישראל→שרוליק, מנחם→מנדי, אליהו→אלי). If any first name (or its short form) was said, return ONLY the matching number, even if the speaker said it fast. Return several numbers only when truly no first name was said.
+Students marked * in the list share their last name with another student. For them the FIRST name decides: listen carefully for it — it may come before or after the last name ("כהן משה", "משה כהן"), right after a quick run of names, or as a common short form or nickname (משה→מוישי/מושי, יצחק→איצי, דוד→דודי, אברהם→אבי, יעקב→יענקי, שמואל→שמוליק, ישראל→שרוליק, מנחם→מנדי, אליהו→אלי). If any first name (or its short form) was said, return ONLY the matching number, even if the speaker said it fast. Return several numbers only when truly no first name was said.${notes.length ? `\nSame first and last name — one has a middle name. Each of these is a separate student; when both are said, return both (they are NOT a repetition):\n${notes.join('\n')}` : ''}
   - sure: true when you are confident; false when the audio was unclear and it is a best guess.
   - present: true when the speaker says the student is here (the normal case). false when the speaker says the student is NOT here or corrects himself about him (e.g. "כהן לא פה", "לוי לא נמצא", "תמחק את פרידמן", "טעות, גולדברג לא", "בעצם בלי כהן").
 The speaker often reads FAST, names running together with no pause between them ("כהן לוי פרידמן גולדברג"). Listen to the whole recording carefully and list EVERY name said, in order — do not skip a name because it was short, quick or partly swallowed; if a name was only partly heard, give your best guess with sure=false rather than leaving it out. The recording may start or end in the middle of a name; include it if it can be recognized.

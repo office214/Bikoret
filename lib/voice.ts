@@ -119,15 +119,29 @@ export async function voiceAi(reviewId: number, audio: string, mime: string) {
   // שם משפחה שיש לכמה תלמידים — מסומן ב-* כדי שה-AI יקשיב לשם הפרטי
   const fam = new Map<string, number>();
   for (const r of rows) fam.set(r.last_name.trim(), (fam.get(r.last_name.trim()) || 0) + 1);
-  const out = await voiceNames(audio, mime, rows.map((r) => `${r.last_name} ${r.first_name}${(fam.get(r.last_name.trim()) || 0) > 1 ? ' *' : ''}`));
+  // שני תלמידים עם אותו שם פרטי ומשפחה, ורק לאחד שם אמצעי ("דביר כהן" / "דביר ידידיה כהן") — הסבר מפורש ל-AI
+  const notes: string[] = [];
+  rows.forEach((a, i) => rows.forEach((b, j) => {
+    if (i === j || heb(a.last_name) !== heb(b.last_name)) return;
+    const fa = heb(a.first_name).split(' '), fb = heb(b.first_name).split(' ');
+    if (fb.length > fa.length && fa.every((w, k) => w === fb[k])) {
+      const extra = b.first_name.trim().split(/\s+/).slice(fa.length).join(' ');
+      notes.push(`"${a.first_name} ${a.last_name}" (#${i + 1}) and "${b.first_name} ${b.last_name}" (#${j + 1}) are two different students: if "${extra}" was said → #${j + 1}; if only "${a.first_name} ${a.last_name}" (without "${extra}") → #${i + 1}.`);
+    }
+  }));
+  const out = await voiceNames(audio, mime, rows.map((r) => `${r.last_name} ${r.first_name}${(fam.get(r.last_name.trim()) || 0) > 1 ? ' *' : ''}`), notes);
   if (!out) return { ai: false as const };
   const hits = out.names.map((x) => {
     let ids = [...new Set(x.i.map((n) => rows[n - 1]?.id).filter((id): id is string => !!id))];
-    // כמה אפשרויות, אבל נאמר גם שם פרטי שמתאים רק לאחד מהם — הוא
-    if (ids.length > 1) {
-      const words = heb(x.heard).split(' ').filter(Boolean);
-      const fits = ids.filter((id) => { const r = rows.find((y) => y.id === id)!; const f = heb(r.first_name); return !!f && words.some((w) => close(w, f)); });
-      if (fits.length === 1) ids = fits;
+    // בודקים מול מה שנאמר: בין התלמידים עם אותו שם משפחה — מי שכל השם הפרטי שלו נאמר (ואם לשניים — מי שנאמר לו יותר, כמו שם אמצעי)
+    const words = heb(x.heard).split(' ').filter(Boolean);
+    const fams = new Set(ids.map((id) => heb(rows.find((y) => y.id === id)!.last_name)));
+    const group = rows.filter((r) => fams.has(heb(r.last_name)));
+    if (group.length > 1) {
+      const said = group.map((r) => { const f = heb(r.first_name).split(' ').filter(Boolean); return { id: r.id, n: f.length && f.every((p) => words.some((w) => close(w, p))) ? f.length : 0 }; });
+      const top = Math.max(...said.map((s) => s.n));
+      const best = said.filter((s) => s.n === top);
+      if (top > 0 && best.length === 1) ids = [best[0].id];
     }
     return { kind: ids.length > 1 ? 'amb' : x.sure ? 'ok' : 'low', ids, heard: x.heard, score: 1, off: !x.present };
   }).filter((h) => h.ids.length);
