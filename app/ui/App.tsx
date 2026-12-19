@@ -10,7 +10,7 @@ import { typeLabel } from './kit';
 import { LockGate } from './lock';
 import { useSoftOverscroll } from './overscroll';
 import { BridgeWarn, RepliesBar, RepliesSheet, SendDot, SmsGlyph, useReplies } from './replies';
-import { MicGlyph, useVoice, useVoiceData, VoiceCards, VoicePanel, VoicePops } from './voice';
+import { MicGlyph, useVoice, useVoiceData, VoiceCards, VoiceLive, VoicePanel, VoicePops } from './voice';
 import { RequestsBar } from './requests';
 import { AlphaIndex, AttendanceTrack } from './track';
 
@@ -407,11 +407,14 @@ function Shell({ user }: { user: User }) {
             )}
             {/* בזמן ההקלטה: הכפתור עצמו "נושם" (וטבעת זהב מסתובבת כשה-AI מזהה); לחיצה עוצרת */}
             <button type="button" className={'fab fab-mic' + (voice.on ? ' live' : '') + (voice.on && voice.thinking ? ' think' : '') + (voice.on && voice.hearing ? ' hear' : '')}
-              onClick={voice.toggle} aria-pressed={voice.on} aria-label={voice.on ? 'מקשיב — לחיצה לעצירה' : 'סימון נוכחים בקול'}>
-              <MicGlyph size={26} />
+              onClick={voice.toggle} aria-pressed={voice.on} aria-label={voice.on ? 'סיום ההקלטה' : 'סימון נוכחים בקול'}>
+              {voice.on
+                ? <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
+                : <MicGlyph size={26} />}
             </button>
           </div>
         )}
+        {tab === 'review' && rv.review && <VoiceLive v={voice} me={user.name} />}
         {tab === 'review' && rv.review && <VoicePops pops={voice.pops} />}
         {repOpen && rv.review && (
           <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies}

@@ -178,6 +178,43 @@ export function VoicePops({ pops }: { pops: Pop[] }) {
   );
 }
 
+/**
+ * בזמן ההקלטה: חלונית קטנה שיוצאת מכפתור המיקרופון — המילים שנשמעו (עם השמות שסומנו), ומתחתם פסים שזזים לפי הקול.
+ * נסגרת לתוך הכפתור (כפתור ה-✓) כשעוצרים.
+ */
+export function VoiceLive({ v, me }: { v: ReturnType<typeof useVoice>; me: string }) {
+  const [shown, setShown] = useState(v.on);
+  useEffect(() => {
+    if (v.on) { setShown(true); return; }
+    const t = setTimeout(() => setShown(false), 260);          // אנימציית הסגירה
+    return () => clearTimeout(t);
+  }, [v.on]);
+  const box = useRef<HTMLDivElement>(null);
+  const lines = v.log.filter((l) => l.s === v.sessAt && isMine(l, me)).slice(-4);
+  useEffect(() => { const el = box.current; if (el) el.scrollTop = el.scrollHeight; }, [lines.length, v.caption, v.thinking]);
+  if (!shown) return null;
+  return (
+    <div className={'vlive' + (v.on ? ' open' : ' closing')} role="status" aria-live="polite">
+      <div className="vl-text" ref={box}>
+        {!lines.length && !v.caption && !v.thinking && <p className="vl-hint">אמור שמות של תלמידים שנמצאים…</p>}
+        {lines.map((l) => (
+          <p key={l.id} className="vl-line">
+            {l.text}{' '}
+            {l.names.map((x, j) => (
+              <span key={j} className={'vl-n ' + x.r}>{x.r === 'ok' ? '✓ ' : x.r === 'off' ? '✕ ' : x.r === 'check' ? '? ' : ''}{x.n}</span>
+            ))}
+          </p>
+        ))}
+        {v.caption && <p className="vl-line interim">{v.caption}</p>}
+        {v.thinking && <p className="vl-line interim"><span className="vl-dots" aria-label="מזהה"><i /><i /><i /></span></p>}
+      </div>
+      <div className={'vl-wave' + (v.hearing ? ' hear' : '')} aria-hidden="true">
+        {Array.from({ length: 13 }, (_, i) => <i key={i} style={{ ['--k' as string]: String(0.35 + ((i * 7) % 5) / 6), animationDelay: `${-(i * 0.13)}s` }} />)}
+      </div>
+    </div>
+  );
+}
+
 /* ---------- הקלטה לזיהוי ב-AI (כל דפדפן): קטעים לפי הפסקות בדיבור, בפורמט WAV ---------- */
 
 const RATE = 16000;
@@ -212,7 +249,7 @@ function wav(chunks: Float32Array[], rate: number): string {
 
 type Mic = { stop(flush: boolean): void };
 /** מקשיב למיקרופון ומוציא קטע WAV בכל פעם שיש הפסקה בדיבור */
-async function openMic(onSeg: (b64: string) => void, onLevel: (talking: boolean) => void): Promise<Mic> {
+async function openMic(onSeg: (b64: string) => void, onLevel: (talking: boolean) => void, onRms?: (rms: number) => void): Promise<Mic> {
   const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
   const ctx = new AC();
   ctx.resume().catch(() => {});
@@ -233,6 +270,7 @@ async function openMic(onSeg: (b64: string) => void, onLevel: (talking: boolean)
     const d = new Float32Array(ev.inputBuffer.getChannelData(0));
     let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
     const rms = Math.sqrt(sum / d.length);
+    onRms?.(rms);
     const loud = rms > Math.max(0.012, noise * 2.8);
     if (!loud) noise = noise * 0.95 + rms * 0.05;           // רעש הרקע מתעדכן רק בשקט
     if (loud !== talking) { talking = loud; onLevel(loud); }
@@ -279,6 +317,11 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     setTimeout(() => setPops((l) => l.filter((x) => x.id !== id)), 1700);
   }, []);
   const errShown = useRef(0);
+  const [sessAt, setSessAt] = useState(0);
+  // עוצמת הקול — ישר למשתנה CSS (בלי רינדור): הפסים בחלונית זזים לפי הדיבור
+  const setLevel = useCallback((rms: number) => {
+    document.documentElement.style.setProperty('--vlevel', Math.min(1, rms * 9).toFixed(2));
+  }, []);
   const [mode, setMode] = useState<'ai' | 'sr'>('sr');
   const want = useRef(false);
   const rec = useRef<SR | null>(null);
@@ -418,7 +461,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
       });
     };
     try {
-      mic.current = await openMic(send, (talking) => setHearing(want.current && talking));
+      mic.current = await openMic(send, (talking) => setHearing(want.current && talking), setLevel);
       if (!want.current) { mic.current.stop(false); mic.current = null; }
     } catch {
       toast('אין הרשאה למיקרופון — מאשרים בהגדרות הדפדפן'); stop();
@@ -430,7 +473,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     const canRec = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
     const id = latest.current.reviewId;
     want.current = true;
-    sess.current = Date.now();
+    sess.current = Date.now(); setSessAt(sess.current);
     setOn(true); setCaption('');
     // המסך נשאר דלוק בזמן ההקשבה
     const wl = (navigator as unknown as { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock;
@@ -462,7 +505,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     refresh(); vd.load();
   }, [toast]);
 
-  return { on, caption, mode, hearing, thinking, pops, log: vd.log, undo, start, stop, toggle: () => (want.current ? stop() : start()) };
+  return { on, caption, mode, hearing, thinking, pops, sessAt, log: vd.log, undo, start, stop, toggle: () => (want.current ? stop() : start()) };
 }
 
 /* ---------- כרטיסיות "לבדיקה" מהמיקרופון (בתוך חלונית הבדיקה) ---------- */
