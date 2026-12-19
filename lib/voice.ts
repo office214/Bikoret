@@ -20,10 +20,10 @@ async function openReview(reviewId: number) {
 
 export async function voiceData(reviewId: number) {
   const sql = await db();
-  const log = await sql`select id, by_name, sess, at, text, names from voice_log where review_id = ${reviewId} order by sess, by_email, at, id limit 1000`;
+  const log = await sql`select id, by_name, dev, sess, at, text, names from voice_log where review_id = ${reviewId} order by sess, by_email, at, id limit 1000`;
   const items = await sql`select id, at, heard, ids, why, by_name from voice_items where review_id = ${reviewId} and not done order by at, id`;
   return {
-    log: log.map((l) => ({ id: l.id, by: l.by_name, s: Number(l.sess), at: new Date(l.at).getTime(), text: l.text, names: l.names })),
+    log: log.map((l) => ({ id: l.id, by: l.by_name, dev: l.dev || '', s: Number(l.sess), at: new Date(l.at).getTime(), text: l.text, names: l.names })),
     items: items.map((i) => ({ id: i.id, at: new Date(i.at).getTime(), heard: i.heard, ids: i.ids, why: i.why, by: i.by_name })),
   };
 }
@@ -62,11 +62,11 @@ export async function voiceUndo(reviewId: number, logId: number, idx: number, us
   });
 }
 
-export async function voiceLog(reviewId: number, u: { email: string; name: string }, sess: number, text: string, names: VoiceName[]) {
+export async function voiceLog(reviewId: number, u: { email: string; name: string }, sess: number, text: string, names: VoiceName[], dev = '') {
   const { sql } = await openReview(reviewId);
   const clean = names.slice(0, 20).map((x) => ({ n: String(x.n).slice(0, 60), r: x.r, ...(x.id ? { id: String(x.id) } : {}), ...(x.prev ? { prev: String(x.prev) } : {}) }));
-  const [r] = await sql`insert into voice_log (review_id, by_email, by_name, sess, text, names)
-    values (${reviewId}, ${u.email}, ${u.name || u.email}, ${Math.floor(sess)}, ${text.slice(0, 500)}, ${sql.json(clean as never)}) returning id`;
+  const [r] = await sql`insert into voice_log (review_id, by_email, by_name, dev, sess, text, names)
+    values (${reviewId}, ${u.email}, ${u.name || u.email}, ${dev.slice(0, 40) || null}, ${Math.floor(sess)}, ${text.slice(0, 500)}, ${sql.json(clean as never)}) returning id`;
   return { id: r.id };
 }
 

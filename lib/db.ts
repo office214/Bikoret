@@ -191,6 +191,7 @@ create table if not exists voice_log (
   names      jsonb not null default '[]'
 );
 create index if not exists voice_log_review on voice_log (review_id, sess, at);
+alter table voice_log add column if not exists dev text;
 create table if not exists voice_items (
   id         serial primary key,
   review_id  integer not null references reviews(id) on delete cascade,

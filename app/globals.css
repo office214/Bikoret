@@ -1968,3 +1968,4 @@ button.vp-chip { border: 0; cursor: pointer; font: inherit; font-size: .78em; fo
 .vp-chip.undone { background: var(--surface-2); color: var(--muted); text-decoration: line-through; }
 .vp-sess { margin: 6px 0 0; font-size: .74em; font-weight: 800; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .vp-sess::after { content: ''; flex: 1; height: 1px; background: var(--line); }
+.vp-sess.me { color: var(--line-strong); }

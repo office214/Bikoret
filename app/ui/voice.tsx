@@ -95,7 +95,22 @@ export function people(entries: Iterable<Entry>): Person[] {
 /* ---------- התמלול והכרטיסיות — בשרת, משותפים לכל מבצעי הביקורת ---------- */
 
 export type VName = { n: string; r: 'ok' | 'check' | 'already' | 'undone'; id?: string; prev?: string };
-export type LogLine = { id: number; by: string; s: number; at: number; text: string; names: VName[] };
+export type LogLine = { id: number; by: string; dev?: string; s: number; at: number; text: string; names: VName[] };
+
+/** מזהה של המכשיר הזה — כך "אני" מזוהה בוודאות, גם אם שני מבצעים נכנסו עם אותו שם */
+let devId = '';
+export function myDev() {
+  if (devId) return devId;
+  try { devId = localStorage.getItem('bk_dev') || ''; } catch {}
+  if (!devId) {
+    devId = Math.random().toString(36).slice(2, 12);
+    try { localStorage.setItem('bk_dev', devId); } catch {}
+  }
+  return devId;
+}
+/** שם להצגה: השם שהוזן בכניסה; בכניסה עם Google — החלק שלפני ה-@ */
+export const who = (by: string) => (by.includes('@') ? by.split('@')[0] : by);
+const isMine = (l: LogLine, me: string) => (l.dev ? l.dev === myDev() : !l.by || l.by === me);
 export type VoiceItem = { id: number; at: number; heard: string; ids: string[]; why: 'amb' | 'low' | 'marked'; by: string };
 
 /** הסטטוס ההתחלתי: בפנימית "לא ענה", באמת "חסר" בלי הערה */
@@ -273,8 +288,8 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     if (changed) refresh();
     text = text.trim();
     if (!text) return;
-    vd.setLog((l) => [...l, { id: -at, by: '', s, at, text, names }]);
-    await vd.post({ op: 'log', sess: s, text, names }).catch(() => {});
+    vd.setLog((l) => [...l, { id: -at, by: '', dev: myDev(), s, at, text, names }]);
+    await vd.post({ op: 'log', sess: s, text, names, dev: myDev() }).catch(() => {});
     vd.load();
   }, []);
 
@@ -414,7 +429,7 @@ export function VoiceCards({ vd, entries, mark }: { vd: VoiceData; entries: Map<
             <p className="reply-t">
               <span className="sdot mic" aria-hidden="true"><MicGlyph size={13} /></span>
               <b>שמעתי: &quot;{it.heard}&quot;</b>
-              <span className="reply-at">{it.by ? `${it.by} · ` : ''}{hhmm(it.at)}</span>
+              <span className="reply-at">{it.by ? `${who(it.by)} · ` : ''}{hhmm(it.at)}</span>
             </p>
             <p className="reply-text">
               {it.why === 'marked' && one ? <>{one.last_name} {one.first_name} מסומן כרגע <b>{one.status}</b>. לסמן נוכח?</>
@@ -451,9 +466,9 @@ export function VoicePanel({ v, me, full }: { v: ReturnType<typeof useVoice>; me
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = box.current; if (el) el.scrollTop = el.scrollHeight; }, [v.log.length, v.caption]);
   const hhmm = (t: number) => new Date(t).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
-  const mine = v.log.filter((l) => !l.by || l.by === me);
+  const mine = v.log.filter((l) => isMine(l, me));
   const marked = (full ? v.log : mine).reduce((n, l) => n + l.names.filter((x) => x.r === 'ok').length, 0);
-  const key = (l: LogLine) => `${l.s}|${l.by || me}`;
+  const key = (l: LogLine) => `${l.s}|${isMine(l, me) ? '' : `${l.dev}|${l.by}`}`;
   // כל הקלטה ברצף אחד — גם כששני מבצעים התחילו להקליט באותו רגע
   const lines = useMemo(() => [...v.log].sort((a, b) => a.s - b.s || key(a).localeCompare(key(b)) || a.at - b.at), [v.log]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
@@ -469,7 +484,7 @@ export function VoicePanel({ v, me, full }: { v: ReturnType<typeof useVoice>; me
       <div className="vp-lines" ref={box} aria-live="polite">
         {lines.map((l, i) => (<Fragment key={l.id}>
           {(i === 0 || key(l) !== key(lines[i - 1])) && (
-            <p className="vp-sess"><MicGlyph size={13} /> {hhmm(l.s)}{l.by && l.by !== me ? ` · ${l.by}` : ''}</p>
+            <p className={'vp-sess' + (isMine(l, me) ? ' me' : '')}><MicGlyph size={13} /> {hhmm(l.s)} · {isMine(l, me) ? 'אני' : who(l.by)}</p>
           )}
           <p className="vp-line">
             <span className="vp-text">{l.text}</span>
