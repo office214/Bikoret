@@ -1964,3 +1964,5 @@ body:has(.vpanel) .alpha { --alpha-bottom: 300px; }
 button.vp-chip { border: 0; cursor: pointer; font: inherit; font-size: .78em; font-weight: 700; display: inline-flex; align-items: center; gap: 5px; }
 .vp-x { font-size: .85em; opacity: .55; }
 .vp-chip.undone { background: var(--surface-2); color: var(--muted); text-decoration: line-through; }
+.vp-sess { margin: 6px 0 0; font-size: .74em; font-weight: 800; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.vp-sess::after { content: ''; flex: 1; height: 1px; background: var(--line); }

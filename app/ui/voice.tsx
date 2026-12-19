@@ -6,7 +6,7 @@
  *  - התאמה ברורה לתלמיד שעוד בסטטוס ההתחלתי → מסומן "נוכח" מיד (עם ביטול).
  *  - התאמה לא ברורה (כמה מתאימים / לא בטוח) או תלמיד שכבר סומן אחרת → כרטיסייה "לבדיקה" בחלונית.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { columnOf, NO_ANSWER, useUi, type Status } from './kit';
 import type { Entry } from './App';
 
@@ -101,14 +101,25 @@ export const isInitial = (e: Entry, real: boolean) => (real ? e.status === 'חס
 
 export function useVoiceItems(reviewId: number | undefined) {
   const k = reviewId ? `bk_voice_${reviewId}` : '';
+  // התמלול והכרטיסיות נשמרים בטלפון עד סגירת הביקורת: כשנפתחת ביקורת אחרת — של הקודמות נמחק
+  useEffect(() => {
+    if (!reviewId) return;
+    try {
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const key = localStorage.key(i) || '';
+        const m = key.match(/^bk_voice(?:log)?_(\d+)$/);
+        if (m && Number(m[1]) !== reviewId) localStorage.removeItem(key);
+      }
+    } catch {}
+  }, [reviewId]);
   const [items, setItems] = useState<VoiceItem[]>([]);
   useEffect(() => {
     if (!k) { setItems([]); return; }
-    try { setItems(JSON.parse(sessionStorage.getItem(k) || '[]')); } catch { setItems([]); }
+    try { setItems(JSON.parse(localStorage.getItem(k) || '[]')); } catch { setItems([]); }
   }, [k]);
   const save = useCallback((f: (l: VoiceItem[]) => VoiceItem[]) => setItems((l) => {
     const n = f(l);
-    try { if (k) sessionStorage.setItem(k, JSON.stringify(n)); } catch {}
+    try { if (k) localStorage.setItem(k, JSON.stringify(n)); } catch {}
     return n;
   }), [k]);
   const add = useCallback((it: VoiceItem) => save((l) => (l.some((x) => x.why === it.why && x.ids.join() === it.ids.join()) ? l : [...l, it])), [save]);
@@ -131,7 +142,7 @@ const getSR = (): (new () => SR) | null => {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 };
 
-export type LogLine = { at: number; text: string; names: { n: string; r: 'ok' | 'check' | 'already' | 'undone'; id?: string; prev?: Status }[] };
+export type LogLine = { at: number; s?: number; text: string; names: { n: string; r: 'ok' | 'check' | 'already' | 'undone'; id?: string; prev?: Status }[] };
 
 export function useVoice({ reviewId, entries, real, mark, vi }: {
   reviewId: number | undefined; entries: Map<string, Entry>; real: boolean; mark: (id: string, s: Status) => void; vi: VoiceItems;
@@ -142,10 +153,10 @@ export function useVoice({ reviewId, entries, real, mark, vi }: {
   // התמלול: כל משפט שנשמע, ואילו שמות זוהו בו — נשמר לביקורת הזו
   const lk = reviewId ? `bk_voicelog_${reviewId}` : '';
   const [log, setLog] = useState<LogLine[]>([]);
-  useEffect(() => { try { setLog(lk ? JSON.parse(sessionStorage.getItem(lk) || '[]') : []); } catch { setLog([]); } }, [lk]);
+  useEffect(() => { try { setLog(lk ? JSON.parse(localStorage.getItem(lk) || '[]') : []); } catch { setLog([]); } }, [lk]);
   const addLog = useCallback((l: LogLine) => setLog((cur) => {
     const n = [...cur, l].slice(-200);
-    try { if (lk) sessionStorage.setItem(lk, JSON.stringify(n)); } catch {}
+    try { if (lk) localStorage.setItem(lk, JSON.stringify(n)); } catch {}
     return n;
   }), [lk]);
   const want = useRef(false);
@@ -153,6 +164,7 @@ export function useVoice({ reviewId, entries, real, mark, vi }: {
   const lock = useRef<{ release(): Promise<void> } | null>(null);
   const recent = useRef(new Map<string, number>());       // נגד כפילויות: אותו תלמיד שנאמר שוב תוך זמן קצר
   const bestAlt = useRef('');
+  const sess = useRef(0);            // מתי התחילה ההקלטה הנוכחית — התמלול מחולק להקלטות
   const latest = useRef({ entries, real, mark, vi });
   latest.current = { entries, real, mark, vi };
 
@@ -193,7 +205,7 @@ export function useVoice({ reviewId, entries, real, mark, vi }: {
       }
     }
     // בתמלול — הגרסה שנבחרה (זו שהכי מתאימה לשמות)
-    addLog({ at: now, text: (bestAlt.current || alts[0]).trim(), names });
+    addLog({ at: now, s: sess.current, text: (bestAlt.current || alts[0]).trim(), names });
     setCaption('');
   }, [toast, addLog]);
 
@@ -209,6 +221,7 @@ export function useVoice({ reviewId, entries, real, mark, vi }: {
     const C = getSR();
     if (!C) { toast('הדפדפן הזה לא תומך בזיהוי דיבור. ב-Chrome באנדרואיד או ב-Safari באייפון זה עובד.'); return; }
     want.current = true;
+    sess.current = Date.now();
     setOn(true); setCaption('');
     const run = () => {
       const r = new C();
@@ -250,10 +263,10 @@ export function useVoice({ reviewId, entries, real, mark, vi }: {
     latest.current.mark(x.id, x.prev);
     recent.current.delete(x.id);
     const n = cur.map((l, i) => (i !== li ? l : { ...l, names: l.names.map((y, j) => (j === ni ? { ...y, r: 'undone' as const } : y)) }));
-    try { if (lk) sessionStorage.setItem(lk, JSON.stringify(n)); } catch {}
+    try { if (lk) localStorage.setItem(lk, JSON.stringify(n)); } catch {}
     return n;
   }), [lk]);
-  const clearLog = useCallback(() => { setLog([]); try { if (lk) sessionStorage.removeItem(lk); } catch {} }, [lk]);
+  const clearLog = useCallback(() => { setLog([]); try { if (lk) localStorage.removeItem(lk); } catch {} }, [lk]);
   return { on, caption, log, clearLog, undo, start, stop, toggle: () => (want.current ? stop() : start()) };
 }
 
@@ -321,15 +334,18 @@ export function VoicePanel({ v, full }: { v: ReturnType<typeof useVoice>; full?:
         </header>
       )}
       <div className="vp-lines" ref={box} aria-live="polite">
-        {v.log.map((l, i) => (
-          <p key={i} className="vp-line">
+        {v.log.map((l, i) => (<Fragment key={i}>
+          {(i === 0 || l.s !== v.log[i - 1].s) && (
+            <p className="vp-sess">הקלטה {v.log.slice(0, i + 1).filter((x, j) => j === 0 || x.s !== v.log[j - 1].s).length} · {hhmm(l.s || l.at)}</p>
+          )}
+          <p className="vp-line">
             <span className="vp-at">{hhmm(l.at)}</span>
             <span className="vp-text">{l.text}</span>
             {l.names.map((x, j) => x.r === 'ok'
               ? <button key={j} type="button" className="vp-chip ok" onClick={() => v.undo(i, j)} aria-label={`${x.n} סומן נוכח — לחיצה לביטול`}>✓ {x.n}<span className="vp-x" aria-hidden="true">✕</span></button>
               : <span key={j} className={'vp-chip ' + x.r}>{x.r === 'undone' ? '' : x.r === 'already' ? '' : '? '}{x.n}{x.r === 'already' ? ' · כבר נוכח' : x.r === 'check' ? ' · לבדיקה' : x.r === 'undone' ? ' · בוטל' : ''}</span>)}
           </p>
-        ))}
+        </Fragment>))}
         {v.caption && <p className="vp-line interim"><span className="vp-text">{v.caption}</span></p>}
         {!v.log.length && !v.caption && <p className="vp-empty">התמלול יופיע כאן תוך כדי דיבור.</p>}
       </div>
