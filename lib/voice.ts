@@ -110,6 +110,29 @@ function close(a: string, b: string) {
   return d[b.length] <= (Math.max(a.length, b.length) >= 5 ? 1 : 0) || (b.length >= 3 && a.startsWith(b.slice(0, 3)) && Math.abs(a.length - b.length) <= 2);
 }
 
+/* בדיקה שנייה, בלי AI: האם מה שנשמע (raw) באמת נשמע כמו התלמיד שה-AI בחר. אם לא — לא מסמנים, שולחים להכרעה */
+const SND: Record<string, string> = { 'ח': 'כ', 'ק': 'כ', 'ט': 'ת', 'ש': 'ס', 'ע': 'א', 'ה': 'א', 'ו': '', 'י': '' };
+const snd = (w: string) => w[0] + [...w.slice(1)].map((c) => SND[c] ?? c).join('');
+const FILL = new Set(['גם', 'וגם', 'ו', 'את', 'פה', 'כאן', 'הוא', 'נמצא', 'הגיע', 'יש', 'נוכח']);
+const NICK: Record<string, string[]> = { 'משה': ['מוישי', 'מושי'], 'יצחק': ['איצי', 'איציק'], 'דוד': ['דודי'], 'אברהמ': ['אבי', 'אברמי'], 'יעקב': ['יענקי', 'קובי'], 'סמואל': ['שמוליק'], 'ישראל': ['שרוליק', 'שרולי'], 'מנכמ': ['מנדי'], 'אליהו': ['אלי'], 'יוספ': ['יוסי'], 'מרדכי': ['מוטי'], 'שלמה': ['שלומי'], 'יהודה': ['יודה'] };
+function simWords(a: string, b: string) {
+  const x = snd(a), y = snd(b);
+  const d: number[] = Array.from({ length: y.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= x.length; i++) { let p = d[0]; d[0] = i; for (let j = 1; j <= y.length; j++) { const t = d[j]; d[j] = Math.min(d[j] + 1, d[j - 1] + 1, p + (x[i - 1] === y[j - 1] ? 0 : 1)); p = t; } }
+  return 1 - d[y.length] / Math.max(x.length, y.length, 1);
+}
+/** כמה מה שנשמע מתאים לשם (0–1): כל מילה שנשמעה מול המילה הכי דומה בשם; גם רק שם משפחה / רק פרטי */
+function nameSim(raw: string, first: string, last: string) {
+  const said = heb(raw).split(' ').filter((w) => w && !FILL.has(w));
+  if (!said.length) return 1;
+  const f = heb(first), parts = [...heb(last).split(' '), ...f.split(' ')].filter(Boolean);
+  for (const w of f.split(' ')) for (const k of NICK[heb(w).replace(/ש/g, 'ס')] || NICK[heb(w)] || []) parts.push(heb(k));
+  // שם שנשמע כמילה אחת או מפוצל אחרת ("שילו" / "שי ליאור") — משווים גם את הכל כרצף אחד
+  const joined = simWords(said.join(''), [heb(last), f].join('').replace(/ /g, '')), joined2 = simWords(said.join(''), [f, heb(last)].join('').replace(/ /g, ''));
+  const per = said.reduce((t, w) => t + Math.max(...parts.map((p) => simWords(w, p))), 0) / said.length;
+  return Math.max(per, joined, joined2);
+}
+
 export async function voiceAi(reviewId: number, audio: string, mime: string) {
   const { sql } = await openReview(reviewId);
   if (!audio) throw new HttpError(400, 'אין הקלטה');
@@ -151,7 +174,19 @@ export async function voiceAi(reviewId: number, audio: string, mime: string) {
         }
       }
     }
-    return { kind: ids.length > 1 ? 'amb' : x.sure ? 'ok' : 'low', ids, heard: x.heard, score: 1, off: !x.present };
+    // ה-AI בחר תלמיד אחד — אבל אם מה שנשמע לא דומה לשם שלו, לא מסמנים: להכרעה, יחד עם מי שהכי דומה למה שנשמע
+    let sure = x.sure;
+    if (ids.length === 1 && x.raw) {
+      const r0 = rows.find((r) => r.id === ids[0])!;
+      const mine = nameSim(x.raw, r0.first_name, r0.last_name);
+      const others = rows.filter((r) => r.id !== r0.id).map((r) => ({ id: r.id, v: nameSim(x.raw!, r.first_name, r.last_name) })).sort((a, b) => b.v - a.v);
+      if (mine < 0.62 || (others[0] && others[0].v > mine + 0.12)) {
+        sure = false;
+        ids = [...new Set([...others.filter((o) => o.v >= 0.6).slice(0, 2).map((o) => o.id), ids[0]])];
+      }
+    }
+    const kind = ids.length > 1 ? (sure === false && x.i.length === 1 ? 'low' : 'amb') : sure ? 'ok' : 'low';
+    return { kind, ids, heard: x.raw && sure === false ? x.raw : x.heard, score: 1, off: !x.present };
   }).filter((h) => h.ids.length);
   return { ai: true as const, text: out.text, hits };
 }

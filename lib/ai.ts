@@ -401,7 +401,7 @@ export async function transcribeAudio(audio: string, mime: string, partial = fal
  * Gemini יודע מראש שכל שם שנאמר הוא של תלמיד מהרשימה, ומחזיר את המספרים שלהם.
  * null = אין מפתח / כל הדגמים עמוסים (המסך עובר לזיהוי של הדפדפן).
  */
-export type VoiceAi = { text: string; names: { heard: string; i: number[]; sure: boolean; present: boolean }[] };
+export type VoiceAi = { text: string; names: { heard: string; raw?: string; i: number[]; sure: boolean; present: boolean }[] };
 export async function voiceNames(audio: string, mime: string, roster: string[], notes: string[] = []): Promise<VoiceAi | null> {
   const key = await geminiKey();
   if (!key) return null;
@@ -415,9 +415,10 @@ Return JSON:
 - text: what was said, word for word, in Hebrew (use the list's spelling for the names).
 - names: one entry for each student name said, in order:
   - heard: the words said for that name.
+  - raw: how that name actually SOUNDED, written in Hebrew letters exactly as you heard it — do NOT correct it to the list spelling (this is used to double-check your match).
   - i: the list number(s). One number when it is clear who it is. Several numbers only when the speaker said something that fits several students equally (e.g. a last name shared by several students and no first name).
 Students marked * in the list share their last name with another student. For them the FIRST name decides: listen carefully for it — it may come before or after the last name ("כהן משה", "משה כהן"), right after a quick run of names, or as a common short form or nickname (משה→מוישי/מושי, יצחק→איצי, דוד→דודי, אברהם→אבי, יעקב→יענקי, שמואל→שמוליק, ישראל→שרוליק, מנחם→מנדי, אליהו→אלי). If any first name (or its short form) was said, return ONLY the matching number, even if the speaker said it fast. Return several numbers only when truly no first name was said.${notes.length ? `\nSame first and last name — one has a middle name. Each of these is a separate student; when both are said, return both (they are NOT a repetition):\n${notes.join('\n')}` : ''}
-  - sure: true when you are confident; false when the audio was unclear and it is a best guess.
+  - sure: true only when what you heard clearly sounds like that list name (first and last name, as said); false when the audio was unclear, the sounds only partly fit, or it is a best guess. Never force a match: a wrong student marked present is much worse than asking.
   - present: true when the speaker says the student is here (the normal case). false when the speaker says the student is NOT here or corrects himself about him (e.g. "כהן לא פה", "לוי לא נמצא", "תמחק את פרידמן", "טעות, גולדברג לא", "בעצם בלי כהן").
 The speaker often reads FAST, names running together with no pause between them ("כהן לוי פרידמן גולדברג"). Listen to the whole recording carefully and list EVERY name said, in order — do not skip a name because it was short, quick or partly swallowed; if a name was only partly heard, give your best guess with sure=false rather than leaving it out. The recording may start or end in the middle of a name; include it if it can be recognized.
 If there is no speech, or no student name was said, return names as an empty list. Do not invent names that were not said.`;
@@ -430,7 +431,7 @@ If there is no speech, or no student name was said, return names as an empty lis
         type: 'OBJECT',
         properties: {
           text: { type: 'STRING' },
-          names: { type: 'ARRAY', items: { type: 'OBJECT', properties: { heard: { type: 'STRING' }, i: { type: 'ARRAY', items: { type: 'INTEGER' } }, sure: { type: 'BOOLEAN' }, present: { type: 'BOOLEAN' } }, required: ['heard', 'i', 'sure', 'present'] } },
+          names: { type: 'ARRAY', items: { type: 'OBJECT', properties: { heard: { type: 'STRING' }, raw: { type: 'STRING' }, i: { type: 'ARRAY', items: { type: 'INTEGER' } }, sure: { type: 'BOOLEAN' }, present: { type: 'BOOLEAN' } }, required: ['heard', 'i', 'sure', 'present'] } },
         },
         required: ['text', 'names'],
       },
