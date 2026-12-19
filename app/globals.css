@@ -2075,16 +2075,20 @@ body:has(.vlive) .vpops { bottom: calc(64px + env(safe-area-inset-bottom) + 100p
 .rep-cards .reply.focus { box-shadow: 0 0 0 2px #6F4BD8, 0 8px 18px -12px rgb(22 41 74 / .45); }
 .voice-pick .st-tag, .reply-text .st-tag { margin-inline-start: 6px; vertical-align: 1px; }
 
-/* אותיות בשני הצדדים: א–כ מימין, ל–ת משמאל — אותיות גדולות ומרווחות יותר, והרשימה מצטמצמת רק קצת מכל צד */
+/* פס האותיות בצד ימין (הכפתורים הצפים משמאל): לכל הגובה, אותיות גדולות ומרווחות; הרשימה מפנה לו מקום רק מימין */
 .alpha { width: 28px; }
-.alpha span { font-size: 13.5px; width: 22px; flex: 0 1 30px; min-height: 15px; }
+.alpha span { font-size: 13.5px; width: 22px; flex: 0 1 30px; min-height: 13px; }
 .alpha.r { inset-inline-end: auto; inset-inline-start: 0; }
 .alpha.r.active { border-radius: 0 16px 16px 0; }
 .alpha.r span.left::after { inset-inline-start: auto; inset-inline-end: -3px; }
 .alpha.r span.done::after { inset-inline-start: auto; inset-inline-end: -5px; }
-.list-wrap.has-alpha .list { margin-inline-end: 28px; }
-body:has(.alpha.r) .list-wrap.has-alpha .list { margin-inline-start: 28px; }
-body:has(.alpha.r) .list-wrap.has-alpha .letter { padding-inline-start: 36px; }
-body:has(.list-wrap.has-alpha) .stu.fbar { margin-inline-end: 28px; }
-body:has(.alpha.r):has(.list-wrap.has-alpha) .stu.fbar { margin-inline-start: 28px; }
+.list-wrap.has-alpha .list { margin-inline-end: 0; margin-inline-start: 28px; }
+.list-wrap.has-alpha .letter { padding-inline-start: 36px; }
+body:has(.list-wrap.has-alpha) .stu.fbar { margin-inline-end: 0; margin-inline-start: 28px; }
 @media (min-width: 720px) { .alpha.r { inset-inline-start: max(0px, calc((100vw - 660px) / 2 - 8px)); inset-inline-end: auto; } }
+/* בלי ✓ / נקודה ליד האותיות — הפס כולו בתוך pill חלש (כמו פס הגלילה בסמסונג) */
+.alpha.r { inset-inline-start: 3px; width: 26px; padding: 8px 0; border-radius: 13px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.alpha.r.active { border-radius: 13px; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.alpha.r span::after, .alpha.r span.left::after, .alpha.r span.done::after { content: none; }
+.alpha.r span { color: var(--muted); }
+@media (min-width: 720px) { .alpha.r { inset-inline-start: max(3px, calc((100vw - 660px) / 2 - 5px)); } }
