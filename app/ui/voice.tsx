@@ -617,38 +617,59 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
 
 /* ---------- כרטיסיות "לבדיקה" מהמיקרופון (בתוך חלונית הבדיקה) ---------- */
 
+/**
+ * כל מה שמחכה להכרעה מההקלטה — בכרטיסייה אחת: רשימה עם עיגולי סימון (מקובץ לפי מה שנשמע),
+ * מסמנים את כל מי שבאמת פה ומאשרים פעם אחת. מי שלא סומן — יורד מהרשימה.
+ */
 export function VoiceCards({ vd, entries, mark }: { vd: VoiceData; entries: Map<string, Entry>; mark: (id: string, s: Status) => void }) {
+  const [on, setOn] = useState<Set<string>>(() => new Set());
+  const [busy, setBusy] = useState(false);
   if (!vd.items.length) return null;
   const hhmm = (t: number) => new Date(t).toLocaleTimeString('he-IL', { timeZone: 'Asia/Jerusalem', hour: '2-digit', minute: '2-digit' });
+  // כל תלמיד מופיע פעם אחת (בקבוצה הראשונה שבה נשמע)
+  const seen = new Set<string>();
+  const groups = vd.items.map((it) => ({ it, cands: (it.ids.map((id) => entries.get(id)).filter(Boolean) as Entry[]).filter((e) => !seen.has(e.id) && (seen.add(e.id), true)) }))
+    .filter((g) => g.cands.length);
+  const shown = groups.flatMap((g) => g.cands.map((e) => e.id));
+  const picked = shown.filter((id) => on.has(id));
+  const toggle = (id: string) => setOn((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const confirm = async () => {
+    setBusy(true);
+    const items = vd.items.map((it) => it.id);           // רק מה שמוצג עכשיו (מה שיגיע בינתיים — נשאר)
+    picked.forEach((id) => mark(id, 'נוכח'));
+    await Promise.all(items.map((id) => vd.done(id)));
+    setOn(new Set()); setBusy(false);
+  };
   return (
-    <>
-      {vd.items.map((it) => {
-        const cands = it.ids.map((id) => entries.get(id)).filter(Boolean) as Entry[];
-        const one = cands[0];
-        return (
-          <div key={it.id} className="reply wait voice-card">
-            <p className="reply-t">
-              <span className="sdot mic" aria-hidden="true"><MicGlyph size={13} /></span>
-              <b>שמעתי: &quot;{it.heard}&quot;</b>
-              <span className="reply-at">{it.by ? `${who(it.by)} · ` : ''}{hhmm(it.at)}</span>
-            </p>
-            <p className="reply-text">
-              {it.why === 'marked' && one ? <>{one.last_name} {one.first_name} מסומן כרגע <StatusTag s={one.status} />. לסמן נוכח?</>
-                : it.why === 'amb' ? 'כמה תלמידים מתאימים — מי מהם?' : 'לא בטוח שזיהיתי נכון — התכוונת ל:'}
-            </p>
-            <div className="voice-a">
-              {cands.map((e) => (
-                <button key={e.id} type="button" className="btn voice-pick" onClick={() => { mark(e.id, 'נוכח'); vd.done(it.id); }}>
-                  {it.why === 'marked' ? 'סמן נוכח' : `${e.last_name} ${e.first_name}`}
-                  {it.why !== 'marked' && e.status !== NO_ANSWER && !(e.status === 'חסר' && !e.note) ? <StatusTag s={e.status} /> : null}
-                </button>
-              ))}
-              <button type="button" className="btn ghost rep-skip" onClick={() => vd.done(it.id)}>התעלם</button>
+    <div className="reply wait voice-card voice-list">
+      <p className="reply-t">
+        <span className="sdot mic" aria-hidden="true"><MicGlyph size={13} /></span>
+        <b>מההקלטה — מי מאלה נוכח?</b>
+      </p>
+      {groups.map(({ it, cands }) => (
+        <div key={it.id} className="vl-group">
+          <p className="vl-heard">
+            {it.why === 'marked' ? 'מסומן כבר אחרת' : it.why === 'amb' ? 'כמה מתאימים' : 'לא בטוח'} · שמעתי &quot;{it.heard}&quot;
+            <span className="reply-at">{it.by ? `${who(it.by)} · ` : ''}{hhmm(it.at)}</span>
+          </p>
+          {cands.map((e) => (
+            <div key={e.id} className="check-row vl-row">
+              <button type="button" className={'round' + (on.has(e.id) ? ' on' : '')} role="checkbox" aria-checked={on.has(e.id)} aria-label={`${e.last_name} ${e.first_name}`} disabled={busy} onClick={() => toggle(e.id)}>
+                {on.has(e.id) && <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}
+              </button>
+              <span className="grow">{e.last_name} {e.first_name}</span>
+              {e.status !== NO_ANSWER && !(e.status === 'חסר' && !e.note) && <StatusTag s={e.status} />}
             </div>
-          </div>
-        );
-      })}
-    </>
+          ))}
+        </div>
+      ))}
+      <div className="vl-foot">
+        <button type="button" className={'btn ' + (picked.length ? 'solid' : 'ghost') + ' vl-ok'} disabled={busy} onClick={confirm}>
+          {picked.length ? `סימון ${picked.length === 1 ? 'נוכח אחד' : `${picked.length} נוכחים`}` : 'אף אחד מהם — לנקות'}
+        </button>
+        <p className="sub vl-note">{picked.length ? 'מי שלא סומן — יורד מהרשימה.' : 'מסמנים בעיגול את מי שנמצא, ומאשרים פעם אחת.'}</p>
+      </div>
+    </div>
   );
 }
 

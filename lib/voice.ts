@@ -113,7 +113,7 @@ function close(a: string, b: string) {
 /* בדיקה שנייה, בלי AI: האם מה שנשמע (raw) באמת נשמע כמו התלמיד שה-AI בחר. אם לא — לא מסמנים, שולחים להכרעה */
 const SND: Record<string, string> = { 'ח': 'כ', 'ק': 'כ', 'ט': 'ת', 'ש': 'ס', 'ע': 'א', 'ה': 'א', 'ו': '', 'י': '' };
 const snd = (w: string) => w[0] + [...w.slice(1)].map((c) => SND[c] ?? c).join('');
-const FILL = new Set(['גם', 'וגם', 'ו', 'את', 'פה', 'כאן', 'הוא', 'נמצא', 'הגיע', 'יש', 'נוכח']);
+const FILL = new Set(['גם', 'וגם', 'ו', 'את', 'פה', 'כאן', 'הוא', 'נמצא', 'הגיע', 'יש', 'נוכח'].map((w) => heb(w)));
 const NICK: Record<string, string[]> = { 'משה': ['מוישי', 'מושי'], 'יצחק': ['איצי', 'איציק'], 'דוד': ['דודי'], 'אברהמ': ['אבי', 'אברמי'], 'יעקב': ['יענקי', 'קובי'], 'סמואל': ['שמוליק'], 'ישראל': ['שרוליק', 'שרולי'], 'מנכמ': ['מנדי'], 'אליהו': ['אלי'], 'יוספ': ['יוסי'], 'מרדכי': ['מוטי'], 'שלמה': ['שלומי'], 'יהודה': ['יודה'] };
 function simWords(a: string, b: string) {
   const x = snd(a), y = snd(b);
@@ -154,7 +154,30 @@ export async function voiceAi(reviewId: number, audio: string, mime: string) {
   }));
   const out = await voiceNames(audio, mime, rows.map((r) => `${r.last_name} ${r.first_name}${(fam.get(r.last_name.trim()) || 0) > 1 ? ' *' : ''}`), notes);
   if (!out) return { ai: false as const };
-  const hits = out.names.map((x) => {
+  /** שני שמות שנאמרו ברצף ונקלטו כשם אחד ארוך ("אוריה עזרא אברהם אמרני"): אם המילים מתחלקות בדיוק לשני תלמידים — שניים */
+  const split = (said: string): string[] | null => {
+    const w = heb(said).split(' ').filter((x) => x && !FILL.has(x));
+    if (w.length < 3) return null;
+    const partsOf = (r: (typeof rows)[number]) => [...heb(r.first_name).split(' '), ...heb(r.last_name).split(' ')].filter(Boolean);
+    // כל חלקי השם נמצאים במילים שעוד פנויות (כל מילה — לשם אחד בלבד)
+    const fit = (parts: string[], taken: Set<number>) => {
+      const used = new Set(taken);
+      for (const p of parts) { const k = w.findIndex((x, i) => !used.has(i) && close(x, p)); if (k < 0) return null; used.add(k); }
+      return used;
+    };
+    const full = rows.filter((r) => fit(partsOf(r), new Set()));
+    const pairs: string[][] = [];
+    for (let a = 0; a < full.length; a++) for (let b = a + 1; b < full.length; b++) {
+      const pa = partsOf(full[a]), pb = partsOf(full[b]);
+      const u1 = fit(pa, new Set()), u2 = u1 && fit(pb, u1);
+      const v1 = fit(pb, new Set()), v2 = v1 && fit(pa, v1);
+      if ((u2 && u2.size === w.length) || (v2 && v2.size === w.length)) pairs.push([full[a].id, full[b].id]);
+    }
+    return pairs.length === 1 ? pairs[0] : null;
+  };
+  const hits = out.names.flatMap((x) => {
+    const two = x.present ? split(x.raw || x.heard) || (x.raw ? split(x.heard) : null) : null;
+    if (two) return two.map((id) => { const r = rows.find((y) => y.id === id)!; return { kind: 'ok', ids: [id], heard: `${r.first_name} ${r.last_name}`, score: 1, off: false }; });
     let ids = [...new Set(x.i.map((n) => rows[n - 1]?.id).filter((id): id is string => !!id))];
     // בודקים מול מה שנאמר: בין התלמידים עם אותו שם משפחה — מי שכל השם הפרטי שלו נאמר (ואם לשניים — מי שנאמר לו יותר, כמו שם אמצעי)
     const words = heb(x.heard).split(' ').filter(Boolean);
@@ -187,7 +210,7 @@ export async function voiceAi(reviewId: number, audio: string, mime: string) {
       }
     }
     const kind = !ids.length ? 'low' : ids.length > 1 ? (sure === false && x.i.length === 1 ? 'low' : 'amb') : sure ? 'ok' : 'low';
-    return { kind, ids, heard: x.raw && sure === false ? x.raw : x.heard, score: 1, off: !x.present };
+    return [{ kind, ids, heard: x.raw && sure === false ? x.raw : x.heard, score: 1, off: !x.present }];
   });
   return { ai: true as const, text: out.text, hits };
 }

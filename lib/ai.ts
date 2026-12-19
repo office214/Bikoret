@@ -414,7 +414,7 @@ ${list}
 Return JSON:
 - text: what was said, word for word, in Hebrew (use the list's spelling for the names).
 - names: one entry for each student name said, in order:
-  - heard: the words said for that name.
+  - heard: the words said for that name. ONE student per entry: when two names are said one after the other ("אוריה עזרא אברהם אמרני" = עזרא אוריה + אמרני אברהם), return TWO entries — never merge two students into one long name.
   - raw: how that name actually SOUNDED, written in Hebrew letters exactly as you heard it — do NOT correct it to the list spelling (this is used to double-check your match).
   - i: the list number(s). One number when it is clear who it is. Several numbers only when the speaker said something that fits several students equally (e.g. a last name shared by several students and no first name).
 Students marked * in the list share their last name with another student. For them the FIRST name decides: listen carefully for it — it may come before or after the last name ("כהן משה", "משה כהן"), right after a quick run of names, or as a common short form or nickname (משה→מוישי/מושי, יצחק→איצי, דוד→דודי, אברהם→אבי, יעקב→יענקי, שמואל→שמוליק, ישראל→שרוליק, מנחם→מנדי, אליהו→אלי). If any first name (or its short form) was said, return ONLY the matching number, even if the speaker said it fast. Return several numbers only when truly no first name was said.${notes.length ? `\nSame first and last name — one has a middle name. Each of these is a separate student; when both are said, return both (they are NOT a repetition):\n${notes.join('\n')}` : ''}
