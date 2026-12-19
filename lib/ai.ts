@@ -401,7 +401,7 @@ export async function transcribeAudio(audio: string, mime: string, partial = fal
  * Gemini יודע מראש שכל שם שנאמר הוא של תלמיד מהרשימה, ומחזיר את המספרים שלהם.
  * null = אין מפתח / כל הדגמים עמוסים (המסך עובר לזיהוי של הדפדפן).
  */
-export type VoiceAi = { text: string; names: { heard: string; i: number[]; sure: boolean }[] };
+export type VoiceAi = { text: string; names: { heard: string; i: number[]; sure: boolean; present: boolean }[] };
 export async function voiceNames(audio: string, mime: string, roster: string[]): Promise<VoiceAi | null> {
   const key = await geminiKey();
   if (!key) return null;
@@ -416,6 +416,7 @@ Return JSON:
   - heard: the words said for that name.
   - i: the list number(s). One number when it is clear who it is. Several numbers only when the speaker said something that fits several students equally (e.g. a last name shared by several students and no first name).
   - sure: true when you are confident; false when the audio was unclear and it is a best guess.
+  - present: true when the speaker says the student is here (the normal case). false when the speaker says the student is NOT here or corrects himself about him (e.g. "כהן לא פה", "לוי לא נמצא", "תמחק את פרידמן", "טעות, גולדברג לא", "בעצם בלי כהן").
 If there is no speech, or no student name was said, return names as an empty list. Do not invent names that were not said.`;
   const body = {
     contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: (mime || 'audio/wav').split(';')[0], data: audio } }] }],
@@ -426,7 +427,7 @@ If there is no speech, or no student name was said, return names as an empty lis
         type: 'OBJECT',
         properties: {
           text: { type: 'STRING' },
-          names: { type: 'ARRAY', items: { type: 'OBJECT', properties: { heard: { type: 'STRING' }, i: { type: 'ARRAY', items: { type: 'INTEGER' } }, sure: { type: 'BOOLEAN' } }, required: ['heard', 'i', 'sure'] } },
+          names: { type: 'ARRAY', items: { type: 'OBJECT', properties: { heard: { type: 'STRING' }, i: { type: 'ARRAY', items: { type: 'INTEGER' } }, sure: { type: 'BOOLEAN' }, present: { type: 'BOOLEAN' } }, required: ['heard', 'i', 'sure', 'present'] } },
         },
         required: ['text', 'names'],
       },
@@ -448,10 +449,11 @@ If there is no speech, or no student name was said, return names as an empty lis
         if (r.ok) {
           const j = await r.json();
           const out = JSON.parse(j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
-          const names = (Array.isArray(out.names) ? out.names : []).map((x: { heard?: unknown; i?: unknown; sure?: unknown }) => ({
+          const names = (Array.isArray(out.names) ? out.names : []).map((x: { heard?: unknown; i?: unknown; sure?: unknown; present?: unknown }) => ({
             heard: String(x.heard || '').slice(0, 80),
             i: (Array.isArray(x.i) ? x.i : []).map(Number).filter((n: number) => Number.isInteger(n) && n >= 1 && n <= roster.length),
             sure: x.sure !== false,
+            present: x.present !== false,
           })).filter((x: { i: number[] }) => x.i.length);
           return { text: String(out.text || '').trim().slice(0, 500), names };
         }

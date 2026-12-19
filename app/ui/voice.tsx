@@ -41,7 +41,7 @@ const sim = (a: string, b: string) => 1 - lev(a, b) / Math.max(a.length, b.lengt
 const score = (heard: string, form: string) => Math.max(sim(heard, form), 0.96 * sim(skel(heard), skel(form)));
 
 type Person = { id: string; forms: { s: string; full: boolean }[] };
-export type Hit = { kind: 'ok' | 'amb' | 'low'; ids: string[]; heard: string; score: number };
+export type Hit = { kind: 'ok' | 'amb' | 'low'; ids: string[]; heard: string; score: number; off?: boolean };   // off: נאמר שהוא לא פה (תיקון)
 
 const STOP = new Set(['גם', 'ו', 'את', 'של', 'פה', 'כאן', 'נוכח', 'נוכחים', 'הנה', 'עוד', 'אחד', 'ואז', 'כן', 'לא', 'יש', 'זה', 'הוא', 'ה']);
 
@@ -94,7 +94,7 @@ export function people(entries: Iterable<Entry>): Person[] {
 
 /* ---------- התמלול והכרטיסיות — בשרת, משותפים לכל מבצעי הביקורת ---------- */
 
-export type VName = { n: string; r: 'ok' | 'check' | 'already' | 'undone'; id?: string; prev?: string };
+export type VName = { n: string; r: 'ok' | 'check' | 'already' | 'undone' | 'off' | 'skip'; id?: string; prev?: string };
 export type LogLine = { id: number; by: string; dev?: string; s: number; at: number; text: string; names: VName[] };
 
 /** מזהה של המכשיר הזה — כך "אני" מזוהה בוודאות, גם אם שני מבצעים נכנסו עם אותו שם */
@@ -158,6 +158,25 @@ const getSR = (): (new () => SR) | null => {
   const w = window as unknown as { SpeechRecognition?: new () => SR; webkitSpeechRecognition?: new () => SR };
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 };
+
+type Pop = { id: number; n: string; kind: 'ok' | 'off' };
+/** מילים שהופכות משפט לתיקון ("כהן לא פה", "תמחק את לוי", "טעות — פרידמן לא") */
+const NEG = /(^|\s)(לא (פה|כאנ|נמצא|נוכח|הגיע)|אינו|תמחק|תבטל|למחוק|לבטל|טעות|בטל)(\s|$)/;
+
+/** בזמן ההקלטה: ✓ שם / ✕ שם קופץ לרגע לתוך המסך ויוצא */
+export function VoicePops({ pops }: { pops: Pop[] }) {
+  if (!pops.length) return null;
+  return (
+    <div className="vpops" aria-live="polite">
+      {pops.map((p) => (
+        <div key={p.id} className={'vpop ' + p.kind}>
+          <span className="vpop-ic" aria-hidden="true">{p.kind === 'ok' ? '✓' : '✕'}</span>
+          {p.n}{p.kind === 'off' ? ' — הוסר' : ''}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 /* ---------- הקלטה לזיהוי ב-AI (כל דפדפן): קטעים לפי הפסקות בדיבור, בפורמט WAV ---------- */
 
@@ -250,6 +269,16 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
   const { toast } = useUi();
   const [on, setOn] = useState(false);
   const [caption, setCaption] = useState('');     // מה שנשמע עכשיו (עוד לא סופי) / מצב ההקלטה
+  const [hearing, setHearing] = useState(false);  // מישהו מדבר עכשיו
+  const [thinking, setThinking] = useState(false); // קטעים אצל ה-AI
+  // הנפשה קטנה לכל סימון: ✓ שם (נוכח) / ✕ שם (הוסר)
+  const [pops, setPops] = useState<Pop[]>([]);
+  const pop = useCallback((n: string, kind: Pop['kind']) => {
+    const id = Math.random();
+    setPops((l) => [...l.slice(-3), { id, n, kind }]);
+    setTimeout(() => setPops((l) => l.filter((x) => x.id !== id)), 1700);
+  }, []);
+  const errShown = useRef(0);
   const [mode, setMode] = useState<'ai' | 'sr'>('sr');
   const want = useRef(false);
   const rec = useRef<SR | null>(null);
@@ -269,6 +298,20 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     let changed = false;
     const item = (heard: string, ids: string[], why: VoiceItem['why']) => vd.post({ op: 'item', heard, ids, why }).catch(() => {});
     for (const h of best) {
+      // תיקון: "פלוני לא פה" — אם סומן נוכח, חוזר לסטטוס ההתחלתי
+      if (h.off) {
+        const e = h.kind === 'ok' ? entries.get(h.ids[0]) : undefined;
+        if (!e) { names.push({ n: show(h.heard), r: 'skip' }); continue; }
+        const nm = `${e.last_name} ${e.first_name}`;
+        recent.current.delete(e.id);
+        if (e.status !== 'נוכח') { names.push({ n: nm, r: 'skip' }); continue; }
+        try {
+          const r = await vd.post<{ ok: boolean }>({ op: 'unmark', studentId: e.id });
+          if (r.ok) { names.push({ n: nm, r: 'off', id: e.id }); changed = true; pop(nm, 'off'); }
+          else names.push({ n: nm, r: 'skip' });
+        } catch { names.push({ n: nm, r: 'skip' }); }
+        continue;
+      }
       if (h.kind === 'ok') {
         const e = entries.get(h.ids[0]);
         if (!e) continue;
@@ -280,7 +323,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
         // הסימון נבדק בשרת: אם בינתיים מבצע אחר סימן אותו — לא דורסים, הולך לבדיקה
         try {
           const r = await vd.post<{ ok: boolean; prev?: string; status?: string }>({ op: 'mark', studentId: e.id });
-          if (r.ok) { names.push({ n: nm, r: 'ok', id: e.id, prev: r.prev }); changed = true; }
+          if (r.ok) { names.push({ n: nm, r: 'ok', id: e.id, prev: r.prev }); changed = true; pop(nm, 'ok'); }
           else if (r.status && columnOf(r.status as Status) === 'נוכח') names.push({ n: nm, r: 'already' });
           else { await item(show(h.heard), [e.id], 'marked'); names.push({ n: nm, r: 'check' }); }
         } catch { names.push({ n: nm, r: 'check' }); await item(show(h.heard), [e.id], 'marked'); }
@@ -297,7 +340,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     vd.setLog((l) => [...l, { id: -at, by: '', dev: myDev(), s, at, text, names }]);
     await vd.post({ op: 'log', sess: s, text, names, dev: myDev() }).catch(() => {});
     vd.load();
-  }, []);
+  }, [pop]);
 
   // זיהוי של הדפדפן: בוחרים את הגרסה (מתוך כמה שהזיהוי מחזיר) שהכי מתאימה לשמות ברשימה
   const handle = useCallback((alts: string[]) => {
@@ -310,6 +353,8 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
         const sc = hits.reduce((t, h) => t + (h.kind === 'ok' ? 2 : h.kind === 'amb' ? 1 : 0.2) * h.score, 0);
         if (sc > bestScore) { best = hits; bestScore = sc; bestAlt = a; }
       }
+      // "לא פה" / "תמחק" וכו' במשפט — זה תיקון: השמות בו לא נוכחים
+      if (NEG.test(norm(bestAlt))) best = best.map((h) => ({ ...h, off: true }));
       await apply(bestAlt, best, at, s);
     });
     setCaption('');
@@ -317,7 +362,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
 
   const stop = useCallback(() => {
     want.current = false;
-    setOn(false); setCaption('');
+    setOn(false); setCaption(''); setHearing(false);
     try { rec.current?.abort(); } catch {}
     rec.current = null;
     mic.current?.stop(true); mic.current = null;           // מה שנאמר עד עכשיו עוד נשלח לזיהוי
@@ -354,14 +399,14 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     const send = (audio: string) => {
       const at = Date.now(), s = sess.current;
       const { vd } = latest.current;
-      busy.current++; setCaption('מזהה…');
+      busy.current++; setThinking(true);
       const p = vd.post<{ ai: boolean; text?: string; hits?: Hit[] }>({ op: 'ai', audio, mime: 'audio/wav' })
         .catch(() => vd.post<{ ai: boolean; text?: string; hits?: Hit[] }>({ op: 'ai', audio, mime: 'audio/wav' }))   // ניסיון חוזר אחד
         .catch((e) => ({ ai: false, err: errMsg(e) }) as { ai: false; err: string });
       queue.current = queue.current.then(async () => {
         const r = await p;
         busy.current--;
-        if (want.current) setCaption(busy.current ? 'מזהה…' : '');
+        setThinking(busy.current > 0);
         if (r.ai) return apply(r.text || '', r.hits || [], at, s);
         // ה-AI לא זמין כרגע — עוברים לזיהוי של הדפדפן (אם יש)
         const C = getSR();
@@ -369,11 +414,11 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
           mic.current.stop(false); mic.current = null;
           toast('ה-AI עמוס כרגע — ממשיך עם הזיהוי של הדפדפן');
           startSr(C);
-        } else if (want.current && !rec.current) setCaption('err' in r ? r.err : 'ה-AI עמוס כרגע — נסה שוב בעוד דקה');
+        } else if (want.current && !rec.current && Date.now() - errShown.current > 60_000) { errShown.current = Date.now(); toast('err' in r ? r.err : 'ה-AI עמוס כרגע — נסה שוב בעוד דקה'); }
       });
     };
     try {
-      mic.current = await openMic(send, (talking) => { if (want.current && talking) setCaption('שומע…'); else if (want.current && !busy.current) setCaption(''); });
+      mic.current = await openMic(send, (talking) => setHearing(want.current && talking));
       if (!want.current) { mic.current.stop(false); mic.current = null; }
     } catch {
       toast('אין הרשאה למיקרופון — מאשרים בהגדרות הדפדפן'); stop();
@@ -417,7 +462,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     refresh(); vd.load();
   }, [toast]);
 
-  return { on, caption, mode, log: vd.log, undo, start, stop, toggle: () => (want.current ? stop() : start()) };
+  return { on, caption, mode, hearing, thinking, pops, log: vd.log, undo, start, stop, toggle: () => (want.current ? stop() : start()) };
 }
 
 /* ---------- כרטיסיות "לבדיקה" מהמיקרופון (בתוך חלונית הבדיקה) ---------- */
@@ -496,7 +541,7 @@ export function VoicePanel({ v, me, full }: { v: ReturnType<typeof useVoice>; me
             <span className="vp-text">{l.text}</span>
             {l.names.map((x, j) => x.r === 'ok'
               ? <button key={j} type="button" className="vp-chip ok" onClick={() => v.undo(l, j)} aria-label={`${x.n} סומן נוכח — לחיצה לביטול`}>✓ {x.n}<span className="vp-x" aria-hidden="true">✕</span></button>
-              : <span key={j} className={'vp-chip ' + x.r}>{x.r === 'check' ? '? ' : ''}{x.n}{x.r === 'already' ? ' · כבר נוכח' : x.r === 'check' ? ' · לבדיקה' : x.r === 'undone' ? ' · בוטל' : ''}</span>)}
+              : <span key={j} className={'vp-chip ' + x.r}>{x.r === 'check' ? '? ' : x.r === 'off' ? '✕ ' : ''}{x.n}{x.r === 'already' ? ' · כבר נוכח' : x.r === 'check' ? ' · לבדיקה' : x.r === 'undone' ? ' · בוטל' : x.r === 'off' ? ' · הוסר (לא פה)' : x.r === 'skip' ? ' · לא פה' : ''}</span>)}
             {!l.names.length && <span className="vp-chip none">לא זוהה שם</span>}
           </p>
         </Fragment>))}

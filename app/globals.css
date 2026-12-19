@@ -1983,3 +1983,19 @@ button.vp-chip { border: 0; cursor: pointer; font: inherit; font-size: .78em; fo
 .vp-sess { margin: 6px 0 0; font-size: .74em; font-weight: 800; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .vp-sess::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .vp-sess.me { color: var(--line-strong); }
+
+/* ---------- הקלטה: חיווי מינימלי בכפתור + ✓ שם שקופץ לרגע ---------- */
+.fab-mic.live { background: #C5221F; box-shadow: 0 8px 22px -8px rgb(197 34 31 / .7); position: relative; }
+.fab-mic.live::before { content: ''; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 0 rgb(217 48 37 / .45); animation: mic-breathe 1.8s ease-out infinite; }
+.fab-mic.live.hear::before { animation-duration: .9s; }
+.fab-mic.live.think::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--gold); border-inline-start-color: var(--gold); animation: mic-spin .9s linear infinite; }
+@keyframes mic-breathe { 0% { box-shadow: 0 0 0 0 rgb(217 48 37 / .45); } 100% { box-shadow: 0 0 0 16px rgb(217 48 37 / 0); } }
+@keyframes mic-spin { to { transform: rotate(360deg); } }
+.vpops { position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom) + 96px); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.vpop { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px 9px 14px; border-radius: 999px; font-weight: 800; font-size: 1.02em; background: #fff; color: #11613A; box-shadow: 0 10px 26px -10px rgb(22 41 74 / .45), inset 0 0 0 1.5px #9BD3B2; animation: vpop 1.7s cubic-bezier(.2,.9,.3,1.2) both; }
+.vpop-ic { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #1E8E4E; color: #fff; font-size: .8em; }
+.vpop.off { color: #8E1B17; box-shadow: 0 10px 26px -10px rgb(22 41 74 / .45), inset 0 0 0 1.5px #E7A39C; }
+.vpop.off .vpop-ic { background: #C5221F; }
+@keyframes vpop { 0% { opacity: 0; transform: translateY(18px) scale(.6); } 14% { opacity: 1; transform: translateY(0) scale(1.06); } 22% { transform: scale(1); } 80% { opacity: 1; transform: translateY(0); } 100% { opacity: 0; transform: translateY(-14px) scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .fab-mic.live::before, .fab-mic.live.think::after { animation: none; } .vpop { animation: vpop-fade 1.7s both; } }
+@keyframes vpop-fade { 0%, 100% { opacity: 0; } 10%, 85% { opacity: 1; } }

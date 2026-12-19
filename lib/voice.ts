@@ -106,7 +106,16 @@ export async function voiceAi(reviewId: number, audio: string, mime: string) {
   if (!out) return { ai: false as const };
   const hits = out.names.map((x) => {
     const ids = [...new Set(x.i.map((n) => rows[n - 1].id))];
-    return { kind: ids.length > 1 ? 'amb' : x.sure ? 'ok' : 'low', ids, heard: x.heard, score: 1 };
+    return { kind: ids.length > 1 ? 'amb' : x.sure ? 'ok' : 'low', ids, heard: x.heard, score: 1, off: !x.present };
   });
   return { ai: true as const, text: out.text, hits };
+}
+
+/** תיקון בקול ("פלוני לא פה"): מי שמסומן "נוכח" חוזר לסטטוס ההתחלתי (פנימית — "לא ענה", אמת — "חסר") */
+export async function voiceUnmark(reviewId: number, studentId: string, email: string) {
+  const { sql, real } = await openReview(reviewId);
+  const back = real ? 'חסר' : 'לא ענה';
+  const rows = await sql`update entries set status = ${back}, note = '', updated_at = clock_timestamp(), updated_by = ${`${VOICE_BY} (${email})`}
+    where review_id = ${reviewId} and student_id = ${studentId} and status = 'נוכח' returning status`;
+  return { ok: rows.length > 0 };
 }

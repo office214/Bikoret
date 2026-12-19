@@ -10,7 +10,7 @@ import { typeLabel } from './kit';
 import { LockGate } from './lock';
 import { useSoftOverscroll } from './overscroll';
 import { BridgeWarn, RepliesBar, RepliesSheet, SendDot, SmsGlyph, useReplies } from './replies';
-import { MicGlyph, useVoice, useVoiceData, VoiceCards, VoicePanel } from './voice';
+import { MicGlyph, useVoice, useVoiceData, VoiceCards, VoicePanel, VoicePops } from './voice';
 import { RequestsBar } from './requests';
 import { AlphaIndex, AttendanceTrack } from './track';
 
@@ -396,7 +396,7 @@ function Shell({ user }: { user: User }) {
         {tab === 'review' && <ReviewList rv={rv} filter={shown} query={query} smsWait={rp.waitIds} onSms={openReplies} />}
         {tab === 'review' && rv.review && !isReal(rv.review) && <BridgeWarn rp={rp} />}
         {/* כפתורים צפים: "לבדיקה" (תשובות SMS / וואטסאפ ושמות מהמיקרופון) ומעליו — לא מתחת — המיקרופון */}
-        {tab === 'review' && rv.review && !voice.on && (
+        {tab === 'review' && rv.review && (
           <div className="fabs">
             {(toCheck > 0 || rp.applied.length > 0 || rp.kept.length > 0 || voice.log.length > 0) && (
               <button type="button" className={'fab fab-check' + (toCheck ? ' has' : '')} onClick={() => openReplies()}
@@ -405,12 +405,14 @@ function Shell({ user }: { user: User }) {
                 {toCheck > 0 && <span className="fab-n">{toCheck}</span>}
               </button>
             )}
-            <button type="button" className="fab fab-mic" onClick={voice.toggle} aria-label="סימון נוכחים בקול">
+            {/* בזמן ההקלטה: הכפתור עצמו "נושם" (וטבעת זהב מסתובבת כשה-AI מזהה); לחיצה עוצרת */}
+            <button type="button" className={'fab fab-mic' + (voice.on ? ' live' : '') + (voice.on && voice.thinking ? ' think' : '') + (voice.on && voice.hearing ? ' hear' : '')}
+              onClick={voice.toggle} aria-pressed={voice.on} aria-label={voice.on ? 'מקשיב — לחיצה לעצירה' : 'סימון נוכחים בקול'}>
               <MicGlyph size={26} />
             </button>
           </div>
         )}
-        {tab === 'review' && rv.review && voice.on && <VoicePanel v={voice} me={user.name} />}
+        {tab === 'review' && rv.review && <VoicePops pops={voice.pops} />}
         {repOpen && rv.review && (
           <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies}
             extraCount={vd.items.length} extra={<VoiceCards vd={vd} entries={rv.entries} mark={rv.mark} />}
