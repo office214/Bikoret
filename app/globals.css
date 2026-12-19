@@ -2104,3 +2104,9 @@ body:has(.list-wrap.has-alpha) .stu.fbar { margin-inline-end: 0; margin-inline-s
 .voice-list .vl-foot { margin-top: 12px; display: grid; gap: 4px; }
 .voice-list .vl-ok { width: 100%; height: 44px; justify-content: center; border-radius: 999px; }
 .voice-list .vl-note { margin: 0; text-align: center; font-size: .8em; }
+/* הודעה קופצת: נכנסת ויוצאת בהנפשה */
+.toast { animation: toast-in .22s cubic-bezier(.2,.9,.3,1.1) both; }
+.toast.out { animation: toast-out .26s ease-in both; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(14px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes toast-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(10px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .toast, .toast.out { animation-duration: .01s; } }

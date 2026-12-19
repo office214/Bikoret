@@ -497,7 +497,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     dropped.current.add(s); dropNow.current(); dropNow.current = () => {};
     await queue.current;                                   // משפט שבאמצע הסימון — שיסתיים קודם
     const mine = marks.current.filter((m) => m.s === s);
-    if (!mine.length) { toast('ההקלטה בוטלה'); return; }
+    if (!mine.length) { toast('ההקלטה בוטלה', undefined, 1500); return; }
     const yes = await dialog({ title: 'ההקלטה בוטלה', body: <p>{mine.length === 1 ? <>בהקלטה הזו כבר סומן <b>תלמיד אחד</b> כנוכח. לבטל גם אותו?</> : <>בהקלטה הזו כבר סומנו <b>{mine.length}</b> נוכחים. לבטל גם אותם?</>}</p>, ok: 'לבטל את הסימונים', cancel: 'להשאיר' });
     if (!yes) return;
     const { vd, refresh } = latest.current;
@@ -508,7 +508,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     marks.current = marks.current.filter((m) => m.s !== s);
     recent.current.clear();
     refresh(); vd.load();
-    toast(n ? `בוטלו ${n} סימונים` : 'הסימונים כבר שונו — לא בוטל דבר');
+    toast(n ? `בוטלו ${n} סימונים` : 'הסימונים כבר שונו — לא בוטל דבר', undefined, 2000);
   }, [dialog, toast]);
 
   const startSr = useCallback((C: new () => SR) => {

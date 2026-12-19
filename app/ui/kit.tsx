@@ -79,9 +79,9 @@ export function Icon({ name, size }: { name: keyof typeof paths | string; size?:
 
 /* ---------- הודעה קופצת + דיאלוג ---------- */
 
-type ToastState = { msg: ReactNode; action?: { label: string; run: () => void } } | null;
+type ToastState = { msg: ReactNode; action?: { label: string; run: () => void }; out?: boolean } | null;
 type DialogOpts = { title: string; body: ReactNode | ((close: (v: unknown) => void) => ReactNode); ok?: string | false; cancel?: string | false; onOk?: () => unknown };
-type UiCtx = { toast: (msg: ReactNode, action?: { label: string; run: () => void }) => void; dialog: (o: DialogOpts) => Promise<unknown> };
+type UiCtx = { toast: (msg: ReactNode, action?: { label: string; run: () => void }, ms?: number) => void; dialog: (o: DialogOpts) => Promise<unknown> };
 
 const Ctx = createContext<UiCtx>(null as never);
 
@@ -112,10 +112,14 @@ export function UiProvider({ children }: { children: ReactNode }) {
   const [dlg, setDlg] = useState<(DialogOpts & { resolve: (v: unknown) => void }) | null>(null);
   const ref = useRef<HTMLDialogElement>(null);
 
-  const showToast = useCallback((msg: ReactNode, action?: { label: string; run: () => void }) => {
+  // ms: כמה זמן ההודעה על המסך (הודעה קצרה כמו "ההקלטה בוטלה" — שנייה וחצי); נעלמת בהנפשה
+  const showToast = useCallback((msg: ReactNode, action?: { label: string; run: () => void }, ms?: number) => {
     setToast({ msg, action });
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => setToast(null), action ? 6000 : 4000);
+    timer.current = setTimeout(() => {
+      setToast((t) => (t ? { ...t, out: true } : t));
+      timer.current = setTimeout(() => setToast(null), 260);
+    }, ms ?? (action ? 6000 : 4000));
   }, []);
 
   const dialog = useCallback((o: DialogOpts) => new Promise<unknown>((resolve) => setDlg({ ...o, resolve })), []);
@@ -159,7 +163,7 @@ export function UiProvider({ children }: { children: ReactNode }) {
     <Ctx.Provider value={{ toast: showToast, dialog }}>
       {children}
       {toast && (
-        <div className="toast" role="status" aria-live="polite">
+        <div className={'toast' + (toast.out ? ' out' : '')} role="status" aria-live="polite">
           <span>{toast.msg}</span><span className="grow" />
           {toast.action && <button onClick={() => { setToast(null); toast.action!.run(); }}>{toast.action.label}</button>}
         </div>
