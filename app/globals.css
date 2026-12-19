@@ -2117,3 +2117,9 @@ body:has(.list-wrap.has-alpha) .stu.fbar { margin-inline-end: 0; margin-inline-s
 .list-wrap.has-alpha .list, body:has(.list-wrap.has-alpha) .stu.fbar { margin-inline-start: 26px; }
 .list-wrap.has-alpha .letter { padding-inline-start: 34px; }
 @media (min-width: 720px) { .alpha.r { inset-inline-start: max(4px, calc((100vw - 660px) / 2 - 4px)); } }
+/* ה-pill של האותיות — עוד יותר צמוד */
+.alpha.r { width: 16px; padding: 5px 0; border-radius: 8px; }
+.alpha.r.active { border-radius: 8px; }
+.alpha.r span { width: 16px; font-size: 12px; }
+.list-wrap.has-alpha .list, body:has(.list-wrap.has-alpha) .stu.fbar { margin-inline-start: 22px; }
+.list-wrap.has-alpha .letter { padding-inline-start: 30px; }
