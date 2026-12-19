@@ -210,6 +210,11 @@ export async function voiceAi(reviewId: number, audio: string, mime: string) {
       }
     }
     // ה-AI אמר שהשם לא ברשימה — אם בכל זאת יש מי שנשמע דומה (שם משפחה זהה וכו') — להכרעה; אין — "לא ברשימה"
+    // כמה אפשרויות (למשל רק שם פרטי נקלט ברור): אם יש עוד צלילים (שם משפחה לא ברור) — משאירים רק את מי שהכי דומה לכל מה שנשמע. עדיין להכרעה
+    if (ids.length > 1 && x.raw && heb(x.raw).split(' ').filter((w) => w && !FILL.has(w)).length >= 2) {
+      const sc = ids.map((id) => { const r = rows.find((y) => y.id === id)!; return { id, v: nameSim(x.raw!, r.first_name, r.last_name) }; }).sort((a, b) => b.v - a.v);
+      if (sc[0].v >= 0.62) { ids = sc.filter((o) => o.v >= sc[0].v - 0.1).map((o) => o.id); sure = false; }
+    }
     const said = x.raw || x.heard;
     if (!ids.length && x.present && heb(said).split(' ').some((w) => w && !FILL.has(w))) {
       const sw = heb(said).split(' ').filter(Boolean);
