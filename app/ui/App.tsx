@@ -1,7 +1,8 @@
 'use client';
 
 import { UpdateBar, useUpdate } from './update';
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { api, AsyncButton, columnOf, errMsg, Icon, ISHPUZ, MILUIM, NO_ANSWER, PRESENT_SUBS, WEDDING, STATUSES, UiProvider, useUi, Warn, type Status } from './kit';
 import { AdminView } from './views';
 import { Results } from './results';
@@ -15,6 +16,16 @@ import { RequestsBar } from './requests';
 import { AlphaIndex, AttendanceTrack } from './track';
 
 type User = { email: string; name: string; admin: boolean; google?: boolean; named?: boolean };
+/**
+ * רכיבים צפים (כפתורים, חלונית ההקלטה) מוצגים ישירות תחת body: <main> זז בקפיצה העדינה בקצה הגלילה (transform),
+ * ורכיב fixed שבתוכו היה זז איתו — הכפתורים "קפצו" בתחתית הרשימה
+ */
+function Float({ children }: { children: ReactNode }) {
+  const [el, setEl] = useState<HTMLElement | null>(null);
+  useEffect(() => setEl(document.body), []);
+  return el ? createPortal(children, el) : null;
+}
+
 export type Review = { id: number; number: number | null; session: string; type: string; date_heb: string; time: string };
 export type Entry = { id: string; last_name: string; first_name: string; status: Status; note?: string; updated_by?: string };
 /** עדכון מהחמ"ל של ביקורת אמת: מי מתקשר / מה התלמיד אמר */
@@ -397,6 +408,7 @@ function Shell({ user }: { user: User }) {
         {tab === 'review' && rv.review && !isReal(rv.review) && <BridgeWarn rp={rp} />}
         {/* כפתורים צפים: "לבדיקה" (תשובות SMS / וואטסאפ ושמות מהמיקרופון) ומעליו — לא מתחת — המיקרופון */}
         {tab === 'review' && rv.review && (
+          <Float>
           <div className="fabs">
             {(toCheck > 0 || rp.applied.length > 0 || rp.kept.length > 0 || voice.log.length > 0) && (
               <button type="button" className={'fab fab-check' + (toCheck ? ' has' : '')} onClick={() => openReplies()}
@@ -416,9 +428,10 @@ function Shell({ user }: { user: User }) {
                   : <MicGlyph size={26} />}
             </button>
           </div>
+          <VoiceLive v={voice} me={user.name} />
+          <VoicePops pops={voice.pops} />
+          </Float>
         )}
-        {tab === 'review' && rv.review && <VoiceLive v={voice} me={user.name} />}
-        {tab === 'review' && rv.review && <VoicePops pops={voice.pops} />}
         {repOpen && rv.review && (
           <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies}
             extraCount={vd.items.length} extra={<VoiceCards vd={vd} entries={rv.entries} mark={rv.mark} />}
