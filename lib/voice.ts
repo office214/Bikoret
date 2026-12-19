@@ -126,7 +126,7 @@ export async function voiceAi(reviewId: number, audio: string, mime: string) {
     const fa = heb(a.first_name).split(' '), fb = heb(b.first_name).split(' ');
     if (fb.length > fa.length && fa.every((w, k) => w === fb[k])) {
       const extra = b.first_name.trim().split(/\s+/).slice(fa.length).join(' ');
-      notes.push(`"${a.first_name} ${a.last_name}" (#${i + 1}) and "${b.first_name} ${b.last_name}" (#${j + 1}) are two different students: if "${extra}" was said → #${j + 1}; if only "${a.first_name} ${a.last_name}" (without "${extra}") → #${i + 1}.`);
+      notes.push(`"${a.first_name} ${a.last_name}" (#${i + 1}) and "${b.first_name} ${b.last_name}" (#${j + 1}) are two different students: if "${extra}" was said → only #${j + 1}; if only "${a.first_name} ${a.last_name}" was said (without "${extra}") it could be either of them → return both #${i + 1} and #${j + 1}.`);
     }
   }));
   const out = await voiceNames(audio, mime, rows.map((r) => `${r.last_name} ${r.first_name}${(fam.get(r.last_name.trim()) || 0) > 1 ? ' *' : ''}`), notes);
@@ -141,7 +141,15 @@ export async function voiceAi(reviewId: number, audio: string, mime: string) {
       const said = group.map((r) => { const f = heb(r.first_name).split(' ').filter(Boolean); return { id: r.id, n: f.length && f.every((p) => words.some((w) => close(w, p))) ? f.length : 0 }; });
       const top = Math.max(...said.map((s) => s.n));
       const best = said.filter((s) => s.n === top);
-      if (top > 0 && best.length === 1) ids = [best[0].id];
+      if (top > 0 && best.length === 1) {
+        ids = [best[0].id];
+        // "דביר כהן" כשיש גם "דביר ידידיה כהן" (את השם האמצעי לא תמיד אומרים) — שניהם, להכרעה
+        const f = heb(group.find((r) => r.id === best[0].id)!.first_name).split(' ');
+        for (const r of group) {
+          const g = heb(r.first_name).split(' ');
+          if (g.length > f.length && f.every((w, k) => w === g[k])) ids.push(r.id);
+        }
+      }
     }
     return { kind: ids.length > 1 ? 'amb' : x.sure ? 'ok' : 'low', ids, heard: x.heard, score: 1, off: !x.present };
   }).filter((h) => h.ids.length);
