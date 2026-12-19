@@ -1896,3 +1896,24 @@ header.top .bar .btn.sendb.na-send { gap: 5px; padding: 0 8px 0 10px; }
 header.top .bar .icon-btn { width: 32px; height: 32px; }
 header.top .bar .sync-mark svg { width: 22px; height: 22px; }
 header.top .bar h1 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* =====================================================================
+   חלונות קופצים — אותו סגנון: לבן, כותרת כחולה עם קו זהב קצר, שורות בחירה במסגרת דקה
+   ===================================================================== */
+dialog { border: 1px solid var(--line); border-radius: 24px; background: #fff; box-shadow: 0 28px 70px -24px rgb(22 41 74 / .55); }
+dialog::backdrop { background: rgb(22 41 74 / .5); backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+.dlg-b { padding: 22px 20px 16px; }
+.dlg-b h2, .hsheet h2 { color: var(--navy); font-weight: 800; }
+.dlg-b h2::after { content: ''; display: block; width: 30px; height: 3px; margin-top: 8px; border-radius: 2px; background: var(--gold); }
+.dlg-a { padding: 0 20px 20px; }
+.dlg-a .btn { flex: 1; min-width: 120px; }
+/* שורות "לאן לשלוח": מסגרת דקה; מסומן — מסגרת כחולה כמו כפתורי הסטטוס */
+.check-row { background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
+.check-row.on { background: var(--sel-bg); box-shadow: inset 0 0 0 1.5px var(--navy); }
+.check-row.on .round { background: var(--navy); border-color: var(--navy); }
+/* טבלאות בתוך חלון */
+dialog table { border-radius: 14px; }
+/* חלונות תחתונים (חמ"ל, תשובות, היסטוריה) */
+.hsheet, .hsheet.hintro { background: #fff; }
+.hsheet-bg { background: rgb(22 41 74 / .5); }
+.rep-sheet { border-radius: 24px 24px 0 0; }
