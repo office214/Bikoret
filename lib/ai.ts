@@ -407,6 +407,7 @@ export async function voiceNames(audio: string, mime: string, roster: string[]):
   if (!key) return null;
   const list = roster.map((n, i) => `${i + 1}. ${n}`).join('\n');
   const prompt = `This is a recording of an attendance check in a yeshiva. The speaker reads out, in Hebrew, the names of students who are present (sometimes only a last name, sometimes "first last" or "last first", sometimes with fillers like "וגם", "ו", "יש", "נמצא").
+Very often the speaker adds after a name that the student is here: "כהן פה", "לוי הוא פה", "פרידמן כאן", "גולדברג נמצא", "שפירא הגיע", "גם הוא פה". These words only confirm presence — they are NOT names, and such a student is present (present=true). Only an explicit negation ("לא פה", "לא נמצא", "לא הגיע", "אין את", "חסר") or a correction means present=false.
 Every name the speaker says belongs to a student from this list (number. last name first name):
 ${list}
 

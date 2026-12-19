@@ -43,7 +43,7 @@ const score = (heard: string, form: string) => Math.max(sim(heard, form), 0.96 *
 type Person = { id: string; forms: { s: string; full: boolean }[] };
 export type Hit = { kind: 'ok' | 'amb' | 'low'; ids: string[]; heard: string; score: number; off?: boolean };   // off: נאמר שהוא לא פה (תיקון)
 
-const STOP = new Set(['גם', 'ו', 'את', 'של', 'פה', 'כאן', 'נוכח', 'נוכחים', 'הנה', 'עוד', 'אחד', 'ואז', 'כן', 'לא', 'יש', 'זה', 'הוא', 'ה']);
+const STOP = new Set(['גם', 'ו', 'את', 'של', 'פה', 'כאן', 'נוכח', 'נוכחים', 'הנה', 'עוד', 'אחד', 'ואז', 'כן', 'לא', 'יש', 'זה', 'הוא', 'ה', 'נמצא', 'נמצאים', 'הגיע', 'הגיעו', 'פו'] );
 
 /** מפרק משפט מדובר לשמות: בכל מקום מנסים 3/2/1 מילים מול "משפחה פרטי", "פרטי משפחה", משפחה לבד או פרטי לבד */
 export function parse(text: string, people: Person[]): Hit[] {
@@ -270,6 +270,8 @@ const SOFT_MS = 9000, HARD_MS = 15000;
 const MIN_GAP_SEND = 4000;
 /** כשחותכים באמצע דיבור — הסוף נכנס גם לקטע הבא, שלא ייחתך שם באמצע (כפילות מסוננת) */
 const OVERLAP_MS = 800;
+/** כמה שומרים מלפני תחילת הדיבור, וכמה ממשיכים לשמוע אחרי הלחיצה על סיום */
+const PRE_MS = 600, TAIL_MS = 700;
 
 function wav(chunks: Float32Array[], rate: number): string {
   // דגימה מחדש ל-16kHz (ממוצע) ו-PCM של 16 ביט
@@ -319,15 +321,14 @@ async function openMic(onSeg: (b64: string) => void, onLevel: (talking: boolean)
     let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
     const rms = Math.sqrt(sum / d.length);
     onRms?.(rms);
-    const loud = rms > Math.max(0.012, noise * 2.8);
+    const loud = rms > Math.max(0.009, noise * 2.6);
     if (!loud) noise = noise * 0.95 + rms * 0.05;           // רעש הרקע מתעדכן רק בשקט
     if (loud !== talking) { talking = loud; onLevel(loud); }
     if (!seg.length) {
-      pre.push(d); if (pre.length > 2) pre.shift();          // קצת לפני תחילת הדיבור — שלא תיחתך ההברה הראשונה
+      pre.push(d); if (pre.length > Math.ceil(PRE_MS / blockMs)) pre.shift();   // קצת לפני תחילת הדיבור — שלא תיחתך ההברה הראשונה
       if (!loud) return;
       seg = [...pre]; pre = []; segMs = blockMs * seg.length;
-    } else if (loud || quietMs < GAP_MS) seg.push(d);      // שתיקה ארוכה לא נכנסת להקלטה (סתם מאריכה אותה)
-    else return void (Date.now() - lastSend >= MIN_GAP_SEND && flush());
+    } else seg.push(d);                                      // הכל נכנס — גם דיבור חלש שלא עבר את הסף (לא מפספסים שם שנאמר בשקט)
     segMs += blockMs;
     if (loud) { talkMs += blockMs; quietMs = 0; } else quietMs += blockMs;
     const ready = Date.now() - lastSend >= MIN_GAP_SEND;
@@ -336,11 +337,15 @@ async function openMic(onSeg: (b64: string) => void, onLevel: (talking: boolean)
   src.connect(proc); proc.connect(ctx.destination);
   return {
     stop(f) {
-      if (f) flush();
-      proc.onaudioprocess = null;
-      try { src.disconnect(); proc.disconnect(); } catch {}
-      stream.getTracks().forEach((t) => t.stop());
-      ctx.close().catch(() => {});
+      const end = () => {
+        if (f) flush();
+        proc.onaudioprocess = null;
+        try { src.disconnect(); proc.disconnect(); } catch {}
+        stream.getTracks().forEach((t) => t.stop());
+        ctx.close().catch(() => {});
+      };
+      // השם האחרון נאמר לפעמים תוך כדי הלחיצה — ממשיכים לשמוע עוד רגע ורק אז שולחים
+      if (f) setTimeout(end, TAIL_MS); else end();
     },
   };
 }
@@ -382,6 +387,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
   }, [thinking, on]);
   const [mode, setMode] = useState<'ai' | 'sr'>('sr');
   const want = useRef(false);
+  const noAi = useRef(false);                              // התברר שאין AI — המיקרופון של ה-AI לא נשאר פתוח
   const rec = useRef<SR | null>(null);
   const mic = useRef<Mic | null>(null);
   const busy = useRef(0);                                  // קטעים שנשלחו ל-AI ועוד לא חזרו
@@ -552,7 +558,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     };
     try {
       mic.current = await openMic(send, (talking) => setHearing(want.current && talking), setLevel);
-      if (!want.current) { mic.current.stop(false); mic.current = null; }
+      if (!want.current || noAi.current) { mic.current.stop(false); mic.current = null; }
     } catch {
       toast('אין הרשאה למיקרופון — מאשרים בהגדרות הדפדפן'); stop();
     }
@@ -568,10 +574,16 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     // המסך נשאר דלוק בזמן ההקשבה
     const wl = (navigator as unknown as { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock;
     wl?.request('screen').then((l) => { lock.current = l; }).catch(() => {});
-    const ai = canRec && id ? await checkAi(id) : false;
-    if (!want.current) return;
-    if (ai) return startAi();
-    if (C) return startSr(C);
+    if (canRec && id) {
+      // המיקרופון נפתח מיד (שלא יפוספס השם הראשון), והבדיקה אם ה-AI זמין רצה במקביל
+      noAi.current = false;
+      startAi();
+      if (await checkAi(id)) return;
+      noAi.current = true;
+      if (!want.current) return;
+      mic.current?.stop(false); mic.current = null;
+      if (C) return startSr(C);
+    } else if (C) return startSr(C);
     toast('הדפדפן הזה לא תומך בזיהוי דיבור. ב-Chrome באנדרואיד או ב-Safari באייפון זה עובד.');
     stop();
   }, [startAi, startSr, stop, toast]);
