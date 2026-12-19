@@ -15,7 +15,30 @@ const SESSION_HOURS = 14;
 export const GOOGLE_DAYS = 30;
 
 export type Role = 'user' | 'admin';
-export type User = { email: string; name: string; admin: boolean; google?: boolean };
+export type User = { email: string; name: string; admin: boolean; google?: boolean; named?: boolean };
+
+/*
+ * שם מלא למי שנכנס עם Google (בכניסה עם סיסמה — השם שהוזן בכניסה).
+ * נשאל פעם אחת באפליקציה ונשמר; מופיע בתמלול ההקלטות ובחמ"ל.
+ */
+const KNOWN_NAMES: Record<string, string> = { ygvoha: 'חזקיהו דויטש' };
+const nameCache = new Map<string, string>();
+async function googleName(email: string): Promise<string> {
+  const key = email.toLowerCase();
+  if (nameCache.has(key)) return nameCache.get(key)!;
+  const sql = await db();
+  const [r] = await sql`select name from user_names where email = ${key}`;
+  const n = r ? String(r.name) : KNOWN_NAMES[key.split('@')[0]] || '';
+  if (n) nameCache.set(key, n);
+  return n;
+}
+export async function saveGoogleName(email: string, name: string) {
+  const key = email.toLowerCase(), n = name.trim().replace(/\s+/g, ' ').slice(0, 40);
+  if (n.length < 2) throw new Error('צריך שם מלא');
+  const sql = await db();
+  await sql`insert into user_names (email, name) values (${key}, ${n}) on conflict (email) do update set name = excluded.name, at = now()`;
+  nameCache.set(key, n);
+}
 
 function secret() {
   if (!config.authSecret) throw new Error('AUTH_SECRET לא מוגדר');
@@ -134,7 +157,11 @@ export async function getUser(): Promise<User | null> {
     } else {
       return null;
     }
-    return { email: name, name, admin: role === 'admin', google: payload.via === 'google' };
+    if (payload.via === 'google') {
+      const full = await googleName(name).catch(() => '');
+      return { email: name, name: full || name, admin: role === 'admin', google: true, named: !!full };
+    }
+    return { email: name, name, admin: role === 'admin', google: false };
   } catch {
     return null;
   }

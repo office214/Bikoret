@@ -192,6 +192,7 @@ create table if not exists voice_log (
 );
 create index if not exists voice_log_review on voice_log (review_id, sess, at);
 alter table voice_log add column if not exists dev text;
+create table if not exists user_names (email text primary key, name text not null, at timestamptz not null default now());
 create table if not exists voice_items (
   id         serial primary key,
   review_id  integer not null references reviews(id) on delete cascade,

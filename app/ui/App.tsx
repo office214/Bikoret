@@ -14,7 +14,7 @@ import { MicGlyph, useVoice, useVoiceData, VoiceCards, VoicePanel } from './voic
 import { RequestsBar } from './requests';
 import { AlphaIndex, AttendanceTrack } from './track';
 
-type User = { email: string; name: string; admin: boolean; google?: boolean };
+type User = { email: string; name: string; admin: boolean; google?: boolean; named?: boolean };
 export type Review = { id: number; number: number | null; session: string; type: string; date_heb: string; time: string };
 export type Entry = { id: string; last_name: string; first_name: string; status: Status; note?: string; updated_by?: string };
 /** עדכון מהחמ"ל של ביקורת אמת: מי מתקשר / מה התלמיד אמר */
@@ -250,7 +250,28 @@ function Shell({ user }: { user: User }) {
   }, [filter]);
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const { toast } = useUi();
+  const { toast, dialog } = useUi();
+  // כניסה עם Google: שואלים פעם אחת את השם המלא (מופיע בתמלול ההקלטות ובחמ"ל)
+  useEffect(() => {
+    if (!user.google || user.named) return;
+    let val = '';
+    const ask = async (): Promise<void> => {
+      const res = await dialog({
+        title: 'מה השם המלא שלך?', ok: 'שמור', cancel: false,
+        body: (
+          <label className="f">פעם אחת בלבד — כך יופיע השם שלך בהקלטות ובחמ&quot;ל
+            <input className="note-input" maxLength={40} enterKeyHint="done" autoComplete="name" placeholder="שם פרטי ומשפחה"
+              onChange={(ev) => { val = ev.target.value; }} />
+          </label>
+        ),
+        onOk: () => val,
+      });
+      if (typeof res !== 'string' || res.trim().length < 2) return ask();
+      try { await api('/api/me', { body: { name: res } }); location.reload(); }
+      catch (e) { toast(errMsg(e)); return ask(); }
+    };
+    ask();
+  }, [user.google, user.named, dialog, toast]);
 
   const [focusReq, setFocusReq] = useState<number | undefined>();
   // תשובות SMS לא ברורות: כפתור אחד בתחתית → חלונית עם כל הכרטיסיות. "חזור" בטלפון סוגר אותה.
