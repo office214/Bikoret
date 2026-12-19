@@ -1939,6 +1939,7 @@ body:has(.vpanel) .alpha { --alpha-bottom: 300px; }
 .vp-h { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: var(--navy); color: #fff; }
 .vp-h b { font-weight: 800; }
 .vp-n { flex: 1; min-width: 0; font-size: .82em; color: #C9D3E3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vp-ai { font-size: .66em; font-weight: 700; letter-spacing: .04em; color: #E9C46A; border: 1px solid #E9C46A; border-radius: 6px; padding: 0 5px; line-height: 1.5; }
 .vp-live { width: 10px; height: 10px; border-radius: 50%; background: #FF6B5E; animation: siren 1.6s ease-out infinite; flex: none; }
 .btn.vp-stop { height: 34px; padding: 0 12px; gap: 5px; border-radius: 999px; background: #fff; color: var(--navy); box-shadow: none; font-size: .9em; }
 .vp-lines { max-height: 30vh; overflow-y: auto; padding: 8px 12px 10px; display: grid; gap: 6px; }

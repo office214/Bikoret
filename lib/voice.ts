@@ -1,5 +1,6 @@
 import { db } from './db';
 import { HttpError } from './http';
+import { geminiKey, voiceNames } from './ai';
 
 /*
  * סימון נוכחים בקול — הצד של השרת. כמה מבצעי ביקורת יכולים להקליט באותו זמן:
@@ -86,4 +87,26 @@ export async function voiceDone(reviewId: number, itemId: number) {
   const sql = await db();
   await sql`update voice_items set done = true where id = ${itemId} and review_id = ${reviewId}`;
   return { ok: true };
+}
+
+/**
+ * זיהוי בעזרת Gemini: קטע הקלטה (WAV) + שמות התלמידים בביקורת — ומחזיר אילו תלמידים נאמרו.
+ * ai:false — אין מפתח / הכל עמוס כרגע (המסך עובר לזיהוי של הדפדפן, אם יש).
+ */
+export async function voiceAiReady() {
+  return { ready: !!(await geminiKey().catch(() => '')) };
+}
+export async function voiceAi(reviewId: number, audio: string, mime: string) {
+  const { sql } = await openReview(reviewId);
+  if (!audio) throw new HttpError(400, 'אין הקלטה');
+  if (audio.length > 3_500_000) throw new HttpError(413, 'הקטע ארוך מדי');
+  const rows = await sql<{ id: string; last_name: string; first_name: string }[]>`
+    select student_id as id, last_name, first_name from entries where review_id = ${reviewId} order by last_name, first_name`;
+  const out = await voiceNames(audio, mime, rows.map((r) => `${r.last_name} ${r.first_name}`));
+  if (!out) return { ai: false as const };
+  const hits = out.names.map((x) => {
+    const ids = [...new Set(x.i.map((n) => rows[n - 1].id))];
+    return { kind: ids.length > 1 ? 'amb' : x.sure ? 'ok' : 'low', ids, heard: x.heard, score: 1 };
+  });
+  return { ai: true as const, text: out.text, hits };
 }

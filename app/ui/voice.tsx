@@ -144,14 +144,96 @@ const getSR = (): (new () => SR) | null => {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null;
 };
 
+/* ---------- הקלטה לזיהוי ב-AI (כל דפדפן): קטעים לפי הפסקות בדיבור, בפורמט WAV ---------- */
+
+const RATE = 16000;
+/** קטע דיבור נחתך אחרי שתיקה כזו */
+const GAP_MS = 900;
+/** קטע ארוך — נחתך כבר בהפסקה קצרה, ולא יותר מזה בכל מקרה */
+const SOFT_MS = 9000, HARD_MS = 15000;
+
+function wav(chunks: Float32Array[], rate: number): string {
+  // דגימה מחדש ל-16kHz (ממוצע) ו-PCM של 16 ביט
+  const total = chunks.reduce((n, c) => n + c.length, 0);
+  const all = new Float32Array(total);
+  let o = 0; for (const c of chunks) { all.set(c, o); o += c.length; }
+  const ratio = rate / RATE, n = Math.floor(total / ratio);
+  const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+  const w = (p: number, s: string) => { for (let i = 0; i < s.length; i++) v.setUint8(p + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, RATE, true);
+  v.setUint32(28, RATE * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) {
+    const a = Math.floor(i * ratio), b = Math.min(total, Math.floor((i + 1) * ratio));
+    let s = 0; for (let j = a; j < b; j++) s += all[j];
+    const x = Math.max(-1, Math.min(1, s / Math.max(1, b - a)));
+    v.setInt16(44 + i * 2, x < 0 ? x * 0x8000 : x * 0x7fff, true);
+  }
+  const bytes = new Uint8Array(buf);
+  let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+
+type Mic = { stop(flush: boolean): void };
+/** מקשיב למיקרופון ומוציא קטע WAV בכל פעם שיש הפסקה בדיבור */
+async function openMic(onSeg: (b64: string) => void, onLevel: (talking: boolean) => void): Promise<Mic> {
+  const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  const ctx = new AC();
+  ctx.resume().catch(() => {});
+  let stream: MediaStream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
+  catch (e) { ctx.close().catch(() => {}); throw e; }
+  const src = ctx.createMediaStreamSource(stream);
+  const proc = ctx.createScriptProcessor(4096, 1, 1);
+  const rate = ctx.sampleRate, blockMs = (4096 / rate) * 1000;
+  let noise = 0.01, seg: Float32Array[] = [], pre: Float32Array[] = [], talkMs = 0, quietMs = 0, segMs = 0, talking = false;
+  const flush = () => {
+    if (seg.length && talkMs >= 300) onSeg(wav(seg, rate));
+    seg = []; talkMs = 0; quietMs = 0; segMs = 0;
+  };
+  proc.onaudioprocess = (ev) => {
+    const d = new Float32Array(ev.inputBuffer.getChannelData(0));
+    let sum = 0; for (let i = 0; i < d.length; i++) sum += d[i] * d[i];
+    const rms = Math.sqrt(sum / d.length);
+    const loud = rms > Math.max(0.012, noise * 2.8);
+    if (!loud) noise = noise * 0.95 + rms * 0.05;           // רעש הרקע מתעדכן רק בשקט
+    if (loud !== talking) { talking = loud; onLevel(loud); }
+    if (!seg.length) {
+      pre.push(d); if (pre.length > 2) pre.shift();          // קצת לפני תחילת הדיבור — שלא תיחתך ההברה הראשונה
+      if (!loud) return;
+      seg = [...pre]; pre = []; segMs = blockMs * seg.length;
+    } else seg.push(d);
+    segMs += blockMs;
+    if (loud) { talkMs += blockMs; quietMs = 0; } else quietMs += blockMs;
+    if (quietMs >= GAP_MS || (segMs >= SOFT_MS && quietMs >= 250) || segMs >= HARD_MS) flush();
+  };
+  src.connect(proc); proc.connect(ctx.destination);
+  return {
+    stop(f) {
+      if (f) flush();
+      proc.onaudioprocess = null;
+      try { src.disconnect(); proc.disconnect(); } catch {}
+      stream.getTracks().forEach((t) => t.stop());
+      ctx.close().catch(() => {});
+    },
+  };
+}
+
+/** אם יש מפתח Gemini — הזיהוי ב-AI (נבדק פעם אחת) */
+let aiReady: Promise<boolean> | null = null;
+const checkAi = (reviewId: number) => (aiReady ??= api<{ ready: boolean }>(`/api/review/${reviewId}/voice?ai=1`).then((r) => r.ready, () => { aiReady = null; return false; }));
+
 export function useVoice({ reviewId, entries, real, vd, refresh }: {
   reviewId: number | undefined; entries: Map<string, Entry>; real: boolean; vd: VoiceData; refresh: () => void;
 }) {
   const { toast } = useUi();
   const [on, setOn] = useState(false);
-  const [caption, setCaption] = useState('');     // מה שנשמע עכשיו (עוד לא סופי)
+  const [caption, setCaption] = useState('');     // מה שנשמע עכשיו (עוד לא סופי) / מצב ההקלטה
+  const [mode, setMode] = useState<'ai' | 'sr'>('sr');
   const want = useRef(false);
   const rec = useRef<SR | null>(null);
+  const mic = useRef<Mic | null>(null);
+  const busy = useRef(0);                                  // קטעים שנשלחו ל-AI ועוד לא חזרו
   const lock = useRef<{ release(): Promise<void> } | null>(null);
   const recent = useRef(new Map<string, number>());       // נגד כפילויות: אותו תלמיד שנאמר שוב תוך זמן קצר
   const sess = useRef(0);                                  // תחילת ההקלטה — התמלול מחולק להקלטות
@@ -159,69 +241,70 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
   latest.current = { entries, real, vd, refresh, reviewId };
   const queue = useRef(Promise.resolve());                 // משפטים מטופלים לפי הסדר
 
+  /** משפט שזוהה: מסמן את מי שבטוח, שולח ל"לבדיקה" את השאר, ושומר בתמלול */
+  const apply = useCallback(async (text: string, best: Hit[], at: number, s: number) => {
+    const { entries, real, vd, refresh } = latest.current;
+    const names: VName[] = [];
+    let changed = false;
+    const item = (heard: string, ids: string[], why: VoiceItem['why']) => vd.post({ op: 'item', heard, ids, why }).catch(() => {});
+    for (const h of best) {
+      if (h.kind === 'ok') {
+        const e = entries.get(h.ids[0]);
+        if (!e) continue;
+        const nm = `${e.last_name} ${e.first_name}`;
+        if ((recent.current.get(e.id) || 0) > at - 15000) continue;
+        recent.current.set(e.id, at);
+        if (columnOf(e.status) === 'נוכח') { names.push({ n: nm, r: 'already' }); continue; }
+        if (!isInitial(e, real)) { await item(show(h.heard), [e.id], 'marked'); names.push({ n: nm, r: 'check' }); continue; }
+        // הסימון נבדק בשרת: אם בינתיים מבצע אחר סימן אותו — לא דורסים, הולך לבדיקה
+        try {
+          const r = await vd.post<{ ok: boolean; prev?: string; status?: string }>({ op: 'mark', studentId: e.id });
+          if (r.ok) { names.push({ n: nm, r: 'ok', id: e.id, prev: r.prev }); changed = true; }
+          else if (r.status && columnOf(r.status as Status) === 'נוכח') names.push({ n: nm, r: 'already' });
+          else { await item(show(h.heard), [e.id], 'marked'); names.push({ n: nm, r: 'check' }); }
+        } catch { names.push({ n: nm, r: 'check' }); await item(show(h.heard), [e.id], 'marked'); }
+      } else {
+        const ids = h.ids.filter((id) => { const e = entries.get(id); return e && columnOf(e.status) !== 'נוכח'; });
+        if (!ids.length) continue;
+        await item(show(h.heard), ids, h.kind === 'amb' ? 'amb' : 'low');
+        names.push({ n: show(h.heard), r: 'check' });
+      }
+    }
+    if (changed) refresh();
+    text = text.trim();
+    if (!text) return;
+    vd.setLog((l) => [...l, { id: -at, by: '', s, at, text, names }]);
+    await vd.post({ op: 'log', sess: s, text, names }).catch(() => {});
+    vd.load();
+  }, []);
+
+  // זיהוי של הדפדפן: בוחרים את הגרסה (מתוך כמה שהזיהוי מחזיר) שהכי מתאימה לשמות ברשימה
   const handle = useCallback((alts: string[]) => {
     const at = Date.now(), s = sess.current;
     queue.current = queue.current.then(async () => {
-      const { entries, real, vd, refresh } = latest.current;
-      const ppl = people(entries.values());
-      // בוחרים את הגרסה (מתוך כמה שהזיהוי מחזיר) שהכי מתאימה לשמות ברשימה
+      const ppl = people(latest.current.entries.values());
       let best: Hit[] = [], bestScore = -1, bestAlt = alts[0] || '';
       for (const a of alts) {
         const hits = parse(a, ppl);
         const sc = hits.reduce((t, h) => t + (h.kind === 'ok' ? 2 : h.kind === 'amb' ? 1 : 0.2) * h.score, 0);
         if (sc > bestScore) { best = hits; bestScore = sc; bestAlt = a; }
       }
-      const names: VName[] = [];
-      let changed = false;
-      const item = (heard: string, ids: string[], why: VoiceItem['why']) => vd.post({ op: 'item', heard, ids, why }).catch(() => {});
-      for (const h of best) {
-        if (h.kind === 'ok') {
-          const e = entries.get(h.ids[0]);
-          if (!e) continue;
-          const nm = `${e.last_name} ${e.first_name}`;
-          if ((recent.current.get(e.id) || 0) > at - 15000) continue;
-          recent.current.set(e.id, at);
-          if (columnOf(e.status) === 'נוכח') { names.push({ n: nm, r: 'already' }); continue; }
-          if (!isInitial(e, real)) { await item(show(h.heard), [e.id], 'marked'); names.push({ n: nm, r: 'check' }); continue; }
-          // הסימון נבדק בשרת: אם בינתיים מבצע אחר סימן אותו — לא דורסים, הולך לבדיקה
-          try {
-            const r = await vd.post<{ ok: boolean; prev?: string; status?: string }>({ op: 'mark', studentId: e.id });
-            if (r.ok) { names.push({ n: nm, r: 'ok', id: e.id, prev: r.prev }); changed = true; }
-            else if (r.status && columnOf(r.status as Status) === 'נוכח') names.push({ n: nm, r: 'already' });
-            else { await item(show(h.heard), [e.id], 'marked'); names.push({ n: nm, r: 'check' }); }
-          } catch { names.push({ n: nm, r: 'check' }); await item(show(h.heard), [e.id], 'marked'); }
-        } else {
-          const ids = h.ids.filter((id) => { const e = entries.get(id); return e && columnOf(e.status) !== 'נוכח'; });
-          if (!ids.length) continue;
-          await item(show(h.heard), ids, h.kind === 'amb' ? 'amb' : 'low');
-          names.push({ n: show(h.heard), r: 'check' });
-        }
-      }
-      if (changed) refresh();
-      // בתמלול — הגרסה שנבחרה; מוצג מיד, ונשמר בשרת
-      const text = bestAlt.trim();
-      if (!text) return;
-      vd.setLog((l) => [...l, { id: -at, by: '', s, at, text, names }]);
-      await vd.post({ op: 'log', sess: s, text, names }).catch(() => {});
-      vd.load();
+      await apply(bestAlt, best, at, s);
     });
     setCaption('');
-  }, []);
+  }, [apply]);
 
   const stop = useCallback(() => {
     want.current = false;
     setOn(false); setCaption('');
     try { rec.current?.abort(); } catch {}
     rec.current = null;
+    mic.current?.stop(true); mic.current = null;           // מה שנאמר עד עכשיו עוד נשלח לזיהוי
     lock.current?.release().catch(() => {}); lock.current = null;
   }, []);
 
-  const start = useCallback(() => {
-    const C = getSR();
-    if (!C) { toast('הדפדפן הזה לא תומך בזיהוי דיבור. ב-Chrome באנדרואיד או ב-Safari באייפון זה עובד.'); return; }
-    want.current = true;
-    sess.current = Date.now();
-    setOn(true); setCaption('');
+  const startSr = useCallback((C: new () => SR) => {
+    setMode('sr');
     const run = () => {
       const r = new C();
       r.lang = 'he-IL'; r.continuous = true; r.interimResults = true; r.maxAlternatives = 5;
@@ -237,17 +320,64 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
         else if (e.error === 'network') setCaption('אין חיבור לזיהוי הדיבור — מנסה שוב…');
       };
       // אנדרואיד מפסיק להקשיב אחרי שתיקה — כל עוד המיקרופון דלוק, מתחילים שוב לבד
-      r.onend = () => { if (want.current) setTimeout(() => { if (want.current) run(); }, 250); };
+      r.onend = () => { if (want.current && rec.current === r) setTimeout(() => { if (want.current && rec.current === r) run(); }, 250); };
       rec.current = r;
       try { r.start(); } catch {}
     };
     run();
+  }, [handle, stop, toast]);
+
+  // זיהוי ב-AI: כל קטע נשלח מיד (במקביל), והתוצאות מטופלות לפי הסדר
+  const startAi = useCallback(async () => {
+    setMode('ai');
+    const send = (audio: string) => {
+      const at = Date.now(), s = sess.current;
+      const { vd } = latest.current;
+      busy.current++; setCaption('מזהה…');
+      const p = vd.post<{ ai: boolean; text?: string; hits?: Hit[] }>({ op: 'ai', audio, mime: 'audio/wav' })
+        .catch(() => vd.post<{ ai: boolean; text?: string; hits?: Hit[] }>({ op: 'ai', audio, mime: 'audio/wav' }))   // ניסיון חוזר אחד
+        .catch((e) => ({ ai: false, err: errMsg(e) }) as { ai: false; err: string });
+      queue.current = queue.current.then(async () => {
+        const r = await p;
+        busy.current--;
+        if (want.current) setCaption(busy.current ? 'מזהה…' : '');
+        if (r.ai) return apply(r.text || '', r.hits || [], at, s);
+        // ה-AI לא זמין כרגע — עוברים לזיהוי של הדפדפן (אם יש)
+        const C = getSR();
+        if (want.current && mic.current && C) {
+          mic.current.stop(false); mic.current = null;
+          toast('ה-AI עמוס כרגע — ממשיך עם הזיהוי של הדפדפן');
+          startSr(C);
+        } else if (want.current && !rec.current) setCaption('err' in r ? r.err : 'ה-AI עמוס כרגע — נסה שוב בעוד דקה');
+      });
+    };
+    try {
+      mic.current = await openMic(send, (talking) => { if (want.current && talking) setCaption('שומע…'); else if (want.current && !busy.current) setCaption(''); });
+      if (!want.current) { mic.current.stop(false); mic.current = null; }
+    } catch {
+      toast('אין הרשאה למיקרופון — מאשרים בהגדרות הדפדפן'); stop();
+    }
+  }, [apply, startSr, stop, toast]);
+
+  const start = useCallback(async () => {
+    const C = getSR();
+    const canRec = typeof navigator !== 'undefined' && !!navigator.mediaDevices?.getUserMedia;
+    const id = latest.current.reviewId;
+    want.current = true;
+    sess.current = Date.now();
+    setOn(true); setCaption('');
     // המסך נשאר דלוק בזמן ההקשבה
     const wl = (navigator as unknown as { wakeLock?: { request(t: string): Promise<{ release(): Promise<void> }> } }).wakeLock;
     wl?.request('screen').then((l) => { lock.current = l; }).catch(() => {});
-  }, [handle, stop, toast]);
+    const ai = canRec && id ? await checkAi(id) : false;
+    if (!want.current) return;
+    if (ai) return startAi();
+    if (C) return startSr(C);
+    toast('הדפדפן הזה לא תומך בזיהוי דיבור. ב-Chrome באנדרואיד או ב-Safari באייפון זה עובד.');
+    stop();
+  }, [startAi, startSr, stop, toast]);
 
-  useEffect(() => () => { want.current = false; try { rec.current?.abort(); } catch {} }, []);
+  useEffect(() => () => { want.current = false; try { rec.current?.abort(); } catch {} mic.current?.stop(false); }, []);
   // יוצאים מהמסך — מכבים
   useEffect(() => {
     const f = () => { if (document.hidden && want.current) stop(); };
@@ -266,7 +396,7 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
     refresh(); vd.load();
   }, [toast]);
 
-  return { on, caption, log: vd.log, undo, start, stop, toggle: () => (want.current ? stop() : start()) };
+  return { on, caption, mode, log: vd.log, undo, start, stop, toggle: () => (want.current ? stop() : start()) };
 }
 
 /* ---------- כרטיסיות "לבדיקה" מהמיקרופון (בתוך חלונית הבדיקה) ---------- */
@@ -331,7 +461,7 @@ export function VoicePanel({ v, me, full }: { v: ReturnType<typeof useVoice>; me
       {!full && (
         <header className="vp-h">
           <span className="vp-live" aria-hidden="true" />
-          <b>מקשיב</b>
+          <b>מקשיב</b>{v.mode === 'ai' && <span className="vp-ai" title="הזיהוי ב-AI, מתוך רשימת התלמידים">AI</span>}
           <span className="vp-n">{marked ? `${marked} סומנו נוכחים` : 'אמור שמות של תלמידים שנמצאים'}</span>
           <button type="button" className="btn vp-stop" onClick={v.stop}><MicGlyph size={16} />עצור</button>
         </header>

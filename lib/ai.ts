@@ -4,7 +4,8 @@ import { getSetting, setSetting } from './secure';
 /*
  * Gemini (Google AI Studio) — הבנת תשובות SMS של תלמידים בניסוח חופשי, וניסוח ההערה בגוף שלישי.
  * המפתח נשמר מוצפן בהגדרות (או במשתנה סביבה GEMINI_API_KEY). בלי מפתח — המערכת עובדת לפי הכללים הקבועים.
- * נשלח רק טקסט ההודעה, בלי שם ובלי מספר טלפון.
+ * בניתוח SMS נשלח רק טקסט ההודעה, בלי שם ובלי מספר טלפון.
+ * חריג (באישור המשתמש): סימון נוכחים בקול — נשלחים שמות התלמידים בביקורת (שם ומשפחה בלבד) כדי לזהות מתוכם.
  */
 
 const KEY = 'gemini_key';
@@ -393,4 +394,80 @@ export async function transcribeAudio(audio: string, mime: string, partial = fal
     }
   }
   throw new Error(last);
+}
+
+/**
+ * סימון נוכחים בקול: קטע הקלטה + רשימת שמות התלמידים בביקורת (ממוספרת, בלי ת"ז ובלי טלפון).
+ * Gemini יודע מראש שכל שם שנאמר הוא של תלמיד מהרשימה, ומחזיר את המספרים שלהם.
+ * null = אין מפתח / כל הדגמים עמוסים (המסך עובר לזיהוי של הדפדפן).
+ */
+export type VoiceAi = { text: string; names: { heard: string; i: number[]; sure: boolean }[] };
+export async function voiceNames(audio: string, mime: string, roster: string[]): Promise<VoiceAi | null> {
+  const key = await geminiKey();
+  if (!key) return null;
+  const list = roster.map((n, i) => `${i + 1}. ${n}`).join('\n');
+  const prompt = `This is a recording of an attendance check in a yeshiva. The speaker reads out, in Hebrew, the names of students who are present (sometimes only a last name, sometimes "first last" or "last first", sometimes with fillers like "וגם", "ו", "יש", "נמצא").
+Every name the speaker says belongs to a student from this list (number. last name first name):
+${list}
+
+Return JSON:
+- text: what was said, word for word, in Hebrew (use the list's spelling for the names).
+- names: one entry for each student name said, in order:
+  - heard: the words said for that name.
+  - i: the list number(s). One number when it is clear who it is. Several numbers only when the speaker said something that fits several students equally (e.g. a last name shared by several students and no first name).
+  - sure: true when you are confident; false when the audio was unclear and it is a best guess.
+If there is no speech, or no student name was said, return names as an empty list. Do not invent names that were not said.`;
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: (mime || 'audio/wav').split(';')[0], data: audio } }] }],
+    generationConfig: {
+      temperature: 0,
+      responseMimeType: 'application/json',
+      responseSchema: {
+        type: 'OBJECT',
+        properties: {
+          text: { type: 'STRING' },
+          names: { type: 'ARRAY', items: { type: 'OBJECT', properties: { heard: { type: 'STRING' }, i: { type: 'ARRAY', items: { type: 'INTEGER' } }, sure: { type: 'BOOLEAN' } }, required: ['heard', 'i', 'sure'] } },
+        },
+        required: ['text', 'names'],
+      },
+    },
+  };
+  const models: { model: string; think: Think; ms: number }[] = [
+    { model: 'gemini-flash-latest', think: { thinkingLevel: 'low' }, ms: 15_000 },
+    { model: 'gemini-flash-lite-latest', think: { thinkingLevel: 'minimal' }, ms: 12_000 },
+    { model: 'gemini-2.5-flash', think: { thinkingBudget: 0 }, ms: 12_000 },
+    { model: 'gemini-2.5-flash-lite', think: { thinkingBudget: 0 }, ms: 12_000 },
+  ];
+  for (const { model, think, ms } of models) {
+    if ((await freeIn(model).catch(() => 0)) > 0) continue;
+    let t: Think = think;
+    for (let tries = 0; tries < 2; tries++) {
+      try {
+        await noteCall(model).catch(() => {});
+        const r = await gfetch(model, key, t ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: t } } : body, ms);
+        if (r.ok) {
+          const j = await r.json();
+          const out = JSON.parse(j?.candidates?.[0]?.content?.parts?.[0]?.text || '{}');
+          const names = (Array.isArray(out.names) ? out.names : []).map((x: { heard?: unknown; i?: unknown; sure?: unknown }) => ({
+            heard: String(x.heard || '').slice(0, 80),
+            i: (Array.isArray(x.i) ? x.i : []).map(Number).filter((n: number) => Number.isInteger(n) && n >= 1 && n <= roster.length),
+            sure: x.sure !== false,
+          })).filter((x: { i: number[] }) => x.i.length);
+          return { text: String(out.text || '').trim().slice(0, 500), names };
+        }
+        const full = await r.text();
+        const msg = full.slice(0, 200);
+        console.warn('[gemini:voice]', model, r.status, msg);
+        if (r.status === 429) {
+          const d = full.match(/"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/);
+          await blockFor(model, d ? Number(d[1]) * 1000 + 500 : 60_000).catch(() => {});
+        } else if (r.status === 503) await blockFor(model, 10_000).catch(() => {});
+        else if (r.status === 404) await blockFor(model, 3_600_000).catch(() => {});
+        if (r.status === 400 && t && /think/i.test(msg)) { t = 'thinkingLevel' in t && t.thinkingLevel === 'minimal' ? { thinkingLevel: 'low' } : null; continue; }
+        if (BUSY.includes(r.status) || r.status === 400) break;
+        return null;
+      } catch (e) { console.warn('[gemini:voice]', model, e instanceof Error ? e.message : e); break; }
+    }
+  }
+  return null;
 }
