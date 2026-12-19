@@ -66,12 +66,15 @@ function WayIcon({ k, mark = null }: { k: 'wa' | 'sms'; mark?: Mark }) {
   );
 }
 function CheckRow({ on, disabled, onToggle, icon, label, sub }: { on: boolean; disabled?: boolean; onToggle: () => void; icon: React.ReactNode; label: string; sub?: string }) {
+  // רק העיגול לחיץ ורק הוא מתמלא — השורה עצמה לא משתנה
   return (
-    <button type="button" className={'check-row' + (on ? ' on' : '')} aria-pressed={on} disabled={disabled} onClick={onToggle}>
-      <span className="round">{on && <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}</span>
+    <div className={'check-row' + (disabled ? ' off' : '')}>
+      <button type="button" className={'round' + (on ? ' on' : '')} role="checkbox" aria-checked={on} aria-label={sub ? `${label} ${sub}` : label} disabled={disabled} onClick={onToggle}>
+        {on && <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M20 6 9 17l-5-5" /></svg>}
+      </button>
       {icon}
       <span className="grow">{label}{sub && <span className="sub"> {sub}</span>}</span>
-    </button>
+    </div>
   );
 }
 

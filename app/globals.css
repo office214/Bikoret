@@ -1860,9 +1860,16 @@ header.top .bar .grow { min-width: 0; }
 .start .t::after { content: ''; display: block; width: 34px; height: 3px; margin: 8px auto 2px; border-radius: 2px; background: var(--gold); }
 .start .s { color: var(--muted); opacity: 1; }
 .start.urgent { background: #fff; border: 2px solid #E7A39C; }
+/* הדגשה כמו פעם, בצבעי העיצוב החדש: פנימית — כחול מלא עם קו זהב; אמת — רקע אדמדם עדין עם מסגרת אדומה */
+.start:first-of-type { background: linear-gradient(160deg, var(--navy-2), var(--navy)); border: 2px solid var(--navy); color: #fff; }
+.start:first-of-type .k, .start:first-of-type .s { color: #C9D3E3; }
+.start:first-of-type .t { color: #fff; }
+.start.urgent { background: linear-gradient(160deg, #FFF6F4, #FBE3DF); border: 2px solid #D9796F; box-shadow: 0 10px 26px -16px rgb(197 34 31 / .5); }
+.start.urgent .t { color: #8E1B17; }
+.start.urgent .s { color: #A6504A; }
 .start.urgent .k { color: #C5221F; }
 .start.urgent .t::after { background: #D93025; }
-@media (hover: hover) { .start:not(:disabled):hover { border-color: var(--navy); } .start.urgent:not(:disabled):hover { border-color: #D93025; } }
+@media (hover: hover) { .start:not(:disabled):hover { border-color: var(--navy); } .start:first-of-type:not(:disabled):hover { border-color: var(--gold); } .start.urgent:not(:disabled):hover { border-color: #D93025; } }
 
 /* תפריט ההגדרות וכרטיסים */
 .card, .amenu-item, .acard { background: #fff; border: 1px solid var(--line); border-radius: 18px; box-shadow: 0 6px 18px -14px rgb(22 41 74 / .35); }
@@ -1909,8 +1916,15 @@ dialog::backdrop { background: rgb(22 41 74 / .5); backdrop-filter: blur(2px); -
 .dlg-a .btn { flex: 1; min-width: 120px; }
 /* שורות "לאן לשלוח": מסגרת דקה; מסומן — מסגרת כחולה כמו כפתורי הסטטוס */
 .check-row { background: #fff; box-shadow: inset 0 0 0 1px var(--line); }
-.check-row.on { background: var(--sel-bg); box-shadow: inset 0 0 0 1.5px var(--navy); }
-.check-row.on .round { background: var(--navy); border-color: var(--navy); }
+/* רק העיגול לחיץ ומתמלא; שטח לחיצה נוח סביבו */
+.check-row { cursor: default; }
+.check-row:active:not(:disabled) { transform: none; filter: none; }
+.check-row.off { opacity: .5; }
+.check-row .round { position: relative; padding: 0; background: #fff; cursor: pointer; font: inherit; }
+.check-row .round::before { content: ''; position: absolute; inset: -10px; }
+.check-row .round:disabled { cursor: default; }
+.check-row .round:active:not(:disabled) { transform: scale(.9); }
+.check-row .round.on { background: var(--navy); border-color: var(--navy); }
 /* טבלאות בתוך חלון */
 dialog table { border-radius: 14px; }
 /* חלונות תחתונים (חמ"ל, תשובות, היסטוריה) */
