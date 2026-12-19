@@ -421,7 +421,6 @@ Students marked * in the list share their last name with another student. For th
   - sure: true only when what you heard clearly sounds like that list name (first and last name, as said); false when the audio was unclear, the sounds only partly fit, or it is a best guess. Never force a match: a wrong student marked present is much worse than asking.
   - present: true when the speaker says the student is here (the normal case). false when the speaker says the student is NOT here or corrects himself about him (e.g. "כהן לא פה", "לוי לא נמצא", "תמחק את פרידמן", "טעות, גולדברג לא", "בעצם בלי כהן").
 The speaker often reads FAST, names running together with no pause between them ("כהן לוי פרידמן גולדברג"). Listen to the whole recording carefully and list EVERY name said, in order — do not skip a name because it was short, quick or partly swallowed; if a name was only partly heard, give your best guess with sure=false rather than leaving it out. The recording may start or end in the middle of a name; include it if it can be recognized.
-The speaker may use Israeli or Ashkenazi (yeshiva) pronunciation: ת can sound like ס (שבתאי→שבסאי), קמץ like "o" (אברהם→אברוהם, יעקב→יאקוב), חולם like "oi"/"ei" (משה→מוישה, יוסף→יויסף), שורוק like "i" (שמואל→שמיל). Match by these sounds too.
 If there is no speech, or no student name was said, return names as an empty list. Do not invent names that were not said.`;
   const body = {
     contents: [{ role: 'user', parts: [{ text: prompt }, { inline_data: { mime_type: (mime || 'audio/wav').split(';')[0], data: audio } }] }],
