@@ -10,8 +10,12 @@ import { createPortal } from 'react-dom';
 /** גובה הכותרת הנעוצה למעלה (כולל שורת הסינון) */
 const topOffset = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr')) || 0;
 
+/** האותיות מחולקות לשני צדי המסך: א–כ מימין, ל–ת משמאל — כל אות מקבלת פי שניים מקום ונוח יותר ללחוץ */
+const splitAt = (l: string) => l < 'ל' && l >= 'א';
 export function AlphaIndex({ letters, left, keep }: { letters: string[]; left: Map<string, number>; keep?: boolean }) {
   const bar = useRef<HTMLDivElement>(null);
+  const barR = useRef<HTMLDivElement>(null);
+  const [act, setAct] = useState<'r' | 'l' | ''>('');
   const [bubble, setBubble] = useState('');
   const [active, setActive] = useState(false);
   const hide = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -45,12 +49,14 @@ export function AlphaIndex({ letters, left, keep }: { letters: string[]; left: M
     return () => { window.removeEventListener('scroll', onScroll); cancelAnimationFrame(raf); };
   }, [flash, active]);
 
-  const pick = (clientY: number) => {
-    const el = bar.current;
-    if (!el || !letters.length) return;
+  const rightL = letters.filter(splitAt), leftL = letters.filter((l) => !splitAt(l));
+  const pick = (clientY: number, side: 'r' | 'l') => {
+    const el = side === 'r' ? barR.current : bar.current;
+    const ls = side === 'r' ? rightL : leftL;
+    if (!el || !ls.length) return;
     const r = el.getBoundingClientRect();
-    const i = Math.min(letters.length - 1, Math.max(0, Math.floor(((clientY - r.top) / r.height) * letters.length)));
-    const l = letters[i];
+    const i = Math.min(ls.length - 1, Math.max(0, Math.floor(((clientY - r.top) / r.height) * ls.length)));
+    const l = ls[i];
     // גוללים לתחילת הקטע ולא לכותרת: הכותרת דביקה, והמיקום שלה הוא מיקום ה"נעיצה" (סוף הקטע)
     const sec = document.querySelector<HTMLElement>(`section[data-letter="${CSS.escape(l)}"]`);
     if (sec) {
@@ -66,15 +72,15 @@ export function AlphaIndex({ letters, left, keep }: { letters: string[]; left: M
   useEffect(() => setMounted(true), []);
   // הפס יורד עד ממש מעל הכפתורים הצפים (נמדד, לא מספר קבוע): כל המקום הפנוי מנוצל לאותיות
   useEffect(() => {
-    const el = bar.current;
-    if (!el) return;
+    if (!bar.current && !barR.current) return;
     let raf = 0;
     const fit = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
         const fabs = document.querySelector<HTMLElement>('.fabs');
-        if (!fabs || !fabs.offsetParent) { el.style.removeProperty('--alpha-bottom'); return; }
-        el.style.setProperty('--alpha-bottom', `${Math.max(0, Math.round(window.innerHeight - fabs.getBoundingClientRect().top + 8))}px`);
+        if (!fabs || !fabs.offsetParent) { bar.current?.style.removeProperty('--alpha-bottom'); barR.current?.style.removeProperty('--alpha-bottom'); return; }
+        const v = `${Math.max(0, Math.round(window.innerHeight - fabs.getBoundingClientRect().top + 8))}px`;
+        bar.current?.style.setProperty('--alpha-bottom', v); barR.current?.style.setProperty('--alpha-bottom', v);   // שני הצדדים באותו גובה
       });
     };
     fit();
@@ -89,12 +95,14 @@ export function AlphaIndex({ letters, left, keep }: { letters: string[]; left: M
   if ((!keep && letters.length < 4) || !letters.length || !mounted) return null;
   return createPortal(
     <>
-      <div ref={bar} className={'alpha' + (active ? ' active' : '')} aria-hidden="true"
-        onPointerDown={(e) => { setActive(true); e.currentTarget.setPointerCapture(e.pointerId); pick(e.clientY); }}
-        onPointerMove={(e) => { if (active) pick(e.clientY); }}
-        onPointerUp={() => setActive(false)} onPointerCancel={() => setActive(false)}>
-        {letters.map((l) => <span key={l} className={left.get(l) ? 'left' : 'done'}>{l}</span>)}
-      </div>
+      {([['r', barR, rightL], ['l', bar, leftL]] as const).map(([side, ref, ls]) => !!ls.length && (
+        <div key={side} ref={ref} className={'alpha' + (side === 'r' ? ' r' : '') + (active && act === side ? ' active' : '')} aria-hidden="true"
+          onPointerDown={(e) => { setActive(true); setAct(side); e.currentTarget.setPointerCapture(e.pointerId); pick(e.clientY, side); }}
+          onPointerMove={(e) => { if (active && act === side) pick(e.clientY, side); }}
+          onPointerUp={() => setActive(false)} onPointerCancel={() => setActive(false)}>
+          {ls.map((l) => <span key={l} className={left.get(l) ? 'left' : 'done'}>{l}</span>)}
+        </div>
+      ))}
       <div className={'bubble' + (bubble ? ' show' : '')} aria-hidden="true">{bubble}</div>
     </>,
     document.body,
