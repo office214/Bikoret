@@ -94,7 +94,7 @@ export function people(entries: Iterable<Entry>): Person[] {
 
 /* ---------- התמלול והכרטיסיות — בשרת, משותפים לכל מבצעי הביקורת ---------- */
 
-export type VName = { n: string; r: 'ok' | 'check' | 'already' | 'undone' | 'off' | 'skip'; id?: string; prev?: string };
+export type VName = { n: string; r: 'ok' | 'check' | 'already' | 'undone' | 'off' | 'skip' | 'none'; id?: string; prev?: string };
 export type LogLine = { id: number; by: string; dev?: string; s: number; at: number; text: string; names: VName[] };
 
 /** מזהה של המכשיר הזה — כך "אני" מזוהה בוודאות, גם אם שני מבצעים נכנסו עם אותו שם */
@@ -438,8 +438,13 @@ export function useVoice({ reviewId, entries, real, vd, refresh }: {
           else { await item(show(h.heard), [e.id], 'marked'); names.push({ n: nm, r: 'check' }); }
         } catch { names.push({ n: nm, r: 'check' }); await item(show(h.heard), [e.id], 'marked'); }
       } else {
+        // מה שנשמע לא דומה לאף תלמיד ברשימה — רק בתמלול, בלי כרטיסייה
+        if (!h.ids.length) { names.push({ n: show(h.heard), r: 'none' }); continue; }
+        // לא בטוח — אבל המתאים ביותר (הראשון) כבר נוכח: כנראה אמרו אותו שוב, לא שואלים על אחרים
+        const top = entries.get(h.ids[0]);
+        if (h.kind === 'low' && top && columnOf(top.status) === 'נוכח') { names.push({ n: `${top.last_name} ${top.first_name}`, r: 'already' }); continue; }
         const ids = h.ids.filter((id) => { const e = entries.get(id); return e && columnOf(e.status) !== 'נוכח'; });
-        if (!ids.length) continue;
+        if (!ids.length) { names.push({ n: show(h.heard), r: 'already' }); continue; }
         await item(show(h.heard), ids, h.kind === 'amb' ? 'amb' : 'low');
         names.push({ n: show(h.heard), r: 'check' });
       }
@@ -686,7 +691,7 @@ export function VoicePanel({ v, me, full }: { v: ReturnType<typeof useVoice>; me
             <span className="vp-text">{l.text}</span>
             {l.names.map((x, j) => x.r === 'ok'
               ? <button key={j} type="button" className="vp-chip ok" onClick={() => v.undo(l, j)} aria-label={`${x.n} סומן נוכח — לחיצה לביטול`}>✓ {x.n}<span className="vp-x" aria-hidden="true">✕</span></button>
-              : <span key={j} className={'vp-chip ' + x.r}>{x.r === 'check' ? '? ' : x.r === 'off' ? '✕ ' : ''}{x.n}{x.r === 'already' ? ' · כבר נוכח' : x.r === 'check' ? ' · לבדיקה' : x.r === 'undone' ? ' · בוטל' : x.r === 'off' ? ' · הוסר (לא פה)' : x.r === 'skip' ? ' · לא פה' : ''}</span>)}
+              : <span key={j} className={'vp-chip ' + x.r}>{x.r === 'check' ? '? ' : x.r === 'off' ? '✕ ' : ''}{x.n}{x.r === 'already' ? ' · כבר נוכח' : x.r === 'check' ? ' · לבדיקה' : x.r === 'undone' ? ' · בוטל' : x.r === 'off' ? ' · הוסר (לא פה)' : x.r === 'skip' ? ' · לא פה' : x.r === 'none' ? ' · לא ברשימה' : ''}</span>)}
             {!l.names.length && <span className="vp-chip none">לא זוהה שם</span>}
           </p>
         </Fragment>))}

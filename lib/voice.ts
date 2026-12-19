@@ -182,12 +182,13 @@ export async function voiceAi(reviewId: number, audio: string, mime: string) {
       const others = rows.filter((r) => r.id !== r0.id).map((r) => ({ id: r.id, v: nameSim(x.raw!, r.first_name, r.last_name) })).sort((a, b) => b.v - a.v);
       if (mine < 0.62 || (others[0] && others[0].v > mine + 0.12)) {
         sure = false;
-        ids = [...new Set([...others.filter((o) => o.v >= 0.6).slice(0, 2).map((o) => o.id), ids[0]])];
+        // רק מי שבאמת נשמע דומה (קודם הכי דומה); הבחירה של ה-AI — רק אם יש בה משהו מהצליל. אין אף אחד — "לא ברשימה"
+        ids = [...new Set([...others.filter((o) => o.v >= 0.6).slice(0, 2).map((o) => o.id), ...(mine >= 0.45 ? [ids[0]] : [])])];
       }
     }
-    const kind = ids.length > 1 ? (sure === false && x.i.length === 1 ? 'low' : 'amb') : sure ? 'ok' : 'low';
+    const kind = !ids.length ? 'low' : ids.length > 1 ? (sure === false && x.i.length === 1 ? 'low' : 'amb') : sure ? 'ok' : 'low';
     return { kind, ids, heard: x.raw && sure === false ? x.raw : x.heard, score: 1, off: !x.present };
-  }).filter((h) => h.ids.length);
+  });
   return { ai: true as const, text: out.text, hits };
 }
 
