@@ -75,6 +75,7 @@ public class WaListener extends NotificationListenerService {
         if (wa) GroupAlert.remember(this, chatName);
         // קבוצת "איפה הביקורת" (או צ'אט הבדיקה) — התראה דחופה על המסך (תמיד), ולא מועבר ל"ביקורת"
         final String slot = wa ? GroupAlert.which(this, chatName) : null;
+        if (wa) trace(chatName, slot);
         if (slot != null) { groupAlert(sbn, x, titleCs, slot, GroupAlert.clean(chatName)); return; }
         if (x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false)) return;      // קבוצה
         if (convTitle != null) return;   // קבוצה (גרסאות ישנות)
@@ -125,6 +126,7 @@ public class WaListener extends NotificationListenerService {
         Context app = getApplicationContext();
         long now = System.currentTimeMillis();
         String lastText = null, lastSender = null;
+        final boolean group = x.getBoolean(Notification.EXTRA_IS_GROUP_CONVERSATION, false) || x.getCharSequence(Notification.EXTRA_CONVERSATION_TITLE) != null;
         Parcelable[] msgs = x.getParcelableArray(Notification.EXTRA_MESSAGES);
         if (msgs != null && msgs.length > 0) {
             for (Parcelable p : msgs) {
@@ -137,7 +139,9 @@ public class WaListener extends NotificationListenerService {
                     Object person = m.get("sender_person");
                     if (person instanceof android.app.Person) who = ((android.app.Person) person).getName();
                 }
-                if (t == null || who == null) continue;   // בלי שולח = הודעה שנשלחה מהטלפון הזה
+                // בלי שולח: בקבוצה = הודעה שנשלחה מהטלפון הזה. בשיחה פרטית (צ'אט הבדיקה) וואטסאפ לא תמיד נותן שולח — משתמשים בשם הצ'אט
+                if (who == null && !group) who = chat;
+                if (t == null || who == null) continue;
                 if (time > 0 && now - time > 30 * 60_000) continue;
                 if (!Bridge.firstTime(app, "grp|" + chat + "|" + time + "|" + t)) continue;
                 lastText = t.toString().trim(); lastSender = who.toString().trim();
@@ -152,9 +156,21 @@ public class WaListener extends NotificationListenerService {
                 lastSender = at > 0 ? title.substring(0, at) : colon > 0 ? title.substring(colon + 2) : "";
             }
         }
-        if (lastText == null || lastText.isEmpty() || looksLikeSystem(lastText)) return;
-        Bridge.prefs(app).edit().putLong("seen_grp", now).apply();
+        if (lastText == null || lastText.isEmpty() || looksLikeSystem(lastText)) {
+            Bridge.prefs(app).edit().putString("last_wa_why", "הצ'אט תואם אבל לא נמצאה הודעה חדשה להצגה (ישנה מחצי שעה, כבר הוצגה, או הודעה שלך)").apply();
+            return;
+        }
+        Bridge.prefs(app).edit().putLong("seen_grp", now).putString("last_wa_why", "הוצגה התראה דחופה").apply();
         GroupAlert.show(app, "test".equals(slot) ? "בדיקה · " + chat : GroupAlert.group(app), lastSender, lastText);
+    }
+
+    /** מה ראה המאזין בפעם האחרונה מוואטסאפ (שם הצ'אט כפי שמופיע בהתראה) — מוצג במסך האפליקציה, לאיתור תקלות */
+    private void trace(CharSequence chatName, String slot) {
+        Bridge.prefs(getApplicationContext()).edit()
+            .putLong("last_wa_at", System.currentTimeMillis())
+            .putString("last_wa_chat", GroupAlert.clean(chatName))
+            .putString("last_wa_why", slot == null ? "לא תואם לצ'אט הראשי או לצ'אט הבדיקה" : "תואם (" + ("test".equals(slot) ? "בדיקה" : "ראשי") + ")")
+            .apply();
     }
 
     private static boolean isSmsApp(String pkg) {

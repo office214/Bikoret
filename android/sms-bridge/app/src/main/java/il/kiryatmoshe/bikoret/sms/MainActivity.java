@@ -277,7 +277,9 @@ public class MainActivity extends Activity {
             + (!full && !over ? "\n⚠ בלי אחד משני האישורים תופיע רק התראה רגילה (צליל ורטט), בלי המסך המהבהב" : "")
             + "\nהצ'אט הראשי: " + GroupAlert.group(this) + (GroupAlert.exact(this, "alert_group") ? " (מדויק)" : " (מכיל את המילים)")
             + (GroupAlert.test(this).isEmpty() ? "" : "\nצ'אט לבדיקה: " + GroupAlert.test(this) + (GroupAlert.exact(this, "alert_test") ? " (מדויק)" : " (מכיל את המילים)"))
-            + (seenGrp > 0 ? "\nהודעה אחרונה מהקבוצה: " + hm.format(new java.util.Date(seenGrp)) : ""));
+            + (seenGrp > 0 ? "\nהודעה אחרונה מהקבוצה: " + hm.format(new java.util.Date(seenGrp)) : "")
+            + (pr.getLong("last_wa_at", 0) > 0 ? "\nוואטסאפ — התראה אחרונה שהמאזין ראה: \"" + pr.getString("last_wa_chat", "") + "\" ב-" + hm.format(new java.util.Date(pr.getLong("last_wa_at", 0))) + " — " + pr.getString("last_wa_why", "")
+                : "\nוואטסאפ — המאזין עוד לא ראה אף התראה (אם שלחת הודעה ולא הופיע כאן כלום, ההתראות של וואטסאפ לא מגיעות לאפליקציה)"));
         mark(permSms, perm); mark(permBattery, battery); mark(permNotif, wa); mark(permContacts, contacts);
         int okCount = (perm ? 1 : 0) + (battery ? 1 : 0) + (wa ? 1 : 0);
         sum(permSum, okCount == 3 ? "✓ הכל מאושר" + (contacts ? "" : " (חוץ מאנשי קשר — לא חובה)") : "⚠ חסרות " + (3 - okCount) + " הרשאות", okCount == 3);

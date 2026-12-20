@@ -50,7 +50,8 @@ final class GroupAlert {
 
     private static boolean matchSlot(Context c, String slot, String want, String chat) {
         if (want.isEmpty() || chat.isEmpty()) return false;
-        if (exact(c, slot)) return clean(want).equalsIgnoreCase(chat);
+        // נבחר מהרשימה: אותו שם. אם יש הבדל קטן (אימוג'י, רווחים, מירכאות) — אותן אותיות בדיוק
+        if (exact(c, slot)) return clean(want).equalsIgnoreCase(chat) || (!letters(want).isEmpty() && letters(want).equals(letters(chat)));
         String w = letters(want);
         return !w.isEmpty() && letters(chat).contains(w);
     }
