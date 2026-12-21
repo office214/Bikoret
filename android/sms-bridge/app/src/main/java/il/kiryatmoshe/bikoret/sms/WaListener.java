@@ -49,7 +49,25 @@ public class WaListener extends NotificationListenerService {
     static void ensure(Context c) {
         WaListener l = live;
         if (l != null) { l.catchUp(); return; }
-        try { requestRebind(new ComponentName(c, WaListener.class)); } catch (Exception ignored) {}
+        reconnect(c, false);
+    }
+
+    /**
+     * המאזין מסומן כמופעל בהגדרות אבל אנדרואיד לא חיבר אותו (קורה אחרי עדכון / הפעלה מחדש / חיסול התהליך, בעיקר בשיאומי).
+     * requestRebind לבדו לא תמיד מספיק — כיבוי והדלקה של הרכיב מכריחים את המערכת לחבר מחדש. לא יותר מפעם בשתי דקות (חוץ מלחיצה ידנית).
+     */
+    static synchronized void reconnect(Context c, boolean now) {
+        try {
+            android.content.SharedPreferences p = Bridge.prefs(c);
+            long last = p.getLong("wa_rebind_at", 0), t = System.currentTimeMillis();
+            if (!now && t - last < 2 * 60_000) return;
+            p.edit().putLong("wa_rebind_at", t).apply();
+            ComponentName cn = new ComponentName(c, WaListener.class);
+            android.content.pm.PackageManager pm = c.getPackageManager();
+            pm.setComponentEnabledSetting(cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED, android.content.pm.PackageManager.DONT_KILL_APP);
+            pm.setComponentEnabledSetting(cn, android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED, android.content.pm.PackageManager.DONT_KILL_APP);
+            requestRebind(cn);
+        } catch (Exception ignored) {}
     }
     private static final String[] PACKAGES = { "com.whatsapp", "com.whatsapp.w4b" };
     /**

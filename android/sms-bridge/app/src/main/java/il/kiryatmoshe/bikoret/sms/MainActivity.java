@@ -161,6 +161,11 @@ public class MainActivity extends Activity {
             new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
                 () -> GroupAlert.show(getApplicationContext(), "בדיקה", "ביקורת בבית המדרש"), 10_000);
         }));
+        b4.addView(soft("חיבור מחדש של מאזין ההתראות", v -> {
+            WaListener.reconnect(getApplicationContext(), true);
+            alertState.setText("מחבר מחדש…");
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::refresh, 2500);
+        }));
         alertState = text("", 14, false);
         alertState.setLineSpacing(dp(2), 1f);
         b4.addView(alertState);
@@ -182,6 +187,7 @@ public class MainActivity extends Activity {
         if (android.os.Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4);
         KeepAlive.start(this);
+        if (WaListener.live == null) WaListener.reconnect(getApplicationContext(), false);   // מסומן מופעל אבל לא מחובר — מחברים מחדש
         refresh();
     }
 
