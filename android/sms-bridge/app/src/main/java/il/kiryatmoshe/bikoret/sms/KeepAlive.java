@@ -55,6 +55,7 @@ public class KeepAlive extends Service {
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             try { WaListener.ensure(KeepAlive.this); } catch (Exception ignored) {}   // מאזין ההתראות מחובר + השלמה
+            ListenerWatch.check(KeepAlive.this);   // מנותק יותר מכמה דקות — אזהרה בולטת עם כפתור לחיבור מחדש
             try {
                 if (Bridge.validUrl(Bridge.url(KeepAlive.this))) {
                     Bridge.flush(KeepAlive.this);

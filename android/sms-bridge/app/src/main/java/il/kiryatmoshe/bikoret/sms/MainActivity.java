@@ -166,6 +166,7 @@ public class MainActivity extends Activity {
             alertState.setText("מחבר מחדש…");
             new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(this::refresh, 2500);
         }));
+        b4.addView(soft("דוגמה של אזהרת ניתוק", v -> startActivity(new Intent(this, WatchActivity.class).putExtra("kind", "down"))));
         alertState = text("", 14, false);
         alertState.setLineSpacing(dp(2), 1f);
         b4.addView(alertState);
