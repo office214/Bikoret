@@ -26,3 +26,7 @@ The admin screen shows requests-log.json (repo root) as "יומן בקשות": t
 - When a later step settles an earlier entry (a test passed, a setup was made, a fix replaced it), update that entry's status. Otherwise don't rewrite old entries.
 - A request that touches several of the Yeshiva Gedola apps (mazkirut, milgana, bikoret) gets an entry in each one's log.
 - Suggestions: `"status": "suggest"` plus a unique `"id"` (e.g. `"s-2026-12-14-mazkirut-1"`). The screen offers אישור / לא; an approved one reaches Claude through the floating-button routine with its id – do it, then set that entry to `done` (or `failed` with the reason).
+
+## אפליקציית SMS (android/sms-bridge) — תיקונים שממתינים לגרסה הבאה
+לא בונים גרסה חדשה רק בשביל אלה; מצרפים אותם כשבונים גרסה מסיבה אחרת (ואז מסמנים אותם כבוצעו כאן וביומן הבקשות):
+- `WatchActivity`: אחרי "חיבור מחדש" מוצלח הרקע צריך להיות **ירוק** (היום נשאר אדום עם הכיתוב "✓ המאזין מחובר").
