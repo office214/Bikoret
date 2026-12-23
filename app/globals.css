@@ -2167,3 +2167,5 @@ dialog:has(.emg) .dlg-a .btn { min-height: 40px; padding-block: 8px; }
 .fab-emg:active { transform: scale(.94); }
 body:has(.fab-emg) { --fab-lift: 50px; }
 .fab-mic svg { width: 22px; height: 22px; }
+/* סוף הרשימה בביצוע ביקורת: מרווח כמו גובה עמודת הכפתורים הצפים, כדי שאפשר יהיה לסמן גם את הרשומות האחרונות (גם מצד הכפתורים) */
+body:has(.fabs) .list-wrap { padding-bottom: calc(190px + env(safe-area-inset-bottom)); }
