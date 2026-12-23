@@ -2156,5 +2156,7 @@ dialog:has(.emg) .dlg-a .btn { min-height: 40px; padding-block: 8px; }
 .emg-in { padding: 9px 12px; font-size: 16px; }
 .emg-pre { padding: 8px 12px; font-size: 13.5px; line-height: 1.4; }
 .emg .checklist { margin: 0; gap: 5px; }
-.emg .check-row { padding: 6px 10px; background: #EEF0F4; box-shadow: none; }
+.emg .check-row { padding: 6px 10px; }
 .emg .send-go { min-height: 44px; height: 44px; margin: 0; }
+/* מוטיב "לאן לשלוח" בכל האפליקציות: שורת אפור, עיגול סימון, אריח אייקון (כמו בשירותי מזכירות) */
+.checklist .check-row { background: #EEF0F4; box-shadow: none; }
