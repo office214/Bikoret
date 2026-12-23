@@ -21,6 +21,7 @@ public class WatchActivity extends Activity {
     private final Handler h = new Handler(Looper.getMainLooper());
     private TextView title, text;
     private Button fix, open;
+    private LinearLayout rootView;
     private String kind = "down";
 
     @Override
@@ -34,6 +35,7 @@ public class WatchActivity extends Activity {
         root.setGravity(Gravity.CENTER);
         root.setPadding(pad, pad, pad, pad);
         root.setBackgroundColor(0xFFB3261E);
+        rootView = root;
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
         title = new TextView(this);
@@ -71,6 +73,7 @@ public class WatchActivity extends Activity {
         title.setText("⚠ " + ListenerWatch.title(kind));
         text.setText(ListenerWatch.body(kind));
         fix.setText("חיבור מחדש");
+        rootView.setBackgroundColor(0xFFB3261E);
         fix.setVisibility("off".equals(kind) ? View.GONE : View.VISIBLE);
     }
 
@@ -81,6 +84,7 @@ public class WatchActivity extends Activity {
         h.postDelayed(() -> {
             if (WaListener.live != null) {
                 ListenerWatch.cancel(this);
+                rootView.setBackgroundColor(0xFF1B7F3B);   // חזר לעבוד — ירוק
                 title.setText("✓ המאזין מחובר");
                 text.setText("ההתראה הדחופה מוואטסאפ פעילה שוב.");
                 fix.setVisibility(View.GONE); open.setVisibility(View.GONE);

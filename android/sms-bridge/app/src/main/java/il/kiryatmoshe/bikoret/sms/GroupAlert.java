@@ -139,12 +139,66 @@ final class GroupAlert {
         return out;
     }
 
+    // ------------------------------------------------------------------ ערימת התראות שעוד לא אושרו (החדשה ראשונה)
+    /** נשמרת עד "הבנתי" — כך אפשר לראות כמה הודעות הגיעו מאז הפעם האחרונה, כל אחת עם השעה שלה */
+    static final class Item {
+        final String chat, sender, text; final long at;
+        Item(String chat, String sender, String text, long at) { this.chat = chat; this.sender = sender; this.text = text; this.at = at; }
+    }
+    private static final int MAX_STACK = 30;
+    private static final long STACK_TTL = 12L * 3600_000;
+
+    static synchronized java.util.List<Item> stack(Context c) {
+        java.util.List<Item> out = new java.util.ArrayList<>();
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(Bridge.prefs(c).getString("alert_stack", "[]"));
+            long now = System.currentTimeMillis();
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.getJSONObject(i);
+                long at = o.optLong("at", 0);
+                if (now - at > STACK_TTL) continue;
+                out.add(new Item(o.optString("chat"), o.optString("sender"), o.optString("text"), at));
+            }
+        } catch (Exception ignored) {}
+        out.sort((x, y) -> Long.compare(y.at, x.at));
+        return out;
+    }
+
+    private static void save(Context c, java.util.List<Item> l) {
+        org.json.JSONArray a = new org.json.JSONArray();
+        try {
+            for (Item it : l) a.put(new org.json.JSONObject().put("chat", it.chat).put("sender", it.sender).put("text", it.text).put("at", it.at));
+        } catch (Exception ignored) {}
+        Bridge.prefs(c).edit().putString("alert_stack", a.toString()).apply();
+    }
+
+    /** מוסיף לראש הערימה; אותה הודעה בדיוק בתוך 15 שניות (עדכון כפול של וואטסאפ) לא נספרת פעמיים */
+    static synchronized void push(Context c, String chat, String sender, String text, long at) {
+        java.util.List<Item> l = stack(c);
+        for (Item it : l) if (it.chat.equals(chat) && it.text.equals(text) && Math.abs(at - it.at) < 15_000) return;
+        l.add(0, new Item(chat, sender == null ? "" : sender, text == null ? "" : text, at));
+        while (l.size() > MAX_STACK) l.remove(l.size() - 1);
+        save(c, l);
+    }
+
+    /** "הבנתי": מוריד את העליונה (החדשה ביותר) — הקודמת עולה במקומה */
+    static synchronized void popTop(Context c) {
+        java.util.List<Item> l = stack(c);
+        if (!l.isEmpty()) l.remove(0);
+        save(c, l);
+    }
+
+    static synchronized void clearStack(Context c) { Bridge.prefs(c).edit().remove("alert_stack").apply(); }
+
     static void show(Context c, String sender, String text) { show(c, group(c), sender, text); }
 
     /** chat = הכותרת שעל המסך המהבהב (שם הקבוצה, או "בדיקה · שם") */
     static void show(Context c, String chat, String sender, String text) {
         NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm == null) return;
+        long now = System.currentTimeMillis();
+        push(c, chat, sender, text, now);
+        int pending = stack(c).size();
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null) {
             NotificationChannel ch = new NotificationChannel(CH, "איפה הביקורת — התראה דחופה", NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("הודעה בקבוצת הוואטסאפ: מדליק את המסך ומהבהב בחרדל");
@@ -159,13 +213,13 @@ final class GroupAlert {
             nm.createNotificationChannel(ch);
         }
         Intent i = new Intent(c, AlertActivity.class)
-            .putExtra("text", text).putExtra("sender", sender).putExtra("chat", chat).putExtra("at", System.currentTimeMillis())
+            .putExtra("text", text).putExtra("sender", sender).putExtra("chat", chat).putExtra("at", now)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent pi = PendingIntent.getActivity(c, (int) (System.currentTimeMillis() & 0xffff), i,
             PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.icon)
-            .setContentTitle("⚠ " + chat)
+            .setContentTitle("⚠ " + chat + (pending > 1 ? " · " + pending + " הודעות" : ""))
             .setContentText(text)
             .setStyle(new Notification.BigTextStyle().bigText(text + (sender == null || sender.isEmpty() ? "" : "\n— " + sender)))
             .setCategory(Notification.CATEGORY_ALARM)

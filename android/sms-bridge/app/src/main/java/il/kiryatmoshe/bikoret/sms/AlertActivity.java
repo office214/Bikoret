@@ -20,13 +20,16 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 /** המסך של "איפה הביקורת": נדלק גם על מסך נעול, מהבהב בחרדל, משולש אזהרה ומתחתיו הטקסט שנשלח בקבוצה */
 public class AlertActivity extends Activity {
     private static final int MUSTARD = 0xFFF2D16B, MUSTARD_DEEP = 0xFFE1AD01, DARK = 0xFF2A2208;
     private LinearLayout root;
-    private TextView textView, senderView, title;
+    private TextView textView, senderView, title, count, olderHead;
+    private LinearLayout older;
+    private Button ok, all;
     private ValueAnimator flash;
     private final Handler h = new Handler(Looper.getMainLooper());
 
@@ -43,6 +46,13 @@ public class AlertActivity extends Activity {
         root.setGravity(Gravity.CENTER);
         root.setPadding(pad, pad, pad, pad);
         root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        count = new TextView(this);
+        count.setTextSize(16); count.setTypeface(Typeface.DEFAULT_BOLD); count.setTextColor(0xFFFFF8E1); count.setGravity(Gravity.CENTER);
+        count.setBackgroundColor(DARK); count.setPadding(dp(14), dp(5), dp(14), dp(5));
+        count.setVisibility(View.GONE);
+        LinearLayout.LayoutParams cp0 = new LinearLayout.LayoutParams(-2, -2); cp0.bottomMargin = dp(10);
+        root.addView(count, cp0);
 
         title = new TextView(this);
         title.setText(GroupAlert.group(this));
@@ -71,32 +81,79 @@ public class AlertActivity extends Activity {
         senderView.setPadding(0, dp(10), 0, 0);
         root.addView(senderView);
 
-        Button ok = new Button(this);
+        ok = new Button(this);
         ok.setText("הבנתי");
         ok.setTextSize(20);
-        ok.setOnClickListener(v -> finish());
+        ok.setOnClickListener(v -> { GroupAlert.popTop(this); render(); });
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         bp.topMargin = dp(36);
         root.addView(ok, bp);
 
-        setContentView(root);
-        show(getIntent());
+        all = new Button(this);
+        all.setText("הבנתי על כולן");
+        all.setTextSize(15);
+        all.setOnClickListener(v -> { GroupAlert.clearStack(this); finish(); });
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        ap.topMargin = dp(8);
+        root.addView(all, ap);
+
+        olderHead = new TextView(this);
+        olderHead.setTextSize(15); olderHead.setTypeface(Typeface.DEFAULT_BOLD); olderHead.setTextColor(DARK);
+        olderHead.setText("הודעות קודמות שעוד לא אושרו");
+        olderHead.setPadding(0, dp(26), 0, dp(6));
+        root.addView(olderHead);
+        older = new LinearLayout(this);
+        older.setOrientation(LinearLayout.VERTICAL);
+        root.addView(older, new LinearLayout.LayoutParams(-1, -2));
+
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        sv.addView(root, new ScrollView.LayoutParams(-1, -2));
+        setContentView(sv);
+        render();
     }
 
     @Override
-    protected void onNewIntent(Intent i) {   // עוד הודעה בזמן שהמסך פתוח — מחליפים לטקסט החדש ומהבהבים שוב
+    protected void onNewIntent(Intent i) {   // עוד הודעה בזמן שהמסך פתוח — היא כבר בערימה: מציגים אותה למעלה ומהבהבים שוב
         super.onNewIntent(i);
         setIntent(i);
-        show(i);
+        render();
     }
 
-    private void show(Intent i) {
-        String text = i.getStringExtra("text"), sender = i.getStringExtra("sender"), chat = i.getStringExtra("chat");
-        title.setText(chat == null || chat.isEmpty() ? GroupAlert.group(this) : chat);
-        textView.setText(text == null ? "" : text);
-        long at = i.getLongExtra("at", System.currentTimeMillis());
-        String time = new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(at));
-        senderView.setText((sender == null || sender.isEmpty() ? "" : sender + " · ") + time);
+    private static String hhmm(long at) { return new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(at)); }
+
+    /** העליונה = החדשה ביותר, בגדול. מתחתיה הקודמות, כל אחת עם שעת השליחה שלה */
+    private void render() {
+        java.util.List<GroupAlert.Item> l = GroupAlert.stack(this);
+        if (l.isEmpty()) {   // הכול אושר (או שהמסך נפתח בלי ערימה)
+            Intent i = getIntent();
+            String text = i == null ? null : i.getStringExtra("text");
+            if (text == null) { finish(); return; }
+            l = new java.util.ArrayList<>();
+            l.add(new GroupAlert.Item(i.getStringExtra("chat"), i.getStringExtra("sender"), text, i.getLongExtra("at", System.currentTimeMillis())));
+        }
+        GroupAlert.Item top = l.get(0);
+        title.setText(top.chat == null || top.chat.isEmpty() ? GroupAlert.group(this) : top.chat);
+        textView.setText(top.text == null ? "" : top.text);
+        senderView.setText((top.sender == null || top.sender.isEmpty() ? "" : top.sender + " · ") + hhmm(top.at));
+        boolean many = l.size() > 1;
+        count.setVisibility(many ? View.VISIBLE : View.GONE);
+        count.setText(l.size() + " הודעות מחכות להבנתי");
+        all.setVisibility(many ? View.VISIBLE : View.GONE);
+        olderHead.setVisibility(many ? View.VISIBLE : View.GONE);
+        older.removeAllViews();
+        for (int k = 1; k < l.size(); k++) {
+            GroupAlert.Item it = l.get(k);
+            TextView row = new TextView(this);
+            row.setTextSize(17); row.setTextColor(Color.BLACK);
+            row.setBackgroundColor(0x99FFFFFF);
+            row.setPadding(dp(14), dp(10), dp(14), dp(10));
+            String who = (it.chat == null || it.chat.isEmpty() ? "" : it.chat + " · ");
+            row.setText(hhmm(it.at) + "  ·  " + who + it.text);
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
+            rp.bottomMargin = dp(8);
+            older.addView(row, rp);
+        }
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(7);
         startFlash();
