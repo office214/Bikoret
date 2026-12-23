@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { api, errMsg, useDialogSub, useUi, Warn } from './kit';
+import { TestPill, api, errMsg, useDialogSub, useUi, Warn } from './kit';
 import { SendDot, SmsGlyph, WaGlyph } from './replies';
 import type { ReactNode } from 'react';
 
@@ -40,6 +40,7 @@ export function GroupWa({ reviewId, text, close, className = 'btn sendb wa', lab
     <button type="button" className={className + (state === 'sent' ? ' ghost' : '')} style={close ? { marginTop: 14, width: '100%' } : undefined}
       disabled={!text || !cfg || state === 'busy' || state === 'sent'} aria-busy={state === 'busy'} onClick={go}>
       {state !== 'sent' && <SendDot k="wa" />}{state === 'busy' ? 'שולח…' : state === 'sent' ? (cfg?.test ? '✓ נשלח למספר הבדיקה' : '✓ נשלח לקבוצה') : label}
+      {state !== 'busy' && state !== 'sent' && cfg?.test && <TestPill />}
       {state !== 'busy' && state !== 'sent' && direct && <span className="btn-sub">{cfg!.test ? `בדיקה: רק למספר הבדיקה` : cfg!.group}</span>}
     </button>
   );
@@ -110,6 +111,7 @@ function StartSend({ reviewId, count, test, pick, onSend }: {
       </div>
       <button type="button" className={'btn solid sendb send-go' + (busy && !out ? ' busy' : '')} disabled={!cfg || (!sel.sms && !sel.wa) || busy} aria-busy={busy && !out} onClick={go}>
         {!busy ? 'שליחה' : !out ? 'שולח…' : out.wa === 'wait' ? 'הוואטסאפ ממשיך ברקע' : 'נשלח'}
+        {test && !busy && <TestPill />}
         <span className="send-dots">{sel.sms && <SendDot k="sms" />}{sel.wa && <SendDot k="wa" />}</span>
       </button>
     </>
@@ -162,6 +164,7 @@ function NoAnswerBody({ count, test, close, onNow }: { count: number; test: bool
         : <p>יישלח ל-<b>{count}</b> תלמידים שמסומנים &quot;לא ענה&quot;, בעברית או באנגלית לפי המסד.</p>}
       <button type="button" className={'btn solid sendb send-go' + (busy && !out ? ' busy' : '')} disabled={busy} aria-busy={busy && !out} onClick={now}>
         {!busy ? 'שליחה' : !out ? 'שולח…' : out === 'wait' ? 'ממשיך ברקע…' : out === 'ok' ? 'נשלח' : 'לא נשלח'}
+        {test && !busy && <TestPill />}
         <span className="send-dots"><span className="sdot sms" aria-hidden="true"><SmsGlyph /><Badge m={out} /></span></span>
       </button>
       <button type="button" className="btn ghost sched-open" disabled={busy} onClick={() => setSched(true)}>⏰ תזמון הודעה</button>

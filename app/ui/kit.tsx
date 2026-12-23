@@ -51,6 +51,11 @@ export function StatusTag({ s }: { s: string }) {
   return <span className={'st-tag ct-' + c}>{s}</span>;
 }
 
+/** פיל "בדיקה" עם נקודה מהבהבת — מוצג ליד כפתורי שליחה כשמצב בדיקה דלוק */
+export function TestPill() {
+  return <span className="tpill" title="מצב בדיקה: ההודעה תגיע רק למספר הבדיקה">בדיקה</span>;
+}
+
 export function Warn({ show = true }: { show?: boolean }) {
   return show ? <span className="warn-ic" aria-hidden="true">⚠ </span> : null;
 }

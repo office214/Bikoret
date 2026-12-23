@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { api, errMsg, useUi } from './kit';
+import { api, errMsg, TestPill, useUi } from './kit';
 import { CheckRow, WayIcon } from './useSms';
 import { SendDot } from './replies';
 import { emergencyText, EMERGENCY_MAX } from '@/lib/emergencyText';
@@ -58,6 +58,7 @@ function EmergencyBody({ close }: { close: (v: unknown) => void }) {
       {err && <p className="emg-bad" role="alert">{err}</p>}
       <button type="button" className={'btn solid sendb send-go' + (busy ? ' busy' : '')} onClick={send} disabled={!ok || busy} aria-busy={busy}>
         {busy ? 'שולח…' : 'שליחה'}
+        {info?.test && !busy && <TestPill />}
         <span className="send-dots">{use.sms && <SendDot k="sms" />}{use.wa && <SendDot k="wa" />}</span>
       </button>
     </div>

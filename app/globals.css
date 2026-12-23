@@ -2138,3 +2138,9 @@ body:has(.list-wrap.has-alpha) .stu.fbar { margin-inline-end: 0; margin-inline-s
 .emg-pre { margin: 0; padding: 12px 14px; border-radius: 12px; background: #FFF8DC; border: 1px solid #E7CF7A; color: #3A2E00; font: inherit; font-size: 15px; line-height: 1.5; white-space: pre-wrap; }
 .emg-bad { color: #B3261E; margin: 0; font-size: 14px; }
 .emg-send { width: 100%; }
+
+/* פיל "בדיקה" עם נקודה מהבהבת — ליד כפתורי שליחה במצב בדיקה (לא במקום אייקוני הערוצים) */
+.tpill { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border-radius: 999px; background: #FFE9B8; color: #7a4b00; font-size: 11.5px; font-weight: 800; line-height: 1; white-space: nowrap; }
+.tpill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #E1930A; animation: tpill-b 1.2s ease-in-out infinite alternate; }
+@keyframes tpill-b { to { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .tpill::before { animation: none; } }
