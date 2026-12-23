@@ -1,5 +1,6 @@
 'use client';
 
+import { EmergencyFab } from './emergency';
 import { UpdateBar, useUpdate } from './update';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -949,6 +950,7 @@ function Home({ rv }: { rv: ReviewState }) {
 
   return (
     <div className="home">
+      <EmergencyFab />
       <p className="sub">ביקורת חדשה · {rv.session || '…'} (נקבע לפי השעה)</p>
       <div className="starts" ref={boxRef}>
         {START_TYPES.map((t) => (
