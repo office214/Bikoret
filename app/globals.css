@@ -2144,3 +2144,17 @@ body:has(.list-wrap.has-alpha) .stu.fbar { margin-inline-end: 0; margin-inline-s
 .tpill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: #E1930A; animation: tpill-b 1.2s ease-in-out infinite alternate; }
 @keyframes tpill-b { to { opacity: .25; } }
 @media (prefers-reduced-motion: reduce) { .tpill::before { animation: none; } }
+/* חלונית החירום: קומפקטית, בלי גלילה גם במסך קטן */
+dialog:has(.emg) { max-height: none; overflow: visible; }
+dialog:has(.emg) .dlg-b { padding: 14px 16px 8px; max-height: none; overflow: visible; }
+dialog:has(.emg) .dlg-b h2 { font-size: 1.05em; margin: 0 0 8px; }
+dialog:has(.emg) .dlg-b h2::after { margin-top: 5px; }
+dialog:has(.emg) .dlg-a { padding: 0 16px 14px; }
+dialog:has(.emg) .dlg-a .btn { min-height: 40px; padding-block: 8px; }
+.emg { gap: 8px; }
+.emg-l { font-size: 14px; }
+.emg-in { padding: 9px 12px; font-size: 16px; }
+.emg-pre { padding: 8px 12px; font-size: 13.5px; line-height: 1.4; }
+.emg .checklist { margin: 0; gap: 5px; }
+.emg .check-row { padding: 6px 10px; }
+.emg .send-go { min-height: 44px; height: 44px; margin: 0; }
