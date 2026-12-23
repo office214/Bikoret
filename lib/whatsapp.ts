@@ -45,6 +45,18 @@ export async function saveWaGroup(g: WaGroup | null, by: string) {
   await setSetting(GROUP_KEY, JSON.stringify(g && g.id ? { id: g.id, name: g.name } : null), by);
 }
 
+/** מנהל הקבוצה "איפה הביקורת": מקבל הודעה אישית כשנוחתת ביקורת אמת, ומפרסם בקבוצה */
+export type WaAlertAdmin = { name: string; phone: string };
+export async function waAlertAdmin(): Promise<WaAlertAdmin | null> {
+  try { const a = JSON.parse(await getSetting('wa_alert_admin') || 'null'); return a?.phone && normalizePhone(a.phone) ? { name: String(a.name || ''), phone: String(a.phone) } : null; } catch { return null; }
+}
+export async function saveWaAlertAdmin(a: WaAlertAdmin | null, by: string) {
+  const clean = a && (a.name || a.phone) ? { name: String(a.name || '').trim().slice(0, 40), phone: String(a.phone || '').trim().slice(0, 20) } : null;
+  if (clean?.phone && !normalizePhone(clean.phone)) throw new Error('מספר הטלפון של מנהל הקבוצה לא תקין');
+  await setSetting('wa_alert_admin', JSON.stringify(clean), by);
+  return clean;
+}
+
 /**
  * פתיחה אישית לכל נמען — כך הנוסח אף פעם לא זהה בין שתי הודעות.
  * אם נשמרה פתיחה בהגדרות היא קובעת ({n} = מספר הביקורת).

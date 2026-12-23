@@ -87,17 +87,17 @@ export function CheckRow({ on, disabled, onToggle, icon, label, sub }: { on: boo
  */
 type Outcome = { sms: Mark; wa: Mark };
 function StartSend({ reviewId, count, test, pick, onSend }: {
-  reviewId: number; count: number; test: boolean; pick: { sms: boolean; wa: boolean; direct: boolean; group: string | null }; onSend: () => Promise<Outcome>;
+  reviewId: number; count: number; test: boolean; pick: { sms: boolean; wa: boolean; alert: boolean; direct: boolean; group: string | null }; onSend: () => Promise<Outcome>;
 }) {
-  const [cfg, setCfg] = useState<{ direct: boolean; group: string | null } | null>(null);
-  const [sel, setSel] = useState({ sms: count > 0, wa: true });
+  const [cfg, setCfg] = useState<{ direct: boolean; group: string | null; alert?: { name: string } | null } | null>(null);
+  const [sel, setSel] = useState({ sms: count > 0, wa: true, alert: true });
   const [busy, setBusy] = useState(false);
   const [out, setOut] = useState<Outcome | null>(null);
   useEffect(() => {
-    api<{ direct: boolean; group: string | null }>(`/api/review/${reviewId}/wa`).then(setCfg).catch(() => setCfg({ direct: false, group: null }));
+    api<{ direct: boolean; group: string | null; alert?: { name: string } | null }>(`/api/review/${reviewId}/wa`).then(setCfg).catch(() => setCfg({ direct: false, group: null }));
   }, [reviewId]);
-  useEffect(() => { Object.assign(pick, sel, { direct: !!(cfg?.direct && cfg.group), group: cfg?.group || null }); }, [sel, cfg, pick]);
-  const toggle = (k: 'sms' | 'wa') => !busy && setSel((s) => ({ ...s, [k]: !s[k] }));
+  useEffect(() => { Object.assign(pick, { sms: sel.sms, wa: sel.wa, alert: sel.alert && !!cfg?.alert }, { direct: !!(cfg?.direct && cfg.group), group: cfg?.group || null }); }, [sel, cfg, pick]);
+  const toggle = (k: 'sms' | 'wa' | 'alert') => !busy && setSel((s) => ({ ...s, [k]: !s[k] }));
   const waDirect = !!(cfg?.direct && cfg.group);
   const go = async () => { setBusy(true); setOut(await onSend()); };
   return (
@@ -108,8 +108,10 @@ function StartSend({ reviewId, count, test, pick, onSend }: {
           label={`סמס לכולם (${count})`} />
         <CheckRow on={sel.wa} disabled={busy} onToggle={() => toggle('wa')} icon={<WayIcon k="wa" mark={sel.wa ? out?.wa ?? null : null} />}
           label="וואטסאפ" sub={!cfg ? '…' : waDirect ? cfg.group! : 'לקבוצה'} />
+        {cfg?.alert && <CheckRow on={sel.alert} disabled={busy} onToggle={() => toggle('alert')} icon={<WayIcon k="wa" />}
+          label="עדכון למנהל הקבוצה" sub={cfg.alert.name || 'איפה הביקורת'} />}
       </div>
-      <button type="button" className={'btn solid sendb send-go' + (busy && !out ? ' busy' : '')} disabled={!cfg || (!sel.sms && !sel.wa) || busy} aria-busy={busy && !out} onClick={go}>
+      <button type="button" className={'btn solid sendb send-go' + (busy && !out ? ' busy' : '')} disabled={!cfg || (!sel.sms && !sel.wa && !(sel.alert && cfg.alert)) || busy} aria-busy={busy && !out} onClick={go}>
         {!busy ? 'שליחה' : !out ? 'שולח…' : out.wa === 'wait' ? 'הוואטסאפ ממשיך ברקע' : 'נשלח'}
         {test && !busy && <TestPill />}
         <span className="send-dots">{sel.sms && <SendDot k="sms" />}{sel.wa && <SendDot k="wa" />}</span>
@@ -206,7 +208,7 @@ export function useSms(rv: ReviewState) {
     // פתיחת ביקורת — חלון אחד עם SMS + וואטסאפ. אחרי "שליחה" החלון נשאר כמה רגעים והאייקונים "נושמים";
     // מה שהספיק — מקבל ✓. וואטסאפ שעוד לא יצא ממשיך ברקע, ואישור קופץ כשהוא יוצא.
     if (kind === 'start' && opts.combined) {
-      const pick = { sms: count > 0, wa: true, direct: false, group: null as string | null };
+      const pick = { sms: count > 0, wa: true, alert: false, direct: false, group: null as string | null };
       let smsP: Promise<SmsRes> | null = null;
       let waP: Promise<true | Error> | null = null;
       let waNow: Mark = null;
@@ -217,6 +219,9 @@ export function useSms(rv: ReviewState) {
             if (pick.direct) waP = api(`/api/review/${id}/wa`, { body: { kind: 'group' } }).then(() => true as const, (e) => (e instanceof Error ? e : new Error(errMsg(e))));
             else openWhatsApp(rv.groupText);
           }
+          if (pick.alert) api(`/api/review/${id}/wa`, { body: { kind: 'alert' } }).then(
+            () => toast(<WaWent>{rv.smsTest ? 'העדכון למנהל הקבוצה נשלח למספר הבדיקה' : 'העדכון למנהל הקבוצה נשלח'}</WaWent>),
+            (e) => toast(`העדכון למנהל הקבוצה לא נשלח: ${errMsg(e)}`));
           if (pick.sms) { smsP = rv.waitSaved().then(() => api<SmsRes>(`/api/review/${id}/sms`, { body: { kind, force: false } })); smsP.catch(() => {}); }
           const deadline = sleep(2800).then(() => 'wait' as const);
           const smsM: Promise<Mark> = smsP ? Promise.race([smsP.then(() => 'ok' as const, () => 'no' as const), deadline]) : Promise.resolve(null);

@@ -5,7 +5,7 @@ import { db, audit } from '@/lib/db';
 import { smsText } from '@/lib/sms';
 import { roshToken, SMS_TEST_KEY } from '@/lib/reviews';
 import { getSetting } from '@/lib/secure';
-import { greeting, normalizePhone, relaySend, waDirect, waGroup, waRecipients } from '@/lib/whatsapp';
+import { greeting, normalizePhone, relaySend, waAlertAdmin, waDirect, waGroup, waRecipients } from '@/lib/whatsapp';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120; // השליחה ממשיכה ברקע אחרי התשובה (after) — אפליקציית המזכירות מרווחת בין הודעות
@@ -23,12 +23,30 @@ const typeLabel = (t: string) => t.replace(/^חיצונית/, 'ביקורת אמ
 export const POST = handler<Ctx>(async (req, user, { params }) => {
   if (!waDirect()) throw new HttpError(409, 'וואטסאפ ישיר לא מוגדר');
   const id = Number((await params).id);
-  const b = await body<{ kind?: 'group' | 'update' | 'updates'; index?: number }>(req);
+  const b = await body<{ kind?: 'group' | 'alert' | 'update' | 'updates'; index?: number }>(req);
   const sql = await db();
   const [r] = await sql`select number, type, date_heb, time, pct::float as pct, passed, chaser, lo_ana, nirsham, bishuv, status from reviews where id = ${id}`;
   if (!r) throw new HttpError(404, 'הביקורת לא נמצאה');
   const testPhone = normalizePhone(String((await getSetting(SMS_TEST_KEY)) || ''));
   const testNote = (who: string) => `🧪 מצב בדיקה – ההודעה הייתה אמורה להגיע אל: ${who}\n\n`;
+
+  // ביקורת אמת נחתה: עדכון קצר למנהל קבוצת "איפה הביקורת" — הוא מפרסם בקבוצה. במצב בדיקה — רק למספר הבדיקה
+  if (b.kind === 'alert') {
+    if (!r.type.startsWith('חיצונית')) throw new HttpError(409, 'העדכון הזה רק לביקורת אמת');
+    const a = await waAlertAdmin();
+    if (!a) throw new HttpError(409, 'עוד לא הוגדר מנהל קבוצת "איפה הביקורת" (ניהול ← מסך ראש הישיבה)');
+    const text = `${a.name ? `שלום ${a.name}, ` : ''}נחתה אצלנו עכשיו ביקורת – ישיבת מצפה יריחו.`;
+    try {
+      if (testPhone) await relaySend({ phone: testPhone }, testNote(`${a.name || 'מנהל קבוצת איפה הביקורת'}`) + text, 'ביקורת – עדכון למנהל הקבוצה (בדיקה)');
+      else await relaySend({ phone: normalizePhone(a.phone) }, text, 'ביקורת – עדכון למנהל הקבוצה');
+      await audit(user.email, testPhone ? 'wa-alert-test' : 'wa-alert-sent', { reviewId: id });
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : String(e);
+      await audit(user.email, 'wa-alert-failed', { reviewId: id, error: msg });
+      throw new HttpError(502, msg);
+    }
+    return { ok: true, sent: true, name: a.name, test: testPhone || undefined };
+  }
 
   if (b.kind === 'group') {
     const g = await waGroup();
@@ -98,7 +116,9 @@ export const POST = handler<Ctx>(async (req, user, { params }) => {
 });
 
 /** מה מוגדר: וואטסאפ ישיר, שם הקבוצה */
-export const GET = handler<Ctx>(async () => {
+export const GET = handler<Ctx>(async (_req, _user, { params }) => {
   const g = await waGroup();
-  return { direct: waDirect(), group: g?.name || null, test: normalizePhone(String((await getSetting(SMS_TEST_KEY)) || '')) || null };
+  const a = await waAlertAdmin();
+  const [rev] = await (await db())`select type from reviews where id = ${Number((await params).id)}`;
+  return { direct: waDirect(), group: g?.name || null, alert: rev?.type?.startsWith('חיצונית') && a ? { name: a.name } : null, test: normalizePhone(String((await getSetting(SMS_TEST_KEY)) || '')) || null };
 });

@@ -630,11 +630,12 @@ function WaRecipients() {
   const [list, setList] = useState<R[] | null>(null);
   const [direct, setDirect] = useState(false);
   const [group, setGroup] = useState<G | null>(null);
+  const [alertAdmin, setAlertAdmin] = useState<{ name: string; phone: string }>({ name: '', phone: '' });
   const [groups, setGroups] = useState<G[] | null>(null);
   const [gErr, setGErr] = useState('');
   useEffect(() => {
-    api<{ recipients: R[]; group: G | null; direct: boolean }>('/api/admin/notify-list')
-      .then((r) => { setList(r.recipients); setGroup(r.group); setDirect(r.direct); }).catch(() => setList([]));
+    api<{ recipients: R[]; group: G | null; alertAdmin?: { name: string; phone: string } | null; direct: boolean }>('/api/admin/notify-list')
+      .then((r) => { setList(r.recipients); setGroup(r.group); setAlertAdmin(r.alertAdmin || { name: '', phone: '' }); setDirect(r.direct); }).catch(() => setList([]));
   }, []);
   const loadGroups = async (fresh = false) => {
     setGErr('');
@@ -643,7 +644,7 @@ function WaRecipients() {
   };
   const set = (i: number, k: keyof R, v: string) => setList((l) => l!.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const save = async () => {
-    try { const r = await api<{ recipients: R[]; group: G | null }>('/api/admin/notify-list', { body: { recipients: list, group } }); setList(r.recipients); setGroup(r.group); toast('נשמר'); }
+    try { const r = await api<{ recipients: R[]; group: G | null }>('/api/admin/notify-list', { body: { recipients: list, group, alertAdmin } }); setList(r.recipients); setGroup(r.group); toast('נשמר'); }
     catch (e) { toast(errMsg(e)); }
   };
   return (
@@ -653,6 +654,13 @@ function WaRecipients() {
       <p className="sub">{direct
         ? 'ההודעות יוצאות ישר מהמספר של מזכירות הגבוהה (דרך אפליקציית המזכירות): אחת בכל פעם, בהפרש של כמה שניות, וכל הודעה אישית.'
         : 'וואטסאפ ישיר עוד לא מחובר — ההודעות נפתחות ב-WhatsApp ושולחים ידנית.'}</p>
+
+      <h3 style={{ margin: '16px 0 4px', fontSize: '1em' }}>מנהל הקבוצה &quot;איפה הביקורת&quot;</h3>
+      <p className="sub">בפתיחת ביקורת אמת יישלח אליו עדכון קצר (&quot;נחתה אצלנו עכשיו ביקורת – ישיבת מצפה יריחו&quot;), והוא מפרסם בקבוצה. במצב בדיקה — רק למספר הבדיקה.</p>
+      <div className="wa-row">
+        <label className="f">שם<input value={alertAdmin.name} maxLength={40} onChange={(e) => setAlertAdmin((a) => ({ ...a, name: e.target.value }))} /></label>
+        <label className="f">טלפון<input value={alertAdmin.phone} maxLength={20} inputMode="tel" dir="ltr" placeholder="050-0000000" onChange={(e) => setAlertAdmin((a) => ({ ...a, phone: e.target.value }))} /></label>
+      </div>
 
       <h3 style={{ margin: '16px 0 4px', fontSize: '1em' }}>קבוצה להודעת פתיחת ביקורת</h3>
       {direct ? (
