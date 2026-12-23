@@ -336,10 +336,12 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
 
   // ניהול מחולק לנושאים: תפריט כפתורים, וכל נושא נפתח במסך משלו ("חזרה" / כפתור החזור בטלפון חוזרים לתפריט)
   const [section, setSection] = useState<AdminSection | null>(null);
-  const openSection = (k: AdminSection) => { setSection(k); window.scrollTo(0, 0); try { history.pushState({ adm: k }, ''); } catch {} };
+  const openSection = (k: AdminSection) => { setSection(k); window.scrollTo(0, 0); try { if (history.state?.adm) history.replaceState({ ...history.state, adm: k }, ''); else history.pushState({ adm: k }, ''); } catch {} };
   const back = () => { if (history.state?.adm) history.back(); else setSection(null); };
   useEffect(() => {
-    const onPop = () => { if (!history.state?.adm) setSection(null); };
+    // יצאנו מהניהול בלשונית אחרת בזמן שמסך נושא היה פתוח: הרשומה שלו נשארה בהיסטוריה — מנקים אותה, אחרת "חזור" הבא לא היה סוגר כלום
+    try { if (history.state?.adm) history.replaceState({ ...history.state, adm: undefined }, ''); } catch {}
+    const onPop = () => setSection((history.state?.adm as AdminSection | undefined) ?? null);
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -401,6 +403,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
       ) : <div className="card"><p className="sub" style={{ margin: 0 }}>אין ביקורת פתוחה. ביקורת חדשה נפתחת ממסך הבית (לשונית ביקורת).</p></div>)}
       {user.admin && st && section === 'sms' && <SmsSection st={st} reload={reloadAll} />}
       {user.admin && section === 'sms' && <InboundSms />}
+      {user.admin && section === 'sms' && <AlertAdminCard />}
       {user.admin && section === 'sms' && <GeminiKey />}
       {user.admin && section === 'rosh' && <RoshLink />}
       {user.admin && section === 'rosh' && <WaRecipients />}
@@ -622,6 +625,29 @@ function WaDirectSend({ reviewId, wa }: { reviewId: number; wa: { text: string; 
   );
 }
 
+/** מנהל הקבוצה "איפה הביקורת": מקבל וואטסאפ אישי כשנפתחת ביקורת אמת, ומפרסם בקבוצה */
+function AlertAdminCard() {
+  const { toast } = useUi();
+  const [a, setA] = useState<{ name: string; phone: string } | null>(null);
+  useEffect(() => { api<{ alertAdmin?: { name: string; phone: string } | null }>('/api/admin/notify-list').then((r) => setA(r.alertAdmin || { name: '', phone: '' })).catch(() => setA({ name: '', phone: '' })); }, []);
+  const save = async () => {
+    try { const r = await api<{ alertAdmin?: { name: string; phone: string } | null }>('/api/admin/notify-list', { body: { alertAdmin: a } }); setA(r.alertAdmin || { name: '', phone: '' }); toast('נשמר'); }
+    catch (e) { toast(errMsg(e)); }
+  };
+  return (
+    <ACard icon="wa" tone="green" title="מנהל קבוצת &quot;איפה הביקורת&quot;" ok={a ? !!a.phone : undefined} status={!a ? 'טוען…' : a.phone ? `${a.name || 'מוגדר'} — יקבל עדכון בביקורת אמת` : 'עוד לא הוגדר'}>
+      {a && <>
+        <p className="sub">בפתיחת ביקורת אמת נשלח אליו וואטסאפ קצר (&quot;נחתה אצלנו עכשיו ביקורת – ישיבת מצפה יריחו&quot;), והוא מפרסם בקבוצה. במצב בדיקה — רק למספר הבדיקה.</p>
+        <div className="wa-row">
+          <label className="f">שם<input value={a.name} maxLength={40} onChange={(e) => setA({ ...a, name: e.target.value })} /></label>
+          <label className="f">טלפון<input value={a.phone} maxLength={20} inputMode="tel" dir="ltr" placeholder="050-0000000" onChange={(e) => setA({ ...a, phone: e.target.value })} /></label>
+        </div>
+        <div className="actions"><AsyncButton className="btn solid" onClick={save}>שמירה</AsyncButton></div>
+      </>}
+    </ACard>
+  );
+}
+
 /** הנמענים לעדכון בוואטסאפ אחרי סגירת ביקורת */
 function WaRecipients() {
   const { toast } = useUi();
@@ -630,12 +656,11 @@ function WaRecipients() {
   const [list, setList] = useState<R[] | null>(null);
   const [direct, setDirect] = useState(false);
   const [group, setGroup] = useState<G | null>(null);
-  const [alertAdmin, setAlertAdmin] = useState<{ name: string; phone: string }>({ name: '', phone: '' });
   const [groups, setGroups] = useState<G[] | null>(null);
   const [gErr, setGErr] = useState('');
   useEffect(() => {
-    api<{ recipients: R[]; group: G | null; alertAdmin?: { name: string; phone: string } | null; direct: boolean }>('/api/admin/notify-list')
-      .then((r) => { setList(r.recipients); setGroup(r.group); setAlertAdmin(r.alertAdmin || { name: '', phone: '' }); setDirect(r.direct); }).catch(() => setList([]));
+    api<{ recipients: R[]; group: G | null; direct: boolean }>('/api/admin/notify-list')
+      .then((r) => { setList(r.recipients); setGroup(r.group); setDirect(r.direct); }).catch(() => setList([]));
   }, []);
   const loadGroups = async (fresh = false) => {
     setGErr('');
@@ -644,7 +669,7 @@ function WaRecipients() {
   };
   const set = (i: number, k: keyof R, v: string) => setList((l) => l!.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const save = async () => {
-    try { const r = await api<{ recipients: R[]; group: G | null }>('/api/admin/notify-list', { body: { recipients: list, group, alertAdmin } }); setList(r.recipients); setGroup(r.group); toast('נשמר'); }
+    try { const r = await api<{ recipients: R[]; group: G | null }>('/api/admin/notify-list', { body: { recipients: list, group } }); setList(r.recipients); setGroup(r.group); toast('נשמר'); }
     catch (e) { toast(errMsg(e)); }
   };
   return (
@@ -654,13 +679,6 @@ function WaRecipients() {
       <p className="sub">{direct
         ? 'ההודעות יוצאות ישר מהמספר של מזכירות הגבוהה (דרך אפליקציית המזכירות): אחת בכל פעם, בהפרש של כמה שניות, וכל הודעה אישית.'
         : 'וואטסאפ ישיר עוד לא מחובר — ההודעות נפתחות ב-WhatsApp ושולחים ידנית.'}</p>
-
-      <h3 style={{ margin: '16px 0 4px', fontSize: '1em' }}>מנהל הקבוצה &quot;איפה הביקורת&quot;</h3>
-      <p className="sub">בפתיחת ביקורת אמת יישלח אליו עדכון קצר (&quot;נחתה אצלנו עכשיו ביקורת – ישיבת מצפה יריחו&quot;), והוא מפרסם בקבוצה. במצב בדיקה — רק למספר הבדיקה.</p>
-      <div className="wa-row">
-        <label className="f">שם<input value={alertAdmin.name} maxLength={40} onChange={(e) => setAlertAdmin((a) => ({ ...a, name: e.target.value }))} /></label>
-        <label className="f">טלפון<input value={alertAdmin.phone} maxLength={20} inputMode="tel" dir="ltr" placeholder="050-0000000" onChange={(e) => setAlertAdmin((a) => ({ ...a, phone: e.target.value }))} /></label>
-      </div>
 
       <h3 style={{ margin: '16px 0 4px', fontSize: '1em' }}>קבוצה להודעת פתיחת ביקורת</h3>
       {direct ? (
