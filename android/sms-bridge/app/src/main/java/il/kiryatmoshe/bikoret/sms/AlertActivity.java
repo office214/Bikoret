@@ -27,9 +27,8 @@ import android.widget.TextView;
 public class AlertActivity extends Activity {
     private static final int MUSTARD = 0xFFF2D16B, MUSTARD_DEEP = 0xFFE1AD01, DARK = 0xFF2A2208;
     private LinearLayout root;
-    private TextView textView, senderView, title, count, olderHead;
-    private LinearLayout older;
-    private Button ok, all;
+    private TextView textView, senderView, title, count;
+    private Button ok;
     private ValueAnimator flash;
     private final Handler h = new Handler(Looper.getMainLooper());
 
@@ -84,27 +83,10 @@ public class AlertActivity extends Activity {
         ok = new Button(this);
         ok.setText("הבנתי");
         ok.setTextSize(20);
-        ok.setOnClickListener(v -> { GroupAlert.popTop(this); render(); });
+        ok.setOnClickListener(v -> { GroupAlert.clearStack(this); finish(); });
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         bp.topMargin = dp(36);
         root.addView(ok, bp);
-
-        all = new Button(this);
-        all.setText("הבנתי על כולן");
-        all.setTextSize(15);
-        all.setOnClickListener(v -> { GroupAlert.clearStack(this); finish(); });
-        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        ap.topMargin = dp(8);
-        root.addView(all, ap);
-
-        olderHead = new TextView(this);
-        olderHead.setTextSize(15); olderHead.setTypeface(Typeface.DEFAULT_BOLD); olderHead.setTextColor(DARK);
-        olderHead.setText("הודעות קודמות שעוד לא אושרו");
-        olderHead.setPadding(0, dp(26), 0, dp(6));
-        root.addView(olderHead);
-        older = new LinearLayout(this);
-        older.setOrientation(LinearLayout.VERTICAL);
-        root.addView(older, new LinearLayout.LayoutParams(-1, -2));
 
         ScrollView sv = new ScrollView(this);
         sv.setFillViewport(true);
@@ -122,10 +104,10 @@ public class AlertActivity extends Activity {
 
     private static String hhmm(long at) { return new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(at)); }
 
-    /** העליונה = החדשה ביותר, בגדול. מתחתיה הקודמות, כל אחת עם שעת השליחה שלה */
+    /** התראה אחת: כל ההודעות שעוד לא אושרו, החדשה ראשונה, כל אחת עם השעה שלה. "הבנתי" מנקה את הכול */
     private void render() {
         java.util.List<GroupAlert.Item> l = GroupAlert.stack(this);
-        if (l.isEmpty()) {   // הכול אושר (או שהמסך נפתח בלי ערימה)
+        if (l.isEmpty()) {
             Intent i = getIntent();
             String text = i == null ? null : i.getStringExtra("text");
             if (text == null) { finish(); return; }
@@ -134,25 +116,16 @@ public class AlertActivity extends Activity {
         }
         GroupAlert.Item top = l.get(0);
         title.setText(top.chat == null || top.chat.isEmpty() ? GroupAlert.group(this) : top.chat);
-        textView.setText(top.text == null ? "" : top.text);
-        senderView.setText((top.sender == null || top.sender.isEmpty() ? "" : top.sender + " · ") + hhmm(top.at));
-        boolean many = l.size() > 1;
-        count.setVisibility(many ? View.VISIBLE : View.GONE);
-        count.setText(l.size() + " הודעות מחכות להבנתי");
-        all.setVisibility(many ? View.VISIBLE : View.GONE);
-        olderHead.setVisibility(many ? View.VISIBLE : View.GONE);
-        older.removeAllViews();
-        for (int k = 1; k < l.size(); k++) {
-            GroupAlert.Item it = l.get(k);
-            TextView row = new TextView(this);
-            row.setTextSize(17); row.setTextColor(Color.BLACK);
-            row.setBackgroundColor(0x99FFFFFF);
-            row.setPadding(dp(14), dp(10), dp(14), dp(10));
-            String who = (it.chat == null || it.chat.isEmpty() ? "" : it.chat + " · ");
-            row.setText(hhmm(it.at) + "  ·  " + who + it.text);
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(-1, -2);
-            rp.bottomMargin = dp(8);
-            older.addView(row, rp);
+        if (l.size() == 1) {
+            textView.setTextSize(34);
+            textView.setText(top.text == null ? "" : top.text);
+            senderView.setText((top.sender == null || top.sender.isEmpty() ? "" : top.sender + " · ") + hhmm(top.at));
+        } else {
+            StringBuilder sb = new StringBuilder();
+            for (GroupAlert.Item it : l) { if (sb.length() > 0) sb.append("\n\n"); sb.append(hhmm(it.at)).append(" — ").append(it.text); }
+            textView.setTextSize(l.size() > 3 ? 22 : 26);
+            textView.setText(sb.toString());
+            senderView.setText(l.size() + " הודעות");
         }
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null) nm.cancel(7);

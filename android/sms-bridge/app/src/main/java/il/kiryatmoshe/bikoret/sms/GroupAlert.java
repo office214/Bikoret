@@ -198,7 +198,11 @@ final class GroupAlert {
         if (nm == null) return;
         long now = System.currentTimeMillis();
         push(c, chat, sender, text, now);
-        int pending = stack(c).size();
+        java.util.List<Item> pend = stack(c);
+        int pending = pend.size();
+        StringBuilder sbn = new StringBuilder();
+        for (Item it : pend) { if (sbn.length() > 0) sbn.append("\n"); sbn.append(new java.text.SimpleDateFormat("HH:mm", java.util.Locale.getDefault()).format(new java.util.Date(it.at))).append(" — ").append(it.text); }
+        String all = pending > 1 ? sbn.toString() : text;
         if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel(CH) == null) {
             NotificationChannel ch = new NotificationChannel(CH, "איפה הביקורת — התראה דחופה", NotificationManager.IMPORTANCE_HIGH);
             ch.setDescription("הודעה בקבוצת הוואטסאפ: מדליק את המסך ומהבהב בחרדל");
@@ -220,8 +224,8 @@ final class GroupAlert {
         Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, CH) : new Notification.Builder(c);
         b.setSmallIcon(R.drawable.icon)
             .setContentTitle("⚠ " + chat + (pending > 1 ? " · " + pending + " הודעות" : ""))
-            .setContentText(text)
-            .setStyle(new Notification.BigTextStyle().bigText(text + (sender == null || sender.isEmpty() ? "" : "\n— " + sender)))
+            .setContentText(all.replace("\n", "  |  "))
+            .setStyle(new Notification.BigTextStyle().bigText(all + (pending > 1 || sender == null || sender.isEmpty() ? "" : "\n— " + sender)))
             .setCategory(Notification.CATEGORY_ALARM)
             .setPriority(Notification.PRIORITY_MAX)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
