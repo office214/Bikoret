@@ -2,38 +2,64 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { api, errMsg, useUi } from './kit';
+import { CheckRow, WayIcon } from './useSms';
+import { SendDot } from './replies';
 import { emergencyText, EMERGENCY_MAX } from '@/lib/emergencyText';
 
-/** חלונית "ביקורת אמת נראית בישיבה…": שם הישיבה, תצוגה מקדימה של ההודעה, ושליחה לקבוצה */
+type Info = { wa: boolean; group: string | null; sms: number; test: boolean };
+type Res = { wa: 'ok' | 'no' | null; sms: 'ok' | 'no' | null; errors: string[]; test: boolean };
+
+/** המשולש של האפליקציה (אותו עיצוב כמו הסימון מ-SMS) */
+function Tri({ size }: { size: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true">
+      <path d="M10.3 3.6a2 2 0 0 1 3.4 0l8.3 14.4A2 2 0 0 1 20.3 21H3.7A2 2 0 0 1 2 18L10.3 3.6Z" fill="#E1AD01" stroke="#111" strokeWidth="1.4" strokeLinejoin="round" />
+      <path d="M12 9v5.2" stroke="#111" strokeWidth="2.4" strokeLinecap="round" />
+      <circle cx="12" cy="17.4" r="1.4" fill="#111" />
+    </svg>
+  );
+}
+
+/** חלונית "ביקורת אמת מתקיימת במקום אחר": המקום, תצוגה מקדימה, ובחירת ערוצים (עיגולי סימון) */
 function EmergencyBody({ close }: { close: (v: unknown) => void }) {
   const { toast } = useUi();
   const [place, setPlace] = useState('');
-  const [word, setWord] = useState(true);
-  const [info, setInfo] = useState<{ ready: boolean; group: string | null; test: boolean } | null>(null);
+  const [info, setInfo] = useState<Info | null>(null);
+  const [sel, setSel] = useState({ sms: true, wa: true });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  useEffect(() => { api<{ ready: boolean; group: string | null; test: boolean }>('/api/emergency').then(setInfo, () => setInfo({ ready: false, group: null, test: false })); }, []);
-  const ok = place.trim().length >= 2 && !!info?.ready;
+  useEffect(() => { api<Info>('/api/emergency').then(setInfo, () => setInfo({ wa: false, group: null, sms: 0, test: false })); }, []);
+  const waOk = !!info?.wa;
+  const smsOk = !!info && info.sms > 0;
+  const use = { wa: sel.wa && waOk, sms: sel.sms && smsOk };
+  const ok = place.trim().length >= 2 && (use.wa || use.sms);
   const send = async () => {
     if (!ok || busy) return;
     setBusy(true); setErr('');
     try {
-      const r = await api<{ group: string; test: boolean }>('/api/emergency', { body: { place, withWord: word } });
-      toast(r.test ? 'מצב בדיקה: ההודעה נשלחה למספר הבדיקה ✓' : `ההודעה נשלחה לקבוצה "${r.group}" ✓`, undefined, 3000);
+      const r = await api<Res>('/api/emergency', { body: { place, wa: use.wa, sms: use.sms } });
+      if (r.errors.length) { setErr(r.errors.join(' · ')); setBusy(false); return; }
+      toast(r.test ? 'מצב בדיקה: ההודעה נשלחה למספר הבדיקה ✓' : 'ההודעה נשלחה ✓', undefined, 3000);
       close(true);
     } catch (e) { setErr(errMsg(e)); setBusy(false); }
   };
   return (
     <div className="emg">
-      <p className="emg-to">
-        {info === null ? 'בודק לאן תישלח ההודעה…' : info.ready ? <>תישלח לקבוצה: <b>{info.group}</b>{info.test && ' (מצב בדיקה — תגיע רק למספר הבדיקה)'}</> : <b className="emg-bad">אי אפשר לשלוח: עוד לא נבחרה קבוצת וואטסאפ (ניהול ← מסך ראש הישיבה)</b>}
-      </p>
-      <label className="emg-l" htmlFor="emg-place">באיזו ישיבה נראית הביקורת?</label>
-      <input id="emg-place" className="emg-in" value={place} maxLength={EMERGENCY_MAX} onChange={(e) => setPlace(e.target.value)} placeholder="שם הישיבה" autoFocus autoComplete="off" />
-      <button type="button" className="emg-word" onClick={() => setWord((w) => !w)}>{word ? 'בלי המילה "בישיבת"' : 'עם המילה "בישיבת"'}</button>
-      <pre className="emg-pre">{emergencyText(place.trim() || '…', word)}</pre>
+      <label className="emg-l" htmlFor="emg-place">איפה מתקיימת הביקורת?</label>
+      <input id="emg-place" className="emg-in" value={place} maxLength={EMERGENCY_MAX} onChange={(e) => setPlace(e.target.value)} placeholder="המקום, כמו שייכתב בהודעה" autoFocus autoComplete="off" />
+      <pre className="emg-pre">{emergencyText(place.trim() || '…')}</pre>
+      <div className="checklist" role="group" aria-label="לאן לשלוח">
+        <CheckRow on={sel.sms && smsOk} disabled={!smsOk || busy} onToggle={() => setSel((s) => ({ ...s, sms: !s.sms }))} icon={<WayIcon k="sms" />}
+          label={`סמס לכל תלמידי 00 ו-02${info ? ` (${info.sms})` : ''}`} />
+        <CheckRow on={sel.wa && waOk} disabled={!waOk || busy} onToggle={() => setSel((s) => ({ ...s, wa: !s.wa }))} icon={<WayIcon k="wa" />}
+          label="וואטסאפ" sub={!info ? '…' : waOk ? info.group! : 'לא מוגדר'} />
+      </div>
+      {info?.test && <p className="emg-to">מצב בדיקה: הכול יגיע רק למספר הבדיקה.</p>}
       {err && <p className="emg-bad" role="alert">{err}</p>}
-      <button type="button" className="btn solid emg-send" onClick={send} disabled={!ok || busy} aria-busy={busy}>{busy ? 'שולח…' : 'שליחה לקבוצה'}</button>
+      <button type="button" className={'btn solid sendb send-go' + (busy ? ' busy' : '')} onClick={send} disabled={!ok || busy} aria-busy={busy}>
+        {busy ? 'שולח…' : 'שליחה'}
+        <span className="send-dots">{use.sms && <SendDot k="sms" />}{use.wa && <SendDot k="wa" />}</span>
+      </button>
     </div>
   );
 }
@@ -45,12 +71,8 @@ export function EmergencyFab() {
   useEffect(() => setEl(document.body), []);
   if (!el) return null;
   return createPortal(
-    <button type="button" className="emg-fab" aria-label="שליחת הודעת חירום: ביקורת אמת נראית בישיבה אחרת" onClick={() => { void dialog({ title: 'הודעת חירום לישיבה', ok: false, cancel: 'ביטול', body: (close) => <EmergencyBody close={close} /> }); }}>
-      <svg viewBox="0 0 48 44" width="34" height="31" aria-hidden="true">
-        <path d="M24 4 L45 40 H3 Z" fill="#fff" stroke="#fff" strokeWidth="5" strokeLinejoin="round" />
-        <path d="M24 4 L45 40 H3 Z" fill="#E1AD01" stroke="#E1AD01" strokeWidth="1" strokeLinejoin="round" />
-        <rect x="22" y="15" width="4" height="13" rx="2" fill="#2A2208" /><circle cx="24" cy="33" r="2.4" fill="#2A2208" />
-      </svg>
+    <button type="button" className="emg-fab" aria-label="הודעת חירום: ביקורת אמת מתקיימת במקום אחר" onClick={() => { void dialog({ title: 'הודעת חירום', ok: false, cancel: 'ביטול', body: (close) => <EmergencyBody close={close} /> }); }}>
+      <Tri size={32} />
     </button>,
     el,
   );

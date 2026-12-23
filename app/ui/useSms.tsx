@@ -54,7 +54,7 @@ type Mark = 'ok' | 'no' | 'wait' | null;
 function Badge({ m }: { m: Mark }) {
   return m && m !== 'wait' ? <span className={'sd-badge ' + m}>{m === 'ok' ? '✓' : '✕'}</span> : null;
 }
-function WayIcon({ k, mark = null }: { k: 'wa' | 'sms'; mark?: Mark }) {
+export function WayIcon({ k, mark = null }: { k: 'wa' | 'sms'; mark?: Mark }) {
   return (
     <span className={'ic ' + k} aria-hidden="true"><Badge m={mark} />
       {k === 'wa' ? <WaGlyph size={16} /> : (
@@ -65,7 +65,7 @@ function WayIcon({ k, mark = null }: { k: 'wa' | 'sms'; mark?: Mark }) {
     </span>
   );
 }
-function CheckRow({ on, disabled, onToggle, icon, label, sub }: { on: boolean; disabled?: boolean; onToggle: () => void; icon: React.ReactNode; label: string; sub?: string }) {
+export function CheckRow({ on, disabled, onToggle, icon, label, sub }: { on: boolean; disabled?: boolean; onToggle: () => void; icon: React.ReactNode; label: string; sub?: string }) {
   // רק העיגול לחיץ ורק הוא מתמלא — השורה עצמה לא משתנה
   return (
     <div className={'check-row' + (disabled ? ' off' : '')}>
