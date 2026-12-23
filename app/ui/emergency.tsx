@@ -46,7 +46,7 @@ function EmergencyBody({ close }: { close: (v: unknown) => void }) {
   return (
     <div className="emg">
       <label className="emg-l" htmlFor="emg-place">איפה מתקיימת הביקורת?</label>
-      <input id="emg-place" className="emg-in" value={place} maxLength={EMERGENCY_MAX} onChange={(e) => setPlace(e.target.value)} placeholder="שם המקום, למשל: אור יהודה" autoFocus autoComplete="off" />
+      <input id="emg-place" className="emg-in" value={place} maxLength={EMERGENCY_MAX} onChange={(e) => setPlace(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); } }} placeholder="שם המקום, למשל: אור יהודה" autoFocus autoComplete="off" />
       <pre className="emg-pre">{emergencyText(place.trim() || '…')}</pre>
       <div className="checklist" role="group" aria-label="לאן לשלוח">
         <CheckRow on={sel.sms && smsOk} disabled={!smsOk || busy} onToggle={() => setSel((s) => ({ ...s, sms: !s.sms }))} icon={<WayIcon k="sms" />}
