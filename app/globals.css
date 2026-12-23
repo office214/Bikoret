@@ -1937,7 +1937,7 @@ dialog table { border-radius: 14px; }
    ===================================================================== */
 .fabs { position: fixed; z-index: 25; inset-inline-end: 12px; bottom: calc(64px + env(safe-area-inset-bottom) + 14px); display: flex; flex-direction: column; align-items: center; gap: 10px; }
 .fab { border: 0; padding: 0; cursor: pointer; display: grid; place-items: center; border-radius: 50%; position: relative; animation: rep-fab-in .2s ease-out; }
-.fab-mic { width: 58px; height: 58px; background: var(--navy); color: #fff; box-shadow: 0 8px 22px -8px rgb(22 41 74 / .75), inset 0 0 0 2px rgb(201 162 39 / .55); }
+.fab-mic { width: 46px; height: 46px; background: var(--navy); color: #fff; box-shadow: 0 8px 22px -8px rgb(22 41 74 / .75), inset 0 0 0 2px rgb(201 162 39 / .55); }
 .fab-mic:active { transform: scale(.94); }
 .fab-check { width: 46px; height: 46px; background: #fff; color: var(--navy); box-shadow: 0 4px 14px -4px rgb(22 41 74 / .35), inset 0 0 0 1px var(--line); }
 .fab-check.has { color: #6F4BD8; }
@@ -1945,8 +1945,6 @@ dialog table { border-radius: 14px; }
 /* פס האותיות לא נכנס מתחת לכפתורים */
 body:has(.fabs) .alpha { --alpha-bottom: 148px; }
 body:has(.fab-check) .alpha { --alpha-bottom: 204px; }
-body:has(.fab-emg) .alpha { --alpha-bottom: 204px; }
-body:has(.fab-emg.fab-emg):has(.fab-check) .alpha { --alpha-bottom: 260px; }
 body:has(.vpanel) .alpha { --alpha-bottom: 300px; }
 .list-wrap { padding-bottom: 72px; }
 
@@ -2167,4 +2165,5 @@ dialog:has(.emg) .dlg-a .btn { min-height: 40px; padding-block: 8px; }
 .fab-emg { width: 46px; height: 46px; background: #fff; box-shadow: 0 4px 14px -4px rgb(42 34 8 / .45), inset 0 0 0 2px #E1AD01; }
 .fab-emg svg { display: block; margin-top: -1px; }
 .fab-emg:active { transform: scale(.94); }
-body:has(.fab-emg) { --fab-lift: 56px; }
+body:has(.fab-emg) { --fab-lift: 50px; }
+.fab-mic svg { width: 22px; height: 22px; }
