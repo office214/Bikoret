@@ -66,15 +66,16 @@ function EmergencyBody({ close }: { close: (v: unknown) => void }) {
 }
 
 /** כפתור המשולש בפינה השמאלית התחתונה של מסך הבית */
-export function EmergencyFab() {
+export function EmergencyFab({ inline = false }: { inline?: boolean }) {
   const { dialog } = useUi();
   const [el, setEl] = useState<HTMLElement | null>(null);
   useEffect(() => setEl(document.body), []);
-  if (!el) return null;
-  return createPortal(
-    <button type="button" className="emg-fab" aria-label="הודעת חירום: ביקורת אמת מתקיימת במקום אחר" onClick={() => { void dialog({ title: 'הודעת חירום', ok: false, cancel: 'ביטול', body: (close) => <EmergencyBody close={close} /> }); }}>
-      <Tri size={32} />
-    </button>,
-    el,
+  const btn = (
+    <button type="button" className={inline ? 'fab fab-emg' : 'emg-fab'} aria-label="הודעת חירום: ביקורת אמת מתקיימת במקום אחר" onClick={() => { void dialog({ title: 'הודעת חירום', ok: false, cancel: 'ביטול', body: (close) => <EmergencyBody close={close} /> }); }}>
+      <Tri size={inline ? 26 : 32} />
+    </button>
   );
+  // inline: בתוך עמודת הכפתורים הצפים של מסך הביצוע (מתחת למיקרופון); אחרת — צף בפינה של מסך הבית
+  if (inline) return btn;
+  return el ? createPortal(btn, el) : null;
 }

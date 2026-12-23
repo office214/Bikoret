@@ -428,6 +428,7 @@ function Shell({ user }: { user: User }) {
                   ? <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
                   : <MicGlyph size={26} />}
             </button>
+            <EmergencyFab inline />
           </div>
           <VoiceLive v={voice} me={user.name} />
           <VoicePops pops={voice.pops} />

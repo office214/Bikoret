@@ -1945,6 +1945,8 @@ dialog table { border-radius: 14px; }
 /* פס האותיות לא נכנס מתחת לכפתורים */
 body:has(.fabs) .alpha { --alpha-bottom: 148px; }
 body:has(.fab-check) .alpha { --alpha-bottom: 204px; }
+body:has(.fab-emg) .alpha { --alpha-bottom: 204px; }
+body:has(.fab-emg.fab-emg):has(.fab-check) .alpha { --alpha-bottom: 260px; }
 body:has(.vpanel) .alpha { --alpha-bottom: 300px; }
 .list-wrap { padding-bottom: 72px; }
 
@@ -1991,7 +1993,7 @@ button.vp-chip { border: 0; cursor: pointer; font: inherit; font-size: .78em; fo
 .fab-mic.live.think::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--gold); border-inline-start-color: var(--gold); animation: mic-spin .9s linear infinite; }
 @keyframes mic-breathe { 0% { box-shadow: 0 0 0 0 rgb(217 48 37 / .45); } 100% { box-shadow: 0 0 0 16px rgb(217 48 37 / 0); } }
 @keyframes mic-spin { to { transform: rotate(360deg); } }
-.vpops { position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom) + 96px); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
+.vpops { position: fixed; z-index: 30; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom) + 96px + var(--fab-lift, 0px)); display: flex; flex-direction: column; align-items: center; gap: 6px; pointer-events: none; }
 .vpop { display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px 9px 14px; border-radius: 999px; font-weight: 800; font-size: 1.02em; background: #fff; color: #11613A; box-shadow: 0 10px 26px -10px rgb(22 41 74 / .45), inset 0 0 0 1.5px #9BD3B2; animation: vpop 1.7s cubic-bezier(.2,.9,.3,1.2) both; }
 .vpop-ic { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: #1E8E4E; color: #fff; font-size: .8em; }
 .vpop.off { color: #8E1B17; box-shadow: 0 10px 26px -10px rgb(22 41 74 / .45), inset 0 0 0 1.5px #E7A39C; }
@@ -2011,7 +2013,7 @@ button.vp-chip { border: 0; cursor: pointer; font: inherit; font-size: .78em; fo
 @keyframes mic-done { 0% { transform: scale(.85); } 60% { transform: scale(1.08); } 100% { transform: none; } }
 .vlive {
   --h: 72px;
-  position: fixed; z-index: 24; bottom: calc(64px + env(safe-area-inset-bottom) + 14px - 7px);
+  position: fixed; z-index: 24; bottom: calc(64px + env(safe-area-inset-bottom) + 14px - 7px + var(--fab-lift, 0px));
   inset-inline-end: 5px; inset-inline-start: 10px; max-width: 520px; margin-inline-start: auto;
   height: var(--h); border-radius: calc(var(--h) / 2);
   background: #fff; box-shadow: 0 14px 34px -14px rgb(22 41 74 / .5), inset 0 0 0 1px var(--line);
@@ -2040,7 +2042,7 @@ button.vp-chip { border: 0; cursor: pointer; font: inherit; font-size: .78em; fo
 .vl-dots i:nth-child(2) { animation-delay: .15s; } .vl-dots i:nth-child(3) { animation-delay: .3s; }
 @keyframes vl-dot { 0%, 100% { opacity: .3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-3px); } }
 .vl-wave { display: block; width: 100%; height: 24px; color: var(--navy); }
-body:has(.vlive) .vpops { bottom: calc(64px + env(safe-area-inset-bottom) + 100px); }
+body:has(.vlive) .vpops { bottom: calc(64px + env(safe-area-inset-bottom) + 100px + var(--fab-lift, 0px)); }
 @media (prefers-reduced-motion: reduce) { .vlive.open, .vlive.closing, .vl-n, .vl-dots i, .fab-mic.proc svg, .fab-mic.done { animation: none; } }
 
 /* "לא ענו": "שליחה" ראשי, "תזמון הודעה" משני — ונפתח כמסך בתוך החלונית */
@@ -2160,3 +2162,9 @@ dialog:has(.emg) .dlg-a .btn { min-height: 40px; padding-block: 8px; }
 .emg .send-go { min-height: 44px; height: 44px; margin: 0; }
 /* מוטיב "לאן לשלוח" בכל האפליקציות: שורת אפור, עיגול סימון, אריח אייקון (כמו בשירותי מזכירות) */
 .checklist .check-row { background: #EEF0F4; box-shadow: none; }
+
+/* כפתור החירום בעמודת הכפתורים הצפים של מסך הביצוע: מתחת למיקרופון (המיקרופון והממתינות עלו) */
+.fab-emg { width: 46px; height: 46px; background: #fff; box-shadow: 0 4px 14px -4px rgb(42 34 8 / .45), inset 0 0 0 2px #E1AD01; }
+.fab-emg svg { display: block; margin-top: -1px; }
+.fab-emg:active { transform: scale(.94); }
+body:has(.fab-emg) { --fab-lift: 56px; }
