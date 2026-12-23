@@ -25,7 +25,7 @@ function EmergencyBody({ close }: { close: (v: unknown) => void }) {
   const { toast } = useUi();
   const [place, setPlace] = useState('');
   const [info, setInfo] = useState<Info | null>(null);
-  const [sel, setSel] = useState({ sms: true, wa: true });
+  const [sel, setSel] = useState({ sms: false, wa: false });
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   useEffect(() => { api<Info>('/api/emergency').then(setInfo, () => setInfo({ wa: false, group: null, sms: 0, test: false })); }, []);
