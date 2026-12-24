@@ -279,7 +279,8 @@ export function RepliesSheet({ rp, cols, focus, onClose, extra, extraCount = 0, 
               className={'reply wait' + (focus && r.student_id === focus ? ' focus' : '') + (leaving[r.id] ? ' leaving' : '')}>
               <p className="reply-t">
                 <SendDot k={r.channel === 'whatsapp' ? 'wa' : 'sms'} />
-                <b>{r.result === 'unclear' ? r.student : r.result === 'multi' ? `אחד מ: ${r.student}` : `מספר לא מוכר ${local(r.phone)}`}</b>
+                <b>{r.result === 'unclear' ? r.student : r.result === 'multi' ? `אחד מ: ${r.student}` : 'מספר לא מוכר'}</b>
+                {r.result === 'unknown' && <span className="reply-num" dir="ltr">{r.phone.startsWith('שם:') ? r.phone : (local(r.phone) || r.phone || 'ללא מספר')}</span>}
                 <span className="reply-at">{hhmm(r.at)}</span>
               </p>
               <p className="reply-text">&quot;{r.text || '(הודעה ריקה)'}&quot;</p>

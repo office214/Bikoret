@@ -2170,3 +2170,6 @@ body:has(.fab-emg) { --fab-lift: 50px; }
 /* סוף הרשימה בביצוע ביקורת: מרווח כמו גובה עמודת הכפתורים הצפים, כדי שאפשר יהיה לסמן גם את הרשומות האחרונות (גם מצד הכפתורים) */
 body:has(.fabs) .list-wrap { padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
 body:has(.fabs):has(.bulk) .list-wrap { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }   /* בפנימית: מתחת לרשימה כבר יש כפתור 'סמן את כולם' */
+
+/* מספר השולח בכרטיסיית 'מספר לא מוכר' — קטן וניתן להעתקה */
+.reply-num{font-size:12px;font-weight:600;color:#6B7280;margin-inline-start:6px;user-select:all;-webkit-user-select:all;unicode-bidi:plaintext}
