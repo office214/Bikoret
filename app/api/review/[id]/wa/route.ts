@@ -119,6 +119,7 @@ export const POST = handler<Ctx>(async (req, user, { params }) => {
 export const GET = handler<Ctx>(async (_req, _user, { params }) => {
   const g = await waGroup();
   const a = await waAlertAdmin();
-  const [rev] = await (await db())`select type from reviews where id = ${Number((await params).id)}`;
+  const sql = await db();
+  const [rev] = await sql`select type from reviews where id = ${Number((await params).id)}`;
   return { direct: waDirect(), group: g?.name || null, alert: rev?.type?.startsWith('חיצונית') && a ? { name: a.name } : null, test: normalizePhone(String((await getSetting(SMS_TEST_KEY)) || '')) || null };
 });
