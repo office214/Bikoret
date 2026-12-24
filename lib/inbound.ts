@@ -190,7 +190,7 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
     const t9a = tail9(fromRaw);
     const [dup] = await sql`select 1 from sms_inbox where review_id = ${review.id} and text = ${body}
       and abs(extract(epoch from (at - ${at}))) < 180
-      and (${t9a.length === 9 ? sql`right(regexp_replace(phone, '\D', '', 'g'), 9) = ${t9a}` : sql`phone = ${from}`}) limit 1`;
+      and (${t9a.length === 9 ? sql`right(regexp_replace(phone, '\\D', '', 'g'), 9) = ${t9a}` : sql`phone = ${from}`}) limit 1`;
     if (dup) return { result: 'duplicate' };
     t0 = at;
   }
@@ -353,6 +353,18 @@ async function applyAi(m: { id: number; at: Date; review_id: number; student_id:
 /** התשובות של הביקורת הפתוחה — לפס במסך הביקורת */
 export async function reviewReplies(reviewId: number) {
   const sql = await db();
+  // כרטיסיית "מספר לא מוכר" / "אחד מ:" שהשולח שלה כבר סומן אוטומטית (אותו מספר או אותו שם, מאותה שעה ואילך) — כבר לא לטיפול
+  await sql`update sms_inbox x set handled = true
+    where x.review_id = ${reviewId} and not x.handled and x.result in ('unknown', 'multi')
+      and exists (
+        select 1 from sms_inbox a join entries e on e.review_id = a.review_id and e.student_id = a.student_id
+        where a.review_id = x.review_id and a.result = 'applied' and a.at >= x.at - interval '3 minutes'
+          and (
+            (x.result = 'multi' and position(a.student in x.student) > 0)
+            or (x.result = 'unknown' and length(regexp_replace(x.phone, '\\D', '', 'g')) >= 9
+                and right(regexp_replace(x.phone, '\\D', '', 'g'), 9) = right(regexp_replace(e.phone, '\\D', '', 'g'), 9))
+            or (x.result = 'unknown' and x.phone like 'שם:%' and position(e.last_name in x.phone) > 0 and position(e.first_name in x.phone) > 0)
+          ))`.catch(() => {});
   return sql`
     select id, at, phone, text, student_id, student, parsed, result, prev_status, handled, via, note, channel, ai_wait from sms_inbox
     where review_id = ${reviewId} order by at desc limit 100`;
