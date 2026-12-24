@@ -1774,7 +1774,8 @@ header.top .sync.err { color: #FFB4A8; }
 .row2 .btn.sendb.na-send b { font-weight: 800; color: #F2D27A; font-variant-numeric: tabular-nums; }
 .row2 .btn.sendb.na-send:disabled { opacity: .5; }
 .row2 .hamal-go { background: transparent; border: 1px solid rgba(255, 255, 255, .28); box-shadow: none; color: #fff; }
-header.top .search { background: #fff; border: 0; box-shadow: none; }
+header.top .search { background: #fff; border: 0; box-shadow: none; color: #111827; -webkit-text-fill-color: #111827; caret-color: #111827; }
+header.top .search::placeholder { color: #6B7280; -webkit-text-fill-color: #6B7280; opacity: 1; }
 .fbar-host { border-top: 0; background: var(--bg); box-shadow: 0 1px 0 var(--line); }
 
 /* כפתורי הסינון והסטטוס: מסגרת וטקסט באותו צבע; מה שלא נבחר — חלש */

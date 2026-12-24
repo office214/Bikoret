@@ -554,7 +554,7 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
   const visible = useMemo(() => {
     const q = query.trim();
     return [...rv.entries.values()].filter((e) =>
-      (filter.size === 0 || filter.has(columnOf(e.status)) || linger.has(e.id)) && (!q || `${e.last_name} ${e.first_name}`.includes(q)));
+      (q ? `${e.last_name} ${e.first_name}`.includes(q) : (filter.size === 0 || filter.has(columnOf(e.status)) || linger.has(e.id))));   // חיפוש מחפש בכולם, בלי קשר לסינון
   }, [rv.entries, filter, query, linger]);
 
   // כמה "לא ענה" נשארו בכל אות — לפי כל התלמידים, בלי קשר לסינון/חיפוש
@@ -638,7 +638,7 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
 
   // פס האותיות לפי הרשימה המלאה — לא נעלם כשמסננים. גם כשאין תוצאות נשארים באותו פריסה, כדי שכפתורי הסינון לא יזוזו
   const alphaOn = new Set([...rv.entries.values()].map((e) => (e.last_name || e.first_name).charAt(0))).size >= 4;
-  if (!visible.length) return <div className={'list-wrap' + (alphaOn ? ' has-alpha' : '')}><div className="empty">אין תלמידים שמתאימים לסינון.</div></div>;
+  if (!visible.length) return <div className={'list-wrap' + (alphaOn ? ' has-alpha' : '')}><div className="empty">{query.trim() ? 'לא נמצא תלמיד בשם הזה.' : 'אין תלמידים שמתאימים לסינון.'}</div></div>;
   const groups: [string, Entry[]][] = [];
   for (const e of visible) {
     const l = (e.last_name || e.first_name).charAt(0);
