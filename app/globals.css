@@ -2173,3 +2173,9 @@ body:has(.fabs):has(.bulk) .list-wrap { padding-bottom: calc(96px + env(safe-are
 
 /* מספר השולח בכרטיסיית 'מספר לא מוכר' — קטן וניתן להעתקה */
 .reply-num{font-size:12px;font-weight:600;color:#6B7280;margin-inline-start:6px;user-select:all;-webkit-user-select:all;unicode-bidi:plaintext}
+
+/* פס בצבע הסטטוס בצד השורה (במקום הנקודה); הרקע נשאר רגיל */
+.stu.bar-p { box-shadow: inset -4px 0 0 #2FA55A; } .stu.bar-b { box-shadow: inset -4px 0 0 #3B82D6; }
+.stu.bar-c { box-shadow: inset -4px 0 0 #D93025; } .stu.bar-n { box-shadow: inset -4px 0 0 #8E6CCF; }
+.stu[class*="bar-"]::before, .stu[class*="bar-"] + .stu::before { inset-inline: 0; }
+.list-wrap.has-alpha .stu[class*="bar-"]::before, .list-wrap.has-alpha .stu[class*="bar-"] + .stu::before { inset-inline-end: 0; }
