@@ -6,7 +6,7 @@ import { getSetting, setSetting } from './secure';
 import { HttpError } from './http';
 import { readSheet } from './google';
 import { normId, normText, readCentralStudents, selectForReview } from './students';
-import { adminReport, send019, smsSettings, smsText, toInternational972, validMobile, type SmsKind } from './sms';
+import { adminReport, groupText as groupTextOf, send019, smsSettings, smsText, toInternational972, validMobile, type SmsKind } from './sms';
 import { hamalCalls } from './hamal';
 import { currentZman, parseHebDate, sameZman, zmanLabel, zmanOf } from './zman';
 
@@ -31,7 +31,7 @@ export async function currentReview(since?: string) {
     ? await sql`select student_id as id, last_name, first_name, status, note, updated_at, updated_by from entries where review_id = ${review.id} order by last_name, first_name`
     : await sql`select student_id as id, last_name, first_name, status, note, updated_at, updated_by from entries where review_id = ${review.id} and updated_at > ${since}`;
   const [{ now }] = await sql`select now() as now`;
-  const groupText = smsText('start', 'HE', review.type, review.time, false);
+  const groupText = groupTextOf('start', review.type, review.time);
   // ביקורת אמת: עדכוני החמ"ל (מי מתקשר למי ומה הוא אמר)
   const hamal = review.type.startsWith('חיצונית') ? await hamalCalls(review.id) : [];
   // ביקורת פנימית: מי כבר שלח תשובה (גם לא ברורה) — לא נספר בכפתור "לא ענו" ולא מקבל את ההודעה
@@ -340,7 +340,7 @@ export async function sendReviewSms(reviewId: number, kind: SmsKind, force: bool
   // נוסח לקבוצת הוואטסאפ של הישיבה (עברית), נשלח ידנית מהטלפון
   // כמה ימים עברו מאז הביקורת (שעון ישראל) — להודעת "לא ענו" שנשלחת למחרת
   const [{ ago }] = await sql`select ((now() at time zone 'Asia/Jerusalem')::date - (${review.created_at}::timestamptz at time zone 'Asia/Jerusalem')::date)::int as ago`;
-  const groupText = smsText(kind, 'HE', review.type, review.time, false, ago, review.date_heb);
+  const groupText = groupTextOf(kind, review.type, review.time, ago, review.date_heb);
   if (!targets.length) return { target: 0, sent: 0, missing: [], errors: [], groupText, answered };
 
   const settings = await smsSettings();

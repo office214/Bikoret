@@ -2,7 +2,7 @@ import { after } from 'next/server';
 import { body, handler, HttpError } from '@/lib/http';
 import { trySendPush } from '@/lib/push';
 import { db, audit } from '@/lib/db';
-import { smsText } from '@/lib/sms';
+import { groupText } from '@/lib/sms';
 import { roshToken, SMS_TEST_KEY } from '@/lib/reviews';
 import { getSetting } from '@/lib/secure';
 import { greeting, normalizePhone, relaySend, waAlertAdmin, waDirect, waGroup, waRecipients } from '@/lib/whatsapp';
@@ -51,7 +51,7 @@ export const POST = handler<Ctx>(async (req, user, { params }) => {
   if (b.kind === 'group') {
     const g = await waGroup();
     if (!g) throw new HttpError(409, 'עוד לא נבחרה קבוצת וואטסאפ (ניהול ← מסך ראש הישיבה)');
-    const text = smsText('start', 'HE', r.type, r.time, false);
+    const text = groupText('start', r.type, r.time);
     // התשובה חוזרת רק כשההודעה באמת יצאה (או נכשלה) — המסך מחכה כמה שניות ואז ממשיך ברקע ומציג ✓ כשהיא יוצאת.
     // אם נכשל — גם התראה לטלפון של המזכירות (למקרה שהמסך כבר נסגר)
     try {

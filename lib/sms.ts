@@ -39,6 +39,12 @@ export const HAMAL_URL = `${(process.env.APP_URL || 'https://bikoret-gray.vercel
  * reply = true: בהודעה האישית מבקשים לענות 1 / 2 — התשובה נקלטת אוטומטית (lib/inbound.ts).
  * בהודעה לקבוצת הוואטסאפ (reply = false) אין בקשה כזו — תשובות בקבוצה לא נקלטות.
  */
+/** הנוסח לקבוצת הוואטסאפ: זהה ל-SMS (כולל 1 / 2). בוואטסאפ ההשבה היא בהודעה פרטית למספר של המזכירות — לא בקבוצה, שם לא קולטים */
+export function groupText(kind: SmsKind, type: string, time: string, ago = 0, dateHeb = ''): string {
+  const t = smsText(kind, 'HE', type, time, true, ago, dateHeb);
+  return type.startsWith('חיצונית') ? t : `${t}\n\n(בוואטסאפ משיבים בהודעה פרטית למספר הזה, לא בקבוצה)`;
+}
+
 export function smsText(kind: SmsKind, lang: string, type: string, time: string, reply = true, ago = 0, dateHeb = ''): string {
   const en = /^(EN|ENG|ENGLISH)$/i.test(lang.trim());
   // הודעת "לא ענו" שנשלחת ביום אחר: מציינים מתי הייתה הביקורת (אתמול / התאריך), לא רק את השעה
