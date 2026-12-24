@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from 'next';
-import { Assistant, Rubik } from 'next/font/google';
+import { Assistant, Playpen_Sans_Hebrew, Rubik } from 'next/font/google';
 import './globals.css';
 
 // כמו בשירותי המזכירות: Assistant לטקסט, Rubik לכותרות
 const assistant = Assistant({ subsets: ['hebrew', 'latin'], weight: ['400', '500', '600', '700', '800'], variable: '--font-sans', display: 'swap' });
 const rubik = Rubik({ subsets: ['hebrew', 'latin'], weight: ['500', '600', '700'], variable: '--font-display', display: 'swap' });
+const hand = Playpen_Sans_Hebrew({ subsets: ['hebrew'], weight: ['500', '700'], variable: '--font-hand', display: 'swap' });   // כתב יד עגול — להערות הדרכה
 
 export const metadata: Metadata = {
   title: 'ביקורת נוכחות',
@@ -24,7 +25,7 @@ const prefsScript = `try{var d=document.documentElement;d.setAttribute('data-siz
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="he" dir="rtl" data-theme="light" className={`${assistant.variable} ${rubik.variable}`} suppressHydrationWarning>
+    <html lang="he" dir="rtl" data-theme="light" className={`${assistant.variable} ${rubik.variable} ${hand.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: prefsScript }} />
       </head>

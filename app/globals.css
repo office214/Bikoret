@@ -2179,3 +2179,16 @@ body:has(.fabs):has(.bulk) .list-wrap { padding-bottom: calc(96px + env(safe-are
 .stu.bar-c { box-shadow: inset -4px 0 0 #D93025; } .stu.bar-n { box-shadow: inset -4px 0 0 #8E6CCF; }
 .stu[class*="bar-"]::before, .stu[class*="bar-"] + .stu::before { inset-inline: 0; }
 .list-wrap.has-alpha .stu[class*="bar-"]::before, .list-wrap.has-alpha .stu[class*="bar-"] + .stu::before { inset-inline-end: 0; }
+
+/* הדרכה על כפתורי הסינון: מסך לבן חוץ מהכפתורים, הערה בכתב יד וחיצים */
+.spot-bg { position: fixed; inset: 0; z-index: 90; background: rgba(255,255,255,.94); }
+.spot-arr { position: fixed; z-index: 91; color: var(--accent); }
+.spot-note { position: fixed; z-index: 91; inset-inline: 24px; text-align: center; font-family: var(--font-hand), 'Segoe Print', 'Comic Sans MS', cursive; }
+.spot-note p { margin: 0 0 18px; font-size: 1.3em; line-height: 1.55; font-weight: 500; color: var(--accent); }
+.spot-note .btn { min-width: 140px; font-family: var(--font-sans), sans-serif; }
+
+/* הטקסט "נכתב" אות אחרי אות, בכ-2 שניות; האישור מופיע אחריו */
+.spot-ch { opacity: 0; animation: spot-type .01s forwards; }
+@keyframes spot-type { to { opacity: 1; } }
+.spot-ok { opacity: 0; animation: spot-type .3s 2.3s forwards; }
+@media (prefers-reduced-motion: reduce) { .spot-ch, .spot-ok { animation-delay: 0s !important; } }

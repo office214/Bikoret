@@ -332,20 +332,58 @@ function TBtn({ text, label, onClick }: { text: string; label: string; onClick: 
   );
 }
 
-function PickTitle({ title, view, views, onView, win, onWin, fixed, count, flash }: {
-  title: string; view: string; views: Opt[]; onView: (k: string) => void; win?: Win; onWin?: (w: Win) => void; fixed?: string; count?: string; flash: boolean;
+/** הדרכה: כל המסך מתכסה בלבן חוץ מהכפתורים, הערה בכתב יד עם חיצים שמצביעים עליהם — נעלמת רק באישור */
+const SPOT_TEXT = 'שימו לב: אפשר ללחוץ על הכפתורים האלה ולשנות את הסינון בכל רגע';
+function SpotNote({ onAck }: { onAck: () => void }) {
+  type R = { x: number; y: number; w: number; h: number };
+  const [rects, setRects] = useState<R[]>([]);
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const measure = () => {
+      const t = document.querySelector('.rtitle.spot');
+      if (!t) return;
+      setRects([...t.querySelectorAll('.tsel')].map((b) => { const q = b.getBoundingClientRect(); return { x: q.left - 5, y: q.top - 5, w: q.width + 10, h: q.height + 10 }; }));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => { document.body.style.overflow = prev; window.removeEventListener('resize', measure); };
+  }, []);
+  const W = typeof window === 'undefined' ? 400 : window.innerWidth, H = typeof window === 'undefined' ? 800 : window.innerHeight;
+  // מסך לבן עם "חורים" בדיוק במקום הכפתורים — הם נשארים צבעוניים ולחיצים
+  const holes = rects.map((r) => `M${r.x + 12} ${r.y}h${r.w - 24}a12 12 0 0 1 12 12v${r.h - 24}a12 12 0 0 1 -12 12h${-(r.w - 24)}a12 12 0 0 1 -12 -12v${-(r.h - 24)}a12 12 0 0 1 12 -12Z`).join('');
+  const bottom = rects.length ? Math.max(...rects.map((r) => r.y + r.h)) : 120;
+  return createPortal(
+    <>
+      <div className="spot-bg" role="dialog" aria-modal="true" aria-label="הסבר קצר" style={rects.length ? { clipPath: `path(evenodd, 'M0 0H${W}V${H}H0Z${holes}')` } : undefined} />
+      {rects.map((r, i) => (
+        <svg key={i} className="spot-arr" style={{ top: r.y + r.h / 2 - 22, left: Math.max(4, r.x - 54) }} viewBox="0 0 54 44" width="50" height="40" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M4 34C14 10 30 8 48 20" /><path d="M36 8 49 20 33 28" />
+        </svg>
+      ))}
+      <div className="spot-note" style={{ top: bottom + 40 }}>
+        <p aria-label={SPOT_TEXT}>{[...SPOT_TEXT].map((ch, i) => <span key={i} className="spot-ch" aria-hidden="true" style={{ animationDelay: `${300 + i * (1900 / SPOT_TEXT.length)}ms` }}>{ch}</span>)}</p>
+        <button className="btn solid spot-ok" onClick={onAck} autoFocus>אישור</button>
+      </div>
+    </>,
+    document.body,
+  );
+}
+
+function PickTitle({ title, view, views, onView, win, onWin, fixed, count, flash, onAck }: {
+  title: string; view: string; views: Opt[]; onView: (k: string) => void; win?: Win; onWin?: (w: Win) => void; fixed?: string; count?: string; flash: boolean; onAck?: () => void;
 }) {
   const [edit, setEdit] = useState<'view' | 'win' | null>(null);
   const curLabel = (views.find((o) => o.key === view) || views[0])?.label || view;
   return (
-    <div className={'rtitle ct-' + (stCls[view] || 'x') + (flash ? ' flash' : '')}>
+    <div className={'rtitle ct-' + (stCls[view] || 'x') + (flash ? ' spot' : '')}>
       <TBtn label="מה להציג" text={curLabel} onClick={() => setEdit('view')} />
       <span className="dot">·</span>
       {onWin && win !== undefined ? <TBtn label="כמה ביקורות אחורה" text={winText(win)} onClick={() => setEdit('win')} /> : <span className="tfix">{fixed}</span>}
       {edit && <IntroPick title={title} only={edit} views={views} view={view} win={win ?? 5} needsWin={() => false}
         onDone={(v, w) => { setEdit(null); if (edit === 'view') onView(v); else onWin?.(w); }} />}
       {count && <span className="rtitle-n">{count}</span>}
-      {flash && <span className="rtitle-hint">אפשר ללחוץ כאן ולבחור משהו אחר בכל רגע</span>}
+      {flash && <SpotNote onAck={() => onAck?.()} />}
     </div>
   );
 }
@@ -362,9 +400,9 @@ function useIntro(id: string, active: boolean) {
   const done = () => {
     setShow(false);
     try { memSet('bk_rosh_intro2_' + id, '1'); } catch {}
-    setFlash(true); setTimeout(() => setFlash(false), 5600);
+    setFlash(true);   // נשאר עד שלוחצים אישור — בקצב של המשתמש
   };
-  return { show, flash, done };
+  return { show, flash, done, ack: () => setFlash(false) };
 }
 
 function IntroPick({ title, views, view, win, needsWin, onDone, only, zmanLabel = 'מתחילת הזמן' }: {
@@ -442,7 +480,7 @@ function LastReview({ data, onOpen, onStudent, table, win, setWin, active }: {
         </button>
       </div>
       <div className="tcard">
-      <PickTitle title="הביקורת האחרונה" view={cur} views={views} onView={pick} flash={intro.flash}
+      <PickTitle title="הביקורת האחרונה" view={cur} views={views} onView={pick} flash={intro.flash} onAck={intro.ack}
         {...(cur === TABLE ? { win, onWin: setWin } : { fixed: 'הביקורת האחרונה', count: `${list.length} תלמידים` })} />
       {cur === TABLE ? <div className="tpanel ctable">{table}</div> : <ul className="tpanel rcard-list" key={cur}>
         {list.length ? list.map((p) => (
@@ -532,7 +570,7 @@ function Repeats({ data, win, setWin, tab, setTab, onStudent, active }: {
       {intro.show && <IntroPick title="תופעות חוזרות" views={views} view={cur} win={win} needsWin={() => true}
         onDone={(v, w) => { setTab(v); setWin(w); intro.done(); }} />}
       <div className="tcard">
-      <PickTitle title="תופעות חוזרות" view={cur} views={views} onView={setTab} win={win} onWin={setWin} count={`${cnt} תלמידים`} flash={intro.flash} />
+      <PickTitle title="תופעות חוזרות" view={cur} views={views} onView={setTab} win={win} onWin={setWin} count={`${cnt} תלמידים`} flash={intro.flash} onAck={intro.ack} />
       {!n ? <div className="empty">עוד לא נערכו ביקורות בזמן הזה.</div> : (
         <ul className="tpanel streak-list" key={cur + n}>
           {lists[cur].length ? lists[cur].map(({ r, run, hits, seen }) => (
