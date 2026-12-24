@@ -222,8 +222,8 @@ export function RepliesJump({ rp }: { rp: RepliesState }) {
 }
 
 /** החלונית: כל הכרטיסיות אחת אחרי השנייה; כרטיסייה שטופלה נעלמת, וכשנגמרות — החלונית נסגרת */
-export function RepliesSheet({ rp, cols, focus, onClose, extra, extraCount = 0, after }: {
-  rp: RepliesState; cols: readonly string[]; focus?: string; onClose: () => void;
+export function RepliesSheet({ rp, cols, focus, onClose, extra, extraCount = 0, after, statusOf }: {
+  rp: RepliesState; cols: readonly string[]; focus?: string; onClose: () => void; statusOf?: (studentId: string) => string | undefined;
   extra?: React.ReactNode; extraCount?: number; after?: React.ReactNode;   // כרטיסיות מהמיקרופון; ומתחת — "סומנו לבד" והתמלול
 }) {
   const { waiting, resolve } = rp;
@@ -270,7 +270,11 @@ export function RepliesSheet({ rp, cols, focus, onClose, extra, extraCount = 0, 
           <button className="ibtn" onClick={onClose} aria-label="סגירה">✕</button>
         </header>
         <div className="rep-cards">
-          {waiting.map((r) => (
+          {waiting.map((r) => {
+            // המצב של התלמיד *עכשיו* (גם אם סומן ידנית אחרי שההודעה הגיעה) — לא מה שהיה ברגע שההודעה נקלטה
+            const now = (r.student_id && statusOf?.(r.student_id)) || r.prev_status || undefined;
+            const marked = !!now && now !== 'לא ענה';
+            return (
             <div key={r.id} data-sid={r.student_id || ''} aria-busy={r.id in picked}
               className={'reply wait' + (focus && r.student_id === focus ? ' focus' : '') + (leaving[r.id] ? ' leaving' : '')}>
               <p className="reply-t">
@@ -279,16 +283,18 @@ export function RepliesSheet({ rp, cols, focus, onClose, extra, extraCount = 0, 
                 <span className="reply-at">{hhmm(r.at)}</span>
               </p>
               <p className="reply-text">&quot;{r.text || '(הודעה ריקה)'}&quot;</p>
-              {r.result === 'unclear' && r.parsed && r.prev_status && r.parsed !== r.prev_status && (
-                <p className="reply-conf">זוהה: <b>{r.parsed}</b>{r.note ? ` · ${r.note}` : ''} — אבל כרגע מסומן ידנית <StatusTag s={r.prev_status} />. לאשר?</p>
-              )}
+              {r.result === 'unclear' && r.parsed && marked && r.parsed !== now ? (
+                <p className="reply-conf">זוהה: <b>{r.parsed}</b>{r.note ? ` · ${r.note}` : ''} — אבל כרגע מסומן ידנית <StatusTag s={now!} />. לאשר?</p>
+              ) : r.result === 'unclear' && marked ? (
+                <p className="reply-conf">כבר מסומן ידנית: <StatusTag s={now!} /></p>
+              ) : null}
               {r.ai_wait && <p className="reply-ai"><span className="reply-ai-dot" aria-hidden="true" />ממתינה לניתוח — &quot;נתח הודעות&quot; או סימון ידני</p>}
               <div className="reply-a rep-a">
                 <button className="btn ghost rep-skip" onClick={(ev) => pick(r, null, ev.currentTarget.closest('.reply'))}>התעלם</button>
                 {r.result === 'unclear' && (
                   <div className="seg" role="group" aria-label={`סימון ${r.student}`}>
                     {opts.map((s) => (
-                      <button key={s} role="radio" aria-checked={r.id in picked ? picked[r.id] === s : r.prev_status === s}
+                      <button key={s} role="radio" aria-checked={r.id in picked ? picked[r.id] === s : now === s}
                         className={[real && s === 'חסר' ? 'na' : '', r.id in picked && picked[r.id] === s ? 'picked' : ''].filter(Boolean).join(' ') || undefined}
                         onClick={(ev) => pick(r, s, ev.currentTarget.closest('.reply'))}>{s}</button>
                     ))}
@@ -296,7 +302,8 @@ export function RepliesSheet({ rp, cols, focus, onClose, extra, extraCount = 0, 
                 )}
               </div>
             </div>
-          ))}
+            );
+          })}
           {extra}
           {!total && <p className="rep-none">כל ההודעות והשמות טופלו ✓</p>}
           {after}

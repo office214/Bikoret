@@ -435,7 +435,7 @@ function Shell({ user }: { user: User }) {
           </Float>
         )}
         {repOpen && rv.review && (
-          <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies}
+          <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies} statusOf={(id) => rv.entries.get(id)?.status}
             extraCount={vd.items.length} extra={<VoiceCards vd={vd} entries={rv.entries} mark={rv.mark} />}
             after={(rp.applied.length || rp.kept.length || voice.log.length) ? <>
               <RepliesBar rp={rp} statusOf={(id) => rv.entries.get(id)?.status} />
