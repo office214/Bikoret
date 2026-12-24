@@ -212,6 +212,11 @@ export async function handleInbound(fromRaw: string, text: string, opts: { chann
     matches = all.filter((e) => words(e.last_name).every((x) => w.has(x)) && words(e.first_name).some((x) => w.has(x)));
   }
   if (!matches.length) { await save('unknown'); return { result: 'unknown' }; }
+  // כמה תלמידים עם אותו מספר: אם רק אחד מהם עוד לא ענה (האחרים כבר סומנו) — זה כנראה הוא
+  if (matches.length > 1) {
+    const open = matches.filter((m) => m.status === 'לא ענה');
+    if (open.length === 1) matches = open;
+  }
   if (matches.length > 1) {
     await save('multi', { student: matches.map((m) => `${m.last_name} ${m.first_name}`).join(' / ') });
     return { result: 'multi' };
