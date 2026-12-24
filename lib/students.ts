@@ -1,5 +1,5 @@
 import { config } from './config';
-import { readSheet } from './google';
+import { readSheet, writeSheetCell } from './google';
 
 export type Student = {
   id: string;
@@ -98,4 +98,29 @@ export function selectForReview(all: Student[], session: string, type: string) {
     a.lastName.localeCompare(b.lastName, 'he', { sensitivity: 'base', numeric: true }) ||
     a.firstName.localeCompare(b.firstName, 'he', { sensitivity: 'base', numeric: true }));
   return { picked, skipped };
+}
+
+/** למה תלמיד כן / לא נכלל בביקורת (אותם כללים כמו selectForReview). null = נכלל */
+export function reviewReason(s: Student): string | null {
+  if (!['00', '02'].includes(s.talmud)) return `התלמוד שלו "${s.talmud || 'ריק'}" — נכללים רק 00 ו-02`;
+  const kind = statusKind(s.studyStatus);
+  if (!kind) return `מצב הלימודים "${s.studyStatus || 'ריק'}" לא נספר בביקורת`;
+  if (!s.id) return 'חסרה תעודת זהות';
+  return null;
+}
+
+const colLetter = (i: number) => { let n = i + 1, out = ''; while (n > 0) { const m = (n - 1) % 26; out = String.fromCharCode(65 + m) + out; n = Math.floor((n - 1) / 26); } return out; };
+
+/** שינוי מצב הלימודים של תלמיד במסד המרכזי. מוודא שהשורה עדיין שלו (לפי ת"ז) לפני הכתיבה */
+export async function setStudyStatus(id: string, row: number, value: string): Promise<{ before: string }> {
+  const rows = await readSheet(config.centralDbId, config.centralDbSheet);
+  const header = (rows[0] || []).map(normText);
+  const ci = header.indexOf(normText(HEADERS.studyStatus)), ii = header.indexOf(normText(HEADERS.id));
+  if (ci < 0 || ii < 0) throw new Error('במסד המרכזי חסרות עמודות');
+  const r = rows[row - 1];
+  if (!r || normId(r[ii]) !== normId(id)) throw new Error('השורה במסד השתנתה — חפש את התלמיד שוב');
+  const v = normText(value);
+  if (!v) throw new Error('חסר מצב לימודים');
+  await writeSheetCell(config.centralDbId, config.centralDbSheet, `${colLetter(ci)}${row}`, v);
+  return { before: normText(r[ci]) };
 }

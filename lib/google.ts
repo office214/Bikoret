@@ -5,7 +5,8 @@ import { getSetting, setSetting } from './secure';
 
 const AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const TOKEN_URL = 'https://oauth2.googleapis.com/token';
-export const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets.readonly';
+/** עריכה (לא רק קריאה): נדרשת לשינוי מצב לימודים במסד המרכזי מתוך האפליקציה */
+export const SHEETS_SCOPE = 'https://www.googleapis.com/auth/spreadsheets';
 
 export function redirectUri(req: Request) {
   // לפי הכתובת שממנה נכנסו (vercel.app או הדומיין של הישיבה) — כדי שעוגיית ה-state תתאים
@@ -103,6 +104,25 @@ export async function readSheet(spreadsheetId: string, sheetName: string): Promi
       throw new Error(`אין גישה לגיליון (${res.status}). ודא שהחשבון שחובר רשאי לצפות בקובץ.`);
     }
     throw new Error(`Google Sheets ${res.status}: ${text.slice(0, 200)}`);
+  }
+  throw new Error('Google Sheets לא זמין כרגע, נסה שוב');
+}
+
+/** כתיבת ערך לתא אחד (RAW — בלי המרות של גוגל). דורש חיבור עם הרשאת עריכה */
+export async function writeSheetCell(spreadsheetId: string, sheetName: string, cell: string, value: string): Promise<void> {
+  if (config.sheetsFixtureDir) throw new Error('עריכה לא נתמכת במצב בדיקות');
+  const range = encodeURIComponent(`'${sheetName.replace(/'/g, "''")}'!${cell}`);
+  const url = `https://sheets.googleapis.com/v4/spreadsheets/${spreadsheetId}/values/${range}?valueInputOption=RAW`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(url, {
+      method: 'PUT', cache: 'no-store',
+      headers: { Authorization: `Bearer ${await accessToken()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ range: decodeURIComponent(range), majorDimension: 'ROWS', values: [[value]] }),
+    });
+    if (res.ok) return;
+    if (res.status === 401) { g.__gTok = undefined; continue; }
+    if (res.status === 403) throw new Error('אין הרשאת עריכה במסד. צריך ללחוץ "חיבור מחדש למסד" (ניהול ← מסד התלמידים), לאשר עריכה, ולוודא שלחשבון המחובר יש עריכה בגיליון.');
+    throw new Error(`Google Sheets ${res.status}: ${(await res.text()).slice(0, 200)}`);
   }
   throw new Error('Google Sheets לא זמין כרגע, נסה שוב');
 }

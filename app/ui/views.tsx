@@ -351,6 +351,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
     { key: 'review', icon: 'review', tone: 'blue', title: 'הביקורת הפתוחה', sub: r ? `${typeLabel(r.type)} · ${counts[NO_ANSWER]} לא ענו` : 'אין ביקורת פתוחה' },
     { key: 'sms', icon: 'sms', tone: 'purple', title: 'הודעות SMS', admin: true, sub: !st ? '…' : st.sms.testPhone ? `מצב בדיקה פעיל — רק ל-${st.sms.testPhone}` : st.sms.ready ? `מוגדר (${st.sms.username})` : 'עדיין לא מוגדר', warn: !!st && (!st.sms.ready || !!st.sms.testPhone) },
     { key: 'rosh', icon: 'rosh', tone: 'teal', title: 'מסך ראש הישיבה', admin: true, sub: 'קישור, וואטסאפ ובקשות' },
+    { key: 'students', icon: 'db', tone: 'teal', title: 'הכנסה והוצאה מהביקורת', admin: true, sub: 'שינוי מצב לימודים במסד' },
     { key: 'db', icon: 'db', tone: 'orange', title: 'מסד התלמידים והיסטוריה', admin: true, sub: !st ? '…' : [st.sheetsEmail ? 'מחובר' : 'לא מחובר', st.reviews.gaps?.length ? `חסרים מספרים ברצף` : `רצף תקין עד #${st.reviews.last_number ?? '—'}`].join(' · '), warn: !!st && (!st.sheetsEmail || !!st.reviews.gaps?.length) },
     { key: 'log', icon: 'log', tone: 'gray', title: 'יומן בקשות לשינויים', admin: true, sub: (() => { const n = (reqLog as { status: string }[]).filter((x) => ['waiting', 'open', 'partial', 'failed', 'suggest'].includes(x.status)).length; return `${reqLog.length} בקשות${n ? ` · ${n} פתוחות` : ''}`; })() },
     { key: 'passwords', icon: 'lock', tone: 'red', title: 'סיסמאות', admin: true, sub: !st ? '…' : st.passwords.user && st.passwords.admin ? 'סיסמת כניסה וסיסמת מנהל מוגדרות' : 'חסרה סיסמה', warn: !!st && !(st.passwords.user && st.passwords.admin) },
@@ -413,6 +414,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
           <PushToggle {...ADMIN_PUSH} />
         </ACard>
       )}
+      {user.admin && section === 'students' && <StudentsSection />}
       {user.admin && st && section === 'db' && <DbSection st={st} reload={reloadAll} />}
       {user.admin && st && section === 'passwords' && <div className="card"><Passwords st={st} reload={reloadAll} /></div>}
       {user.admin && section === 'log' && <div className="card"><p className="sub">כל מה שביקשת לשנות באפליקציה – שורה לכל בקשה, ואיפה היא עומדת. שורה עם חץ נפתחת לפירוט.</p><RequestsLog /></div>}
@@ -437,7 +439,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
   );
 }
 
-type AdminSection = 'review' | 'sms' | 'rosh' | 'db' | 'log' | 'passwords';
+type AdminSection = 'review' | 'sms' | 'rosh' | 'students' | 'db' | 'log' | 'passwords';
 
 const Line = ({ ok, children }: { ok: boolean; children: React.ReactNode }) => (
   <div className="okline"><span className={'dot ' + (ok ? 'on' : 'off')} aria-hidden="true" /><span>{ok ? '✓' : '⚠'} {children}</span></div>
@@ -511,9 +513,9 @@ function Info({ children }: { children: React.ReactNode }) {
   );
 }
 
-function ACard({ icon, tone, title, status, ok, children }: { icon: keyof typeof AIC; tone: string; title: string; status?: React.ReactNode; ok?: boolean; children: React.ReactNode }) {
+function ACard({ icon, tone, title, status, ok, open, children }: { icon: keyof typeof AIC; tone: string; title: string; status?: React.ReactNode; ok?: boolean; open?: boolean; children: React.ReactNode }) {
   return (
-    <details className="acard card">
+    <details className="acard card" open={open}>
       <summary>
         <AIcon icon={icon} tone={tone} />
         <span className="acard-t"><b>{title}</b>{status && <small className={ok === undefined ? '' : ok ? 'ok' : 'off'}>{status}</small>}</span>
@@ -622,6 +624,59 @@ function WaDirectSend({ reviewId, wa }: { reviewId: number; wa: { text: string; 
           ))}
       </div>
     </>
+  );
+}
+
+/** הכנסה / הוצאה של תלמיד מהביקורת = שינוי "מצב לימודים" במסד המרכזי (גוגל שיטס). אין שכבה נפרדת: מה שכאן הוא מה שבמסד */
+function StudentsSection() {
+  const { toast, dialog } = useUi();
+  type S = { id: string; row: number; name: string; talmud: string; studyStatus: string; reason: string | null };
+  type St = { value: string; counts: boolean };
+  const [q, setQ] = useState('');
+  const [list, setList] = useState<S[] | null>(null);
+  const [statuses, setStatuses] = useState<St[]>([]);
+  const [pick, setPick] = useState<Record<string, string>>({});
+  const [err, setErr] = useState('');
+  const run = async (text: string) => {
+    setErr('');
+    try { const r = await api<{ students: S[]; statuses: St[] }>(`/api/admin/students?q=${encodeURIComponent(text)}`); setList(r.students); setStatuses(r.statuses); }
+    catch (e) { setErr(errMsg(e)); setList([]); }
+  };
+  const save = async (x: S, value: string) => {
+    if (!value || value === x.studyStatus) return;
+    const ok = await dialog({ title: 'שינוי במסד התלמידים', ok: 'עדכן במסד', body: <p>לשנות את מצב הלימודים של <b>{x.name}</b> מ-&quot;{x.studyStatus || 'ריק'}&quot; ל-&quot;{value}&quot;?<br />השינוי נכתב ישר למסד המרכזי (גוגל שיטס) ומשפיע על כל האפליקציות. ביקורת שכבר פתוחה לא תשתנה; מביקורת הבאה.</p> });
+    if (!ok) return;
+    try { await api('/api/admin/students', { body: { id: x.id, row: x.row, studyStatus: value } }); toast('המסד עודכן'); await run(q); }
+    catch (e) { setErr(errMsg(e)); }
+  };
+  const inValue = statuses.find((s) => s.value === 'תלמיד')?.value || 'תלמיד';
+  return (
+    <ACard icon="db" tone="teal" title="הכנסה והוצאה מהביקורת" status="לפי מצב הלימודים במסד המרכזי" open>
+      <Info>חפש תלמיד לפי שם או ת&quot;ז. מי שמצב הלימודים שלו נספר (תלמיד / בוקר בלבד / צהריים בלבד / ר&quot;מ) ותלמודו 00 או 02 — נכנס לביקורות. מה שמשתנה כאן משתנה ישר במסד.</Info>
+      <form onSubmit={(e) => { e.preventDefault(); void run(q); }} className="actions" style={{ gap: 8 }}>
+        <input className="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="שם או ת״ז" aria-label="חיפוש תלמיד" style={{ flex: 1 }} />
+        <button className="btn solid" type="submit">חיפוש</button>
+      </form>
+      {err && <p className="emg-bad" role="alert">{err}</p>}
+      {list && !list.length && !err && <p className="sub">{q.trim().length < 2 ? 'כתוב לפחות שתי אותיות.' : 'לא נמצא תלמיד כזה במסד.'}</p>}
+      {list?.map((x) => {
+        const sel = pick[x.id] ?? x.studyStatus;
+        return (
+          <div key={x.id + x.row} className="card" style={{ marginTop: 10 }}>
+            <p style={{ margin: 0 }}><b>{x.name}</b> · תלמוד {x.talmud || '—'}</p>
+            <p className="sub" style={{ margin: '2px 0 8px' }}>{x.reason ? <><Warn />לא בביקורת: {x.reason}</> : '✓ נכלל בביקורות'}</p>
+            <div className="actions" style={{ gap: 8 }}>
+              <select value={sel} onChange={(e) => setPick((p) => ({ ...p, [x.id]: e.target.value }))} aria-label="מצב לימודים" style={{ flex: 1 }}>
+                {!statuses.some((s) => s.value === x.studyStatus) && <option value={x.studyStatus}>{x.studyStatus || '(ריק)'}</option>}
+                {statuses.map((s) => <option key={s.value} value={s.value}>{s.value}{s.counts ? ' — בביקורת' : ' — לא בביקורת'}</option>)}
+              </select>
+              <AsyncButton className="btn solid" onClick={() => save(x, sel)} disabled={sel === x.studyStatus}>שמירה</AsyncButton>
+            </div>
+            {x.reason && !x.reason.startsWith('התלמוד') && <div className="actions"><AsyncButton className="btn ghost" onClick={() => save(x, inValue)}>הכנס לביקורת (מצב: {inValue})</AsyncButton></div>}
+          </div>
+        );
+      })}
+    </ACard>
   );
 }
 
