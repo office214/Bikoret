@@ -73,13 +73,13 @@ export function greeting(r: WaRecipient, number: number): string {
 const RELAY = process.env.WA_RELAY_URL || 'https://mazkirut.vercel.app/api/wa/relay';
 export const waDirect = () => !!process.env.WA_RELAY_KEY;
 
-async function relay(method: 'GET' | 'POST', body?: object, query = '') {
+async function relay(method: 'GET' | 'POST', body?: object, query = '', timeoutMs = 58000) {
   if (!process.env.WA_RELAY_KEY) throw new Error('וואטסאפ ישיר לא מוגדר');
   const r = await fetch(RELAY + query, {
     method, cache: 'no-store',
     headers: { 'x-wa-key': process.env.WA_RELAY_KEY, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(58000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.ok) throw new Error(j.error || `וואטסאפ ישיר: שגיאה ${r.status}`);
@@ -90,6 +90,6 @@ async function relay(method: 'GET' | 'POST', body?: object, query = '') {
 export async function relayGroups(fresh = false): Promise<WaGroup[]> {
   return (await relay('GET', undefined, `?groups=1${fresh ? '&fresh=1' : ''}`)).groups || [];
 }
-export async function relaySend(to: { phone?: string; group?: string }, text: string, name: string) {
-  return relay('POST', { to: to.phone, group: to.group, text, name });
+export async function relaySend(to: { phone?: string; group?: string }, text: string, name: string, timeoutMs?: number) {
+  return relay('POST', { to: to.phone, group: to.group, text, name }, '', timeoutMs);
 }

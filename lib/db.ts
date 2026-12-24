@@ -79,6 +79,7 @@ create table if not exists sms_log (
   sent_by     text
 );
 create index if not exists sms_log_review on sms_log (review_id, kind, created_at);
+alter table sms_log add column if not exists channel text; -- null = SMS, 'whatsapp' = ווטסאפ ישיר
 
 -- תלמידים שבגיליון הישן לא היו "תלמיד" (בוגר / צבא / עזבו): בביקורות המיובאות לא מניחים שנכחו אחרי הרישום האחרון שלהם
 create table if not exists import_left (student_id text primary key);

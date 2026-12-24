@@ -196,7 +196,7 @@ export function toNoAnswer(rv: ReviewState) {
   return n;
 }
 
-type SmsRes = { answered?: number; target: number; sent: number; missing: string[]; errors: string[]; test?: { phone: string; messages: number }; groupText: string };
+type SmsRes = { answered?: number; wa?: number; waAlready?: number; waNote?: string; target: number; sent: number; missing: string[]; errors: string[]; test?: { phone: string; messages: number }; groupText: string };
 
 export function useSms(rv: ReviewState) {
   const { dialog, toast } = useUi();
@@ -248,7 +248,7 @@ export function useSms(rv: ReviewState) {
     if (kind === 'noanswer') {
       // "שליחה עכשיו": החלון נשאר כמה רגעים והאייקון "נושם" עד שה-SMS יוצא, ואז ✓ — ואחר כך הדוח
       let smsP: Promise<SmsRes> | null = null;
-      const choice = await dialog({ title: 'SMS למי שלא ענה', ok: false, cancel: 'ביטול', body: (close) => <NoAnswerBody count={count} test={rv.smsTest} close={close} onNow={async () => {
+      const choice = await dialog({ title: 'הודעה למי שלא ענה (וואטסאפ, ואם אין — SMS)', ok: false, cancel: 'ביטול', body: (close) => <NoAnswerBody count={count} test={rv.smsTest} close={close} onNow={async () => {
         const p = rv.waitSaved().then(() => api<SmsRes>(`/api/review/${id}/sms`, { body: { kind, force: false } }));
         smsP = p; p.catch(() => {});
         const [m] = await Promise.all([Promise.race([p.then(() => 'ok' as const, () => 'no' as const), sleep(2800).then(() => 'wait' as const)]), sleep(1300)]);
@@ -297,13 +297,16 @@ export function useSms(rv: ReviewState) {
           body: (close) => (
             <>
               <div className="twrap"><table><tbody>
-                <tr><td>נשלחו</td><td className="num">{r.sent}</td></tr>
+                {kind === 'noanswer' && <tr><td>נשלחו בוואטסאפ</td><td className="num">{r.wa ?? 0}</td></tr>}
+                <tr><td>{kind === 'noanswer' ? 'נשלחו ב-SMS (אין וואטסאפ)' : 'נשלחו'}</td><td className="num">{r.sent}</td></tr>
+                {!!r.waAlready && <tr><td>קיבלו כבר בוואטסאפ לאחרונה — לא נשלח שוב</td><td className="num">{r.waAlready}</td></tr>}
                 <tr><td>ללא מספר נייד</td><td className="num">{r.missing.length}</td></tr>
                 <tr><td>שגיאות</td><td className="num">{r.errors.length}</td></tr>
                 {!!r.answered && <tr><td>ענו ומחכים לאישור שלך — לא נשלח להם</td><td className="num">{r.answered}</td></tr>}
               </tbody></table></div>
               {r.missing.length > 0 && <p className="sub">ללא מספר: {r.missing.join(' · ')}</p>}
               {r.errors.length > 0 && <p className="sub">{r.errors.join(' | ')}</p>}
+              {!!r.waNote && <p className="sub">וואטסאפ הופסק ({r.waNote}) — השאר נשלחו ב-SMS.</p>}
               {kind === 'start' && !opts.combined && <GroupWa reviewId={id} text={r.groupText} close={close} label="שלח גם לקבוצת הוואטסאפ" />}
               {waSent && <p className="okline"><WaWent>ההודעה לקבוצת הוואטסאפ יצאה</WaWent></p>}
             </>

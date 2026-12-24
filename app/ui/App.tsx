@@ -11,7 +11,7 @@ import { useSms, ScheduledChip, toNoAnswer } from './useSms';
 import { typeLabel } from './kit';
 import { LockGate } from './lock';
 import { useSoftOverscroll } from './overscroll';
-import { BridgeWarn, RepliesBar, RepliesSheet, SendDot, SmsGlyph, useReplies } from './replies';
+import { BridgeWarn, RepliesBar, RepliesSheet, SendDot, useReplies } from './replies';
 import { MicGlyph, useVoice, useVoiceData, VoiceCards, VoiceLive, VoicePanel, VoicePops } from './voice';
 import { RequestsBar } from './requests';
 import { AlphaIndex, AttendanceTrack } from './track';
@@ -891,8 +891,8 @@ function NoAnswerButton({ rv, count }: { rv: ReviewState; count: number }) {
   return (<>
     <ScheduledChip rv={rv} />
     <AsyncButton className="btn sendb na-send" busyText="שולח…" disabled={!count} onClick={() => sms('noanswer', count)}
-      aria-label={`שליחת SMS ל-${count} תלמידים שלא ענו`}>
-      <SmsGlyph size={16} /><b>{count}</b><span className="na-tag" aria-hidden="true"><span className="na-warn">⚠</span><small>לא ענה</small></span>
+      aria-label={`שליחה ל-${count} תלמידים שלא ענו (וואטסאפ, ומי שאין לו — SMS)`}>
+      <span className="na-dots" aria-hidden="true"><SendDot k="wa" /><SendDot k="sms" /></span><b>{count}</b><span className="na-tag" aria-hidden="true"><span className="na-warn">⚠</span><small>לא ענה</small></span>
     </AsyncButton>
   </>);
 }

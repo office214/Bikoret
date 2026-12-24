@@ -8,6 +8,7 @@ import { readSheet } from './google';
 import { normId, normText, readCentralStudents, selectForReview } from './students';
 import { adminReport, groupText as groupTextOf, send019, smsSettings, smsText, toInternational972, validMobile, type SmsKind } from './sms';
 import { hamalCalls } from './hamal';
+import { relaySend, waDirect } from './whatsapp';
 import { currentZman, parseHebDate, sameZman, zmanLabel, zmanOf } from './zman';
 
 export type ReviewMeta = {
@@ -351,7 +352,7 @@ export async function sendReviewSms(reviewId: number, kind: SmsKind, force: bool
   const log: { review_id: number; kind: string; student_id: string; phone: string; ok: boolean; error: string | null; sent_by: string }[] = [];
 
   // קיבוץ לפי נוסח ההודעה (עברית/אנגלית) — בקשה אחת לכל קבוצה של עד 100 נמענים
-  const groups = new Map<string, { id: string; name: string; phone: string }[]>();
+  const groups = new Map<string, { id: string; name: string; first: string; en: boolean; phone: string }[]>();
   for (const t of targets) {
     const name = `${t.last_name} ${t.first_name}`.trim();
     const p = toInternational972(t.phone);
@@ -362,7 +363,7 @@ export async function sendReviewSms(reviewId: number, kind: SmsKind, force: bool
     }
     const text = smsText(kind, t.lang, review.type, review.time, true, ago, review.date_heb);
     if (!groups.has(text)) groups.set(text, []);
-    groups.get(text)!.push({ id: t.student_id, name, phone: p });
+    groups.get(text)!.push({ id: t.student_id, name, first: t.first_name, en: /^en/i.test(t.lang || ''), phone: p });
   }
 
   // מצב בדיקה: כל נוסח נשלח פעם אחת למספר הבדיקה בלבד — לא לתלמידים
@@ -386,6 +387,35 @@ export async function sendReviewSms(reviewId: number, kind: SmsKind, force: bool
   }
 
   await adminReport(`↖️ מתחיל ${label} | יעד: ${targets.length}`);
+  // "לא ענו": למי שיש וואטסאפ — הודעה אישית בוואטסאפ ישיר (מהמספר של המזכירות); רק למי שאין לו, או כשהוואטסאפ לא זמין — SMS.
+  // בטיחות החשבון קודם: המכסה היומית והמרווחים נאכפים בצד של המזכירות, מוגבלים בזמן לבקשה, ובכל תקלה עוברים ל-SMS
+  let wa = 0, waAlready = 0, waNote = '';
+  if (kind === 'noanswer' && waDirect()) {
+    const t0 = Date.now();
+    const got = new Set((await sql`select student_id from sms_log where review_id = ${reviewId} and kind = 'noanswer' and channel = 'whatsapp' and ok
+      and created_at > now() - interval '2 hours'`).map((r) => String(r.student_id)));
+    const waLog: typeof log = [];
+    outer: for (const [text, list] of groups) {
+      for (let i = list.length - 1; i >= 0; i--) {
+        const c = list[i];
+        if (got.has(c.id)) { list.splice(i, 1); waAlready++; continue; }   // כבר קיבל בוואטסאפ לאחרונה — לא שולחים שוב (ולא ב-SMS)
+        if (Date.now() - t0 > 25_000) { waNote = 'מגבלת הזמן — השאר ב-SMS'; break outer; }
+        const hi = (n: string) => `${c.en ? 'Hi' : 'שלום'} ${n}, ${text}`;
+        try {
+          try { await relaySend({ phone: c.phone }, hi(c.first || c.name), c.name, 15_000); }
+          catch (e) { if (/אישית|אותו נוסח/.test(e instanceof Error ? e.message : '')) await relaySend({ phone: c.phone }, hi(c.name), c.name, 15_000); else throw e; }
+          wa++; list.splice(i, 1);
+          waLog.push({ review_id: reviewId, kind, student_id: c.id, phone: c.phone, ok: true, error: null, sent_by: user });
+        } catch (e) {
+          const msg = e instanceof Error ? e.message : String(e);
+          if (/אין וואטסאפ/.test(msg)) continue;            // אין לו וואטסאפ — SMS
+          waNote = msg.slice(0, 120);                          // מכסה / לא מחובר / תקלה — מפסיקים וואטסאפ, השאר ב-SMS
+          break outer;
+        }
+      }
+    }
+    for (const r of waLog) await sql`insert into sms_log ${sql({ ...r, channel: 'whatsapp' })}`;
+  }
   let sent = 0;
   for (const [text, list] of groups) {
     for (let i = 0; i < list.length; i += 100) {
@@ -402,10 +432,10 @@ export async function sendReviewSms(reviewId: number, kind: SmsKind, force: bool
     }
   }
   for (let i = 0; i < log.length; i += 500) await sql`insert into sms_log ${sql(log.slice(i, i + 500))}`;
-  await adminReport(`${kind === 'start' ? '🟢' : '🔴'} דוח ${label}:\nנשלחו: ${sent}\nדולגו (חסר טלפון): ${missing.length}\n` +
+  await adminReport(`${kind === 'start' ? '🟢' : '🔴'} דוח ${label}:\nנשלחו ב-SMS: ${sent}\n${wa ? `נשלחו בוואטסאפ: ${wa}\n` : ''}דולגו (חסר טלפון): ${missing.length}\n` +
     (errors.length ? `\nשגיאות:\n- ${errors.join('\n- ')}` : '\nללא שגיאות ✅'));
-  await audit(user, 'sms', { reviewId, kind, sent, missing: missing.length, errors: errors.length });
-  return { target: targets.length, sent, missing, errors, groupText, answered };
+  await audit(user, 'sms', { reviewId, kind, sent, wa, missing: missing.length, errors: errors.length });
+  return { target: targets.length, sent, wa, waAlready, waNote, missing, errors, groupText, answered };
 }
 
 /* ---------- תוצאות ---------- */

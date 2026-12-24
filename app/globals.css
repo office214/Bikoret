@@ -2192,3 +2192,11 @@ body:has(.fabs):has(.bulk) .list-wrap { padding-bottom: calc(96px + env(safe-are
 @keyframes spot-type { to { opacity: 1; } }
 .spot-ok { opacity: 0; animation: spot-type .3s 2.3s forwards; }
 @media (prefers-reduced-motion: reduce) { .spot-ch, .spot-ok { animation-delay: 0s !important; } }
+
+/* כפתור "לא ענה": שני סמלי הערוץ (וואטסאפ + SMS) קטנים וחופפים מעט, כדי שהכפתור לא יתנפח */
+.na-dots { display: inline-flex; flex: none; }
+.na-dots .sdot { width: 14px; height: 14px; box-shadow: 0 0 0 1.5px rgb(20 30 55); }
+.na-dots .sdot svg { width: 8px; height: 8px; }
+.na-dots .sdot + .sdot { margin-inline-start: -3px; }
+header.top .bar .btn.sendb.na-send .na-dots svg { color: #fff; }
+.row2 .btn.sendb.na-send .na-dots svg { color: #fff; }
