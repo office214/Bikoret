@@ -2207,3 +2207,17 @@ header.top .bar .btn.sendb.na-send .na-dots svg { color: #fff; }
 .tsel.spot-pop { animation: spot-pop .7s cubic-bezier(.3, 1.6, .5, 1); }
 @keyframes spot-pop { 0% { transform: scale(1); } 35% { transform: scale(1.1); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 40%, transparent); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .tsel.spot-pop { animation: none; } }
+
+/* חלונית עדכון בוואטסאפ: אייקון + תזמון כאפשרות משנית */
+.upd-ic { position: relative; display: inline-grid; place-items: center; width: 56px; height: 56px; margin: 2px auto 6px; border-radius: 50%; background: #E7F6EC; }
+.upd-ic .sdot { width: 40px; height: 40px; box-shadow: 0 0 0 3px #fff; }
+.upd-ic .sdot svg { width: 22px; height: 22px; }
+.upd-clock { position: absolute; inset-inline-end: -4px; bottom: -4px; width: 24px; height: 24px; padding: 3px; border-radius: 50%; background: #fff; color: var(--accent); box-shadow: 0 0 0 2px #E7F6EC, 0 1px 4px rgb(0 0 0 / .2); }
+.upd-choice, .sched-view .upd-ic { text-align: center; }
+.upd-choice { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.upd-choice p { margin: 0 0 6px; }
+.upd-later { background: none; border: 0; color: var(--muted); font: inherit; font-weight: 700; font-size: .88em; padding: 8px 10px; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.upd-when { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+.upd-when input { min-width: 0; flex: 1 1 130px; }
+.sched-view .upd-ic { display: grid; margin-inline: auto; }
+.upd-when input[type="date"], .upd-when input[type="time"] { height: 52px; padding: 0 10px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: 1.15em; font-weight: 700; text-align: center; direction: ltr; }

@@ -178,6 +178,18 @@ create table if not exists sms_schedule (
   done_at    timestamptz,
   result     text
 );
+-- עדכון בוואטסאפ אחרי סגירת ביקורת בשעה שנבחרה: שורה לכל נמען (מרווחים ביניהם); נשלח פעם אחת — done_at מתעדכן לפני השליחה
+create table if not exists wa_update_schedule (
+  id         serial primary key,
+  review_id  integer not null references reviews(id) on delete cascade,
+  at         timestamptz not null,
+  rcpt       jsonb not null,
+  origin     text not null,
+  by_user    text not null,
+  created_at timestamptz not null default now(),
+  done_at    timestamptz,
+  result     text
+);
 create table if not exists hamal_tries (ip text not null, at timestamptz not null default now(), ok boolean not null);
 
 -- סימון בקול: התמלול (שורה לכל משפט שנשמע) וכרטיסיות "לבדיקה" — משותפים לכל מי שעושה את הביקורת

@@ -5,7 +5,8 @@ import { db, audit } from '@/lib/db';
 import { groupText } from '@/lib/sms';
 import { roshToken, SMS_TEST_KEY } from '@/lib/reviews';
 import { getSetting } from '@/lib/secure';
-import { greeting, normalizePhone, relaySend, waAlertAdmin, waDirect, waGroup, waRecipients } from '@/lib/whatsapp';
+import { normalizePhone, relaySend, waAlertAdmin, waDirect, waGroup, waRecipients } from '@/lib/whatsapp';
+import { sendUpdateTo } from '@/lib/waUpdates';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120; // השליחה ממשיכה ברקע אחרי התשובה (after) — אפליקציית המזכירות מרווחת בין הודעות
@@ -69,24 +70,8 @@ export const POST = handler<Ctx>(async (req, user, { params }) => {
 
   if (r.status !== 'closed') throw new HttpError(409, 'הביקורת עוד לא נסגרה');
   const list = await waRecipients();
-  const pct = r.pct === null ? '' : `נוכחות ${Math.round(r.pct * 1000) / 10}%`;
-  const result = r.passed === null ? '' : r.passed ? 'עובר ✓' : 'נכשל ✗';
-  const token = await roshToken(false, user.email);
   const origin = new URL(req.url).origin;
-  const sendOne = async (x: (typeof list)[number]) => {
-    const phone = normalizePhone(x.phone);
-    if (!phone) throw new Error(`אין מספר טלפון ל${x.name || 'נמען'} (ניהול ← מסך ראש הישיבה)`);
-    const lines = [
-      greeting(x, r.number),
-      '',
-      `${typeLabel(r.type)} · ${r.date_heb} ${r.time}${pct || result ? ' — ' + [pct, result].filter(Boolean).join(' · ') : ''}`,
-      `חסר ${r.chaser} · לא ענה ${r.lo_ana} · נרשם ${r.nirsham} · בישוב ${r.bishuv}`,
-      ...(token ? ['', `${origin}/rosh/${token}`] : []),
-    ];
-    if (testPhone) await relaySend({ phone: testPhone }, testNote(x.name || phone) + lines.join('\n'), `${x.name} – בדיקה`);
-    else await relaySend({ phone }, lines.join('\n'), x.name);
-    await audit(user.email, testPhone ? 'wa-update-test' : 'wa-update-sent', { reviewId: id, number: r.number, to: x.name });
-  };
+  const sendOne = (x: (typeof list)[number]) => sendUpdateTo(id, x, origin, user.email);
 
   // כל הנמענים בבת אחת — ברקע. המסך חוזר מיד; אפליקציית המזכירות שולחת אחד-אחד עם הפסקה ביניהם.
   // אם משהו נכשל — התראה לטלפון של המזכירות.

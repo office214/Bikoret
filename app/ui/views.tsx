@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { api, AsyncButton, errMsg, NO_ANSWER, pctText, Result, STATUSES, TYPES, typeLabel, useUi, Warn } from './kit';
+import { api, AsyncButton, errMsg, useDialogSub, NO_ANSWER, pctText, Result, STATUSES, TYPES, typeLabel, useUi, Warn } from './kit';
 import type { ReviewState } from './App';
 import { GroupWa, useSms, ScheduledChip, toNoAnswer } from './useSms';
 import { SendDot } from './replies';
@@ -317,10 +317,14 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
       if (update && info.wa && info.wa.recipients.length) {
         const wa = info.wa;
         const names = wa.recipients.map((x) => x.name).filter(Boolean).join(' ו');
-        const yes = await dialog({ title: 'לעדכן גם בוואטסאפ?', ok: 'כן, לעדכן', cancel: 'לא', body: wa.direct
-          ? <p>תישלח הודעה אישית ל{names || 'נמענים'}, ישר מהמספר של מזכירות הגבוהה — אחת אחרי השנייה, בהפרש של כמה שניות.</p>
-          : <p>תיפתח הודעה מוכנה ב-WhatsApp אל {names || 'הנמענים'}.</p> });
-        if (yes) await dialog({ title: 'עדכון בוואטסאפ', ok: 'סיום', cancel: false, body: wa.direct ? <WaDirectSend reviewId={r.id} wa={wa} /> : <WaSend wa={wa} /> });
+        const choice = await dialog({ title: 'לעדכן גם בוואטסאפ?', ok: false, cancel: 'לא', body: (close) => <UpdateChoice names={names} direct={!!wa.direct} close={close} /> }) as 'now' | { at: string } | undefined | false;
+        if (choice === 'now') await dialog({ title: 'עדכון בוואטסאפ', ok: 'סיום', cancel: false, body: wa.direct ? <WaDirectSend reviewId={r.id} wa={wa} /> : <WaSend wa={wa} /> });
+        else if (choice && typeof choice === 'object') {
+          try {
+            const sc = await api<{ at: string; names: string[] }>(`/api/review/${r.id}/wa-schedule`, { body: { at: choice.at } });
+            toast(`העדכון בוואטסאפ מתוזמן ל-${new Date(sc.at).toLocaleString('he-IL', { weekday: 'long', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' })} — ${sc.names.join(' ו')}, בהפרש של כמה דקות`);
+          } catch (e) { toast(errMsg(e)); }
+        }
       }
       await rv.reload();
       loadStatus();
@@ -404,7 +408,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
       ) : <div className="card"><p className="sub" style={{ margin: 0 }}>אין ביקורת פתוחה. ביקורת חדשה נפתחת ממסך הבית (לשונית ביקורת).</p></div>)}
       {user.admin && st && section === 'sms' && <SmsSection st={st} reload={reloadAll} />}
       {user.admin && section === 'sms' && <InboundSms />}
-      {user.admin && section === 'sms' && <AlertAdminCard />}
+      {user.admin && section === 'sms' && <><PendingWaUpdates /><AlertAdminCard /></>}
       {user.admin && section === 'sms' && <GeminiKey />}
       {user.admin && section === 'rosh' && <RoshLink />}
       {user.admin && section === 'rosh' && <WaRecipients />}
@@ -600,6 +604,46 @@ function WaSend({ wa }: { wa: { text: string; recipients: { name: string; phone:
 }
 
 /** עדכון ישיר: הודעה אישית לכל נמען, אחד אחרי השני (אפליקציית המזכירות מרווחת ביניהן); מי שנכשל — כפתור ידני */
+/** "לעדכן גם בוואטסאפ?": עכשיו (הכפתור הראשי) או בתזמון ליום ושעה (משני) */
+function UpdateChoice({ names, direct, close }: { names: string; direct: boolean; close: (v: unknown) => void }) {
+  const tomorrow9 = () => { const d = new Date(Date.now() + 86400_000); return { d: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, t: '09:00' }; };
+  const [sched, setSched] = useState(false);
+  const [{ d, t }, setDt] = useState(tomorrow9);
+  const leave = useDialogSub(sched, () => setSched(false));
+  const ok = /^\d{4}-\d{2}-\d{2}$/.test(d) && /^\d{2}:\d{2}$/.test(t);
+  // הזמן שנבחר הוא שעון ישראל — נשלח כשעה מוחלטת
+  const atIso = () => { const [y, mo, da] = d.split('-').map(Number), [h, mi] = t.split(':').map(Number); const guess = Date.UTC(y, mo - 1, da, h, mi); const off = (z: number) => { const p = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', hour12: false, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric' }).formatToParts(new Date(z)).reduce<Record<string, number>>((a, x) => { if (x.type !== 'literal') a[x.type] = Number(x.value); return a; }, {}); return Date.UTC(p.year, p.month - 1, p.day, p.hour % 24, p.minute) - z; }; return new Date(guess - off(guess - off(guess))).toISOString(); };
+  const icon = (
+    <span className="upd-ic" aria-hidden="true">
+      <SendDot k="wa" />
+      <svg className="upd-clock" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg>
+    </span>
+  );
+  if (sched) return (
+    <div className="sched-view">
+      <button type="button" className="sched-back" onClick={leave}>
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
+        חזרה
+      </button>
+      {icon}
+      <p className="sub">יום ושעה לשליחת העדכון ל{names || 'הנמענים'}. כל אחד יקבל את הנוסח שלו, בהפרש של כמה דקות בין אחד לשני.</p>
+      <div className="sched upd-when">
+        <input type="date" value={d} onChange={(e) => setDt((x) => ({ ...x, d: e.target.value }))} aria-label="תאריך" />
+        <input type="time" value={t} onChange={(e) => setDt((x) => ({ ...x, t: e.target.value }))} aria-label="שעה" />
+      </div>
+      <button type="button" className="btn solid send-go sched-ok" disabled={!ok} onClick={() => close({ at: atIso() })}>תזמון</button>
+    </div>
+  );
+  return (
+    <div className="upd-choice">
+      {icon}
+      <p>{direct ? `תישלח הודעה אישית ל${names || 'נמענים'}, ישר מהמספר של מזכירות הגבוהה — אחת אחרי השנייה, בהפרש של כמה שניות.` : `תיפתח הודעה מוכנה ב-WhatsApp אל ${names || 'הנמענים'}.`}</p>
+      <button type="button" className="btn solid send-go" onClick={() => close('now')}>{direct ? 'עדכן עכשיו' : 'כן, לעדכן'}</button>
+      {direct && <button type="button" className="upd-later" onClick={() => setSched(true)}>או לתזמן ליום ושעה…</button>}
+    </div>
+  );
+}
+
 function WaDirectSend({ reviewId, wa }: { reviewId: number; wa: { text: string; recipients: { name: string; phone: string }[]; test?: string | null } }) {
   // בקשה אחת — השרת שולח לכולם ברקע. אפשר לסגור את החלון מיד; אם משהו ייכשל תקפוץ התראה בטלפון
   const [st, setSt] = useState<'busy' | 'ok' | string>('busy');
@@ -676,6 +720,29 @@ function StudentsSection() {
           </div>
         );
       })}
+    </ACard>
+  );
+}
+
+/** עדכונים בוואטסאפ שמחכים לשעתם (מופיע רק כשיש) — עם אפשרות ביטול */
+function PendingWaUpdates() {
+  const { toast, dialog } = useUi();
+  type P = { id: number; review_id: number; number: number; at: string; name: string };
+  const [list, setList] = useState<P[]>([]);
+  const load = useCallback(() => { api<{ pending: P[] }>('/api/admin/wa-schedule').then((r) => setList(r.pending)).catch(() => {}); }, []);
+  useEffect(() => { load(); }, [load]);
+  if (!list.length) return null;
+  const when = (a: string) => new Date(a).toLocaleString('he-IL', { weekday: 'long', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' });
+  const reviews = [...new Set(list.map((x) => x.review_id))];
+  return (
+    <ACard icon="sms" tone="green" title="עדכונים מתוזמנים בוואטסאפ" status={`${list.length} הודעות`} open>
+      {list.map((x) => <p key={x.id} className="sub" style={{ margin: '2px 0' }}>ביקורת #{x.number} · {x.name} · {when(x.at)}</p>)}
+      {reviews.map((id) => (
+        <AsyncButton key={id} className="btn ghost" onClick={async () => {
+          if (!(await dialog({ title: 'ביטול העדכונים המתוזמנים', body: <p>לבטל את כל העדכונים המתוזמנים של הביקורת הזו?</p>, ok: 'בטל' }))) return;
+          try { await api(`/api/review/${id}/wa-schedule`, { method: 'DELETE' }); toast('התזמון בוטל'); load(); } catch (e) { toast(errMsg(e)); }
+        }}>ביטול התזמון (ביקורת #{list.find((x) => x.review_id === id)!.number})</AsyncButton>
+      ))}
     </ACard>
   );
 }
