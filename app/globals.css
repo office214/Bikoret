@@ -2201,3 +2201,9 @@ body:has(.fabs):has(.bulk) .list-wrap { padding-bottom: calc(96px + env(safe-are
 .na-dots .sdot + .sdot { margin-inline-start: -3px; }
 header.top .bar .btn.sendb.na-send .na-dots svg { color: #fff; }
 .row2 .btn.sendb.na-send .na-dots svg { color: #fff; }
+
+/* היעלמות ההדרכה: טבעות שמתפשטות מהכפתורים וקפיצה קלה שלהם */
+.spot-ring { position: fixed; z-index: 92; border: 3px solid var(--accent); border-radius: 18px; pointer-events: none; }
+.tsel.spot-pop { animation: spot-pop .7s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes spot-pop { 0% { transform: scale(1); } 35% { transform: scale(1.1); box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 40%, transparent); } 100% { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .tsel.spot-pop { animation: none; } }

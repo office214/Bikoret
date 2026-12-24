@@ -355,16 +355,20 @@ function SpotNote({ onAck }: { onAck: () => void }) {
   const close = () => {
     if (closing.current) return;
     closing.current = true;
-    const t0 = performance.now(), D = 520;
+    const btns = [...document.querySelectorAll('.rtitle.spot .tsel')];
+    btns.forEach((b) => b.classList.add('spot-pop'));   // הכפתורים "קופצים" קלות כשהלבן נמוג
+    const t0 = performance.now(), D = 700;
     const tick = (now: number) => {
       const k = Math.min(1, (now - t0) / D);
-      setP(1 - Math.pow(1 - k, 3));
-      if (k < 1) requestAnimationFrame(tick); else onAck();
+      setP(k);
+      if (k < 1) requestAnimationFrame(tick); else { btns.forEach((b) => b.classList.remove('spot-pop')); onAck(); }
     };
     requestAnimationFrame(tick);
   };
   const W = typeof window === 'undefined' ? 400 : window.innerWidth, H = typeof window === 'undefined' ? 800 : window.innerHeight;
-  const e = p * 90;
+  const e = 0;
+  const fade = Math.min(1, p / 0.55);   // הלבן נמוג בחצי הראשון; הטבעות והקפיצה ממשיכות
+  const ring = (d: number) => { const k = Math.max(0, Math.min(1, (p - d) / (1 - d))); return { grow: 4 + k * 26, op: k === 0 ? 0 : (1 - k) * 0.85 }; };
   const holes = rects.map((r) => {
     const x = r.x - e, y = r.y - e, w = r.w + 2 * e, h = r.h + 2 * e, c = Math.min(12 + e, w / 2, h / 2);
     return `M${x + c} ${y}h${w - 2 * c}a${c} ${c} 0 0 1 ${c} ${c}v${h - 2 * c}a${c} ${c} 0 0 1 -${c} ${c}h${-(w - 2 * c)}a${c} ${c} 0 0 1 -${c} -${c}v${-(h - 2 * c)}a${c} ${c} 0 0 1 ${c} -${c}Z`;
@@ -386,7 +390,10 @@ function SpotNote({ onAck }: { onAck: () => void }) {
   });
   return createPortal(
     <>
-      <div className="spot-bg" role="dialog" aria-modal="true" aria-label="הסבר קצר" style={{ opacity: 1 - p, ...(rects.length ? { clipPath: `path(evenodd, 'M0 0H${W}V${H}H0Z${holes}')` } : {}) }} />
+      <div className="spot-bg" role="dialog" aria-modal="true" aria-label="הסבר קצר" style={{ opacity: 1 - fade, ...(rects.length ? { clipPath: `path(evenodd, 'M0 0H${W}V${H}H0Z${holes}')` } : {}) }} />
+      {p > 0 && rects.map((r, i) => [0, 0.18].map((d, j) => { const g = ring(d); return (
+        <div key={i + '-' + j} className="spot-ring" style={{ left: r.x + 5 - g.grow, top: r.y + 5 - g.grow, width: r.w - 10 + 2 * g.grow, height: r.h - 10 + 2 * g.grow, opacity: g.op }} />
+      ); }))}
       <div style={{ position: 'relative', zIndex: 91, opacity: Math.max(0, 1 - p * 2.2), pointerEvents: p ? 'none' : undefined }}>
         {arrows.map((o, i) => o && (
           <svg key={i} className="spot-arr" style={{ top: o.y, left: o.x, transform: o.tf || undefined }} viewBox="0 0 54 44" width={AW} height={AH} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
