@@ -160,7 +160,8 @@ type Result = 'applied' | 'kept' | 'unclear' | 'unknown' | 'no_review' | 'multi'
 
 /** הודעה נכנסת אחת: נשמרת, ואם אפשר — מסמנת את התלמיד */
 /** שם כפי שמופיע בהתראה של וואטסאפ ("כהן משה", "משה כהן 🙂") → מילים בלבד */
-const words = (s: string) => String(s || '').replace(/[^\u05D0-\u05EAa-zA-Z0-9\s]/g, ' ')   // מקף וגרש הם מפרידים: "יובל-שי" = "יובל שי".replace(/\s+/g, ' ').trim().split(' ').filter((w) => w.length > 1);
+/** מקף וגרש הם מפרידים: "יובל-שי" = "יובל שי" */
+const words = (s: string) => String(s || '').replace(/[^\u05D0-\u05EAa-zA-Z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter((w) => w.length > 1);
 
 /**
  * הודעה נכנסת אחת (SMS, או וואטסאפ מתוך ההתראות בטלפון): נשמרת, ואם אפשר — מסמנת את התלמיד.
