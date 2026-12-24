@@ -368,7 +368,7 @@ export async function reviewReplies(reviewId: number) {
           ))`.catch(() => {});
   return sql`
     select id, at, phone, text, student_id, student, parsed, result, prev_status, handled, via, note, channel, ai_wait from sms_inbox
-    where review_id = ${reviewId} order by at desc limit 100`;
+    where review_id = ${reviewId} order by at desc limit 2000`;   // לא 100: בביקורת גדולה "סומנו לבד" נספר ממה שנקלט, וחיתוך הסתיר חלק
 }
 
 /** תשובה לא ברורה: המזכירות בוחרת מה לסמן (או מתעלמת) */

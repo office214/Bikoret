@@ -337,6 +337,8 @@ const SPOT_TEXT = 'שימו לב: אפשר ללחוץ על הכפתורים הא
 function SpotNote({ onAck }: { onAck: () => void }) {
   type R = { x: number; y: number; w: number; h: number };
   const [rects, setRects] = useState<R[]>([]);
+  const [p, setP] = useState(0);   // 0 = פתוח; עולה ל-1 בזמן ההיעלמות
+  const closing = useRef(false);
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -349,21 +351,52 @@ function SpotNote({ onAck }: { onAck: () => void }) {
     window.addEventListener('resize', measure);
     return () => { document.body.style.overflow = prev; window.removeEventListener('resize', measure); };
   }, []);
+  // היעלמות: ה"חורים" סביב הכפתורים מתרחבים כגלים והלבן נמוג — המבט נשאר על הכפתורים
+  const close = () => {
+    if (closing.current) return;
+    closing.current = true;
+    const t0 = performance.now(), D = 520;
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - t0) / D);
+      setP(1 - Math.pow(1 - k, 3));
+      if (k < 1) requestAnimationFrame(tick); else onAck();
+    };
+    requestAnimationFrame(tick);
+  };
   const W = typeof window === 'undefined' ? 400 : window.innerWidth, H = typeof window === 'undefined' ? 800 : window.innerHeight;
-  // מסך לבן עם "חורים" בדיוק במקום הכפתורים — הם נשארים צבעוניים ולחיצים
-  const holes = rects.map((r) => `M${r.x + 12} ${r.y}h${r.w - 24}a12 12 0 0 1 12 12v${r.h - 24}a12 12 0 0 1 -12 12h${-(r.w - 24)}a12 12 0 0 1 -12 -12v${-(r.h - 24)}a12 12 0 0 1 12 -12Z`).join('');
+  const e = p * 90;
+  const holes = rects.map((r) => {
+    const x = r.x - e, y = r.y - e, w = r.w + 2 * e, h = r.h + 2 * e, c = Math.min(12 + e, w / 2, h / 2);
+    return `M${x + c} ${y}h${w - 2 * c}a${c} ${c} 0 0 1 ${c} ${c}v${h - 2 * c}a${c} ${c} 0 0 1 -${c} ${c}h${-(w - 2 * c)}a${c} ${c} 0 0 1 -${c} -${c}v${-(h - 2 * c)}a${c} ${c} 0 0 1 ${c} -${c}Z`;
+  }).join('');
   const bottom = rects.length ? Math.max(...rects.map((r) => r.y + r.h)) : 120;
+  // חץ: מניחים אותו במקום פנוי ליד הכפתור (שמאל / ימין / מתחת / מעל) — אף פעם לא על כפתור
+  const AW = 50, AH = 40, GAP = 6;
+  const hits = (bx: number, by: number) => bx < 4 || by < 4 || bx + AW > W - 4 || by + AH > H - 4 ||
+    rects.some((o) => bx < o.x + o.w + 4 && bx + AW > o.x - 4 && by < o.y + o.h + 4 && by + AH > o.y - 4);
+  const arrows = rects.map((r) => {
+    const cy = r.y + r.h / 2 - AH / 2, cx = r.x + r.w / 2 - AW / 2;
+    const opts = [
+      { x: r.x - AW - GAP, y: cy, tf: '' },                      // משמאל, מצביע ימינה
+      { x: r.x + r.w + GAP, y: cy, tf: 'scaleX(-1)' },          // מימין, מצביע שמאלה
+      { x: cx, y: r.y + r.h + GAP, tf: 'rotate(-90deg)' },      // מתחת, מצביע למעלה
+      { x: cx, y: r.y - AH - GAP, tf: 'rotate(90deg)' },        // מעל, מצביע למטה
+    ];
+    return opts.find((o) => !hits(o.x, o.y)) || null;
+  });
   return createPortal(
     <>
-      <div className="spot-bg" role="dialog" aria-modal="true" aria-label="הסבר קצר" style={rects.length ? { clipPath: `path(evenodd, 'M0 0H${W}V${H}H0Z${holes}')` } : undefined} />
-      {rects.map((r, i) => (
-        <svg key={i} className="spot-arr" style={{ top: r.y + r.h / 2 - 22, left: Math.max(4, r.x - 54) }} viewBox="0 0 54 44" width="50" height="40" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M4 34C14 10 30 8 48 20" /><path d="M36 8 49 20 33 28" />
-        </svg>
-      ))}
-      <div className="spot-note" style={{ top: bottom + 40 }}>
-        <p aria-label={SPOT_TEXT}>{[...SPOT_TEXT].map((ch, i) => <span key={i} className="spot-ch" aria-hidden="true" style={{ animationDelay: `${300 + i * (1900 / SPOT_TEXT.length)}ms` }}>{ch}</span>)}</p>
-        <button className="btn solid spot-ok" onClick={onAck} autoFocus>אישור</button>
+      <div className="spot-bg" role="dialog" aria-modal="true" aria-label="הסבר קצר" style={{ opacity: 1 - p, ...(rects.length ? { clipPath: `path(evenodd, 'M0 0H${W}V${H}H0Z${holes}')` } : {}) }} />
+      <div style={{ position: 'relative', zIndex: 91, opacity: Math.max(0, 1 - p * 2.2), pointerEvents: p ? 'none' : undefined }}>
+        {arrows.map((o, i) => o && (
+          <svg key={i} className="spot-arr" style={{ top: o.y, left: o.x, transform: o.tf || undefined }} viewBox="0 0 54 44" width={AW} height={AH} fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 34C14 10 30 8 48 20" /><path d="M36 8 49 20 33 28" />
+          </svg>
+        ))}
+        <div className="spot-note" style={{ top: bottom + 40 }}>
+          <p aria-label={SPOT_TEXT}>{[...SPOT_TEXT].map((ch, i) => <span key={i} className="spot-ch" aria-hidden="true" style={{ animationDelay: `${300 + i * (1900 / SPOT_TEXT.length)}ms` }}>{ch}</span>)}</p>
+          <button className="btn solid spot-ok" onClick={close} autoFocus>אישור</button>
+        </div>
       </div>
     </>,
     document.body,
