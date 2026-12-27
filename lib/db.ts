@@ -151,6 +151,14 @@ alter table sms_inbox add column if not exists ai_wait boolean not null default 
 alter table sms_inbox add column if not exists ai_tries int not null default 0;
 alter table sms_inbox add column if not exists ai_lease timestamptz;
 create index if not exists sms_inbox_ai_wait on sms_inbox (at) where ai_wait;
+-- העוזר האישי (שלט רחוק): SMS שהגיעו לטלפון המזכירות, רק כשהקריאה מופעלת שם. נמחקים אחרי 7 ימים
+create table if not exists assistant_sms (
+  id    serial primary key,
+  at    timestamptz not null default now(),
+  phone text not null,
+  text  text not null
+);
+create index if not exists assistant_sms_at on assistant_sms (at desc);
 -- מד קצב: כל קריאה ל-Gemini, וחסימה זמנית של דגם (כש-Google אומר "לחכות X שניות")
 create table if not exists ai_calls (at timestamptz not null default now(), model text not null);
 create index if not exists ai_calls_at on ai_calls (model, at);

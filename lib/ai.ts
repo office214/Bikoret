@@ -397,6 +397,42 @@ export async function transcribeAudio(audio: string, mime: string, partial = fal
 }
 
 /**
+ * קריאה כללית שמחזירה JSON (העוזר האישי של השלט הרחוק): הוראות + הקלטה או טקסט + מבנה התשובה.
+ * ההוראות עצמן נמצאות באפליקציית השלט הרחוק. null = אין מפתח.
+ */
+export async function geminiJson(prompt: string, schema: object, audio = '', mime = ''): Promise<unknown | null> {
+  const key = await geminiKey();
+  if (!key) return null;
+  const parts: object[] = [{ text: prompt }];
+  if (audio) parts.push({ inline_data: { mime_type: (mime || 'audio/wav').split(';')[0], data: audio } });
+  const body = { contents: [{ role: 'user', parts }], generationConfig: { temperature: 0, responseMimeType: 'application/json', responseSchema: schema } };
+  const end = Date.now() + 38_000;
+  let last = 'ההבנה נכשלה';
+  for (const { model, think } of MODELS) {
+    if ((await freeIn(model).catch(() => 0)) > 0) { last = 'עמוס רגע, אפשר לנסות שוב בעוד דקה'; continue; }
+    let t: Think = think;
+    for (let tries = 0; tries < 2; tries++) {
+      const left = end - Date.now();
+      if (left < 2000) throw new Error(last);
+      try {
+        await noteCall(model).catch(() => {});
+        const r = await gfetch(model, key, t ? { ...body, generationConfig: { ...body.generationConfig, thinkingConfig: t } } : body, Math.min(left, 15_000));
+        if (r.ok) {
+          const j = await r.json();
+          return JSON.parse((j?.candidates?.[0]?.content?.parts || []).map((p: { text?: string }) => p.text || '').join('') || '{}');
+        }
+        const msg = (await r.text()).slice(0, 200);
+        console.warn('[gemini:assistant]', model, r.status, msg);
+        last = `ההבנה נכשלה (${r.status})`;
+        if (r.status === 400 && t && /think/i.test(msg)) { t = 'thinkingLevel' in t && t.thinkingLevel === 'minimal' ? { thinkingLevel: 'low' } : null; continue; }
+        break;
+      } catch (e) { last = 'ההבנה נכשלה'; console.warn('[gemini:assistant]', model, e instanceof Error ? e.message : e); break; }
+    }
+  }
+  throw new Error(last);
+}
+
+/**
  * סימון נוכחים בקול: קטע הקלטה + רשימת שמות התלמידים בביקורת (ממוספרת, בלי ת"ז ובלי טלפון).
  * Gemini יודע מראש שכל שם שנאמר הוא של תלמיד מהרשימה, ומחזיר את המספרים שלהם.
  * null = אין מפתח / כל הדגמים עמוסים (המסך עובר לזיהוי של הדפדפן).

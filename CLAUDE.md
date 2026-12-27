@@ -13,6 +13,9 @@
   `syncExits` (lib/exitsSync.ts) שואל `${MAZKIRUT_URL}/api/exits/out` (כותרת x-exits-key = EXITS_API_KEY) ומסמן "נרשם" (updated_by 'דף יציאות')
   רק מי שעדיין בסטטוס ההתחלתי ולא סומן ידנית; יציאה שבוטלה מחזירה לסטטוס ההתחלתי. בשני סוגי הביקורת. בלי משתני הסביבה — לא עושה כלום.
 
+- **העוזר האישי (שלט רחוק)** — lib/assistant.ts, app/api/assistant. כשהקריאה מופעלת בעוזר, הטלפון מעביר SMS גם בלי ביקורת פתוחה;
+  נשמרים רק SMS ממספרים ניידים (בלי קודי אימות) ל-7 ימים. לא נוגע במערכת התשובות של הביקורת.
+
 ## Requests log — requests-log.json (keep it with every change)
 The admin screen shows requests-log.json (repo root) as "יומן בקשות": the user reads it to see what he asked for and where each request stands. It is documentation only.
 - Every change request from the user (in chat, or through the floating Claude button) gets an entry, committed together with the change. A message with several requests → one entry for each.

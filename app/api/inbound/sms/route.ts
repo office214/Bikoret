@@ -1,6 +1,7 @@
 import { timingSafeEqual } from 'crypto';
 import { NextResponse } from 'next/server';
 import { handleInbound, inboundKey, noteBridge, openWindow } from '@/lib/inbound';
+import { keepSms, listening } from '@/lib/assistant';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 15; // בלי Gemini בזמן אמת — עונה לטלפון מיד
@@ -38,6 +39,8 @@ export async function POST(req: Request) {
   // קריאה רטרואקטיבית: השעה המקורית של ההודעה (מילישניות), כדי שהסדר "החדשה גוברת" יישמר
   const at = Number(pick(o, ['at'])) || undefined;
   if (!from && !name) return NextResponse.json({ ok: false, error: 'חסר שולח' }, { status: 400 });
+  // העוזר האישי: רק SMS, ורק כשהקריאה מופעלת בשלט הרחוק
+  if (channel === 'sms') await keepSms(from, text, at).catch((e) => console.error('[assistant-sms]', e instanceof Error ? e.message : e));
   try {
     const r = await handleInbound(from, text, { channel, name, at });
     console.info('[inbound]', channel, at ? 'retro' : 'live', r.result, r.status ?? '');   // בלי תוכן ובלי מספר
@@ -54,8 +57,8 @@ export async function POST(req: Request) {
  */
 export async function GET(req: Request) {
   if (!(await authorized(req))) { console.warn('[inbound-status] bad key'); return NextResponse.json({ ok: false }, { status: 403 }); }
-  const w = await openWindow();
+  const [w, assistant] = await Promise.all([openWindow(), listening().catch(() => false)]);
   await noteBridge();
-  console.info('[inbound-status]', w ? `open review ${w.id}` : 'closed');
-  return NextResponse.json({ ok: true, open: !!w, until: w?.until ?? null });
+  console.info('[inbound-status]', w ? `open review ${w.id}` : assistant ? 'open assistant' : 'closed');
+  return NextResponse.json({ ok: true, open: !!w || assistant, until: w?.until ?? null });
 }
