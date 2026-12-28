@@ -2273,9 +2273,9 @@ header.top .meta:has(.test-sw) { gap: 8px; }
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent), linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent); -webkit-mask-composite: source-in;
   mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent), linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent); mask-composite: intersect; pointer-events: none; }
 .dock.open .dock-fog { opacity: 1; }
-.dock-items { position: relative; inset: auto; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 4px 10px 4px 12px; }
+.dock-items { position: relative; inset: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; padding: 4px 10px 4px 12px; }
 /* ידית: קטנה, צמודה לקצה, שקופה — רק המסגרת */
-.dock-handle { position: absolute; left: 100%; top: 50%; translate: 0 -50%; width: 9px; height: 46px; padding: 0; border: 1.5px solid rgb(22 41 74 / .5); border-left: 0; border-radius: 0 8px 8px 0; background: transparent; display: grid; place-items: center; cursor: pointer; touch-action: none; transition: border-color .2s; }
+.dock-handle { position: absolute; left: 100%; top: 50%; translate: 0 -50%; width: 9px; height: 80px; padding: 0; border: 1.5px solid rgb(22 41 74 / .5); border-left: 0; border-radius: 0 8px 8px 0; background: transparent; display: grid; place-items: center; cursor: pointer; touch-action: none; transition: border-color .2s; }
 .dock-handle::before { content: ''; position: absolute; inset: -18px -18px -18px 0; }   /* אזור לחיצה גדול מהידית הנראית */
 .dock-grip { width: 2px; height: 16px; border-radius: 2px; background: rgb(22 41 74 / .45); margin-inline-end: 1px; }
 .dock-dot { position: absolute; right: 1px; width: 6px; height: 6px; border-radius: 50%; }
@@ -2294,3 +2294,9 @@ body:has(.vpanel) .alpha { --alpha-bottom: 300px; }
 body:has(.fabs) .list-wrap { padding-bottom: 72px; }
 body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wrap, body:has(.fabs):has(.bulk):has(.end-review) .list-wrap { padding-bottom: 12px; }
 @media (prefers-reduced-motion: reduce) { .dock-panel, .dock-handle, .dock-fog { transition: none; } .dock-handle.rec { animation: none; } }
+
+/* ערפל: עמודה צרה סביב הכפתורים העגולים; רק סביב גלולת הבדיקה הוא רחב */
+.dock-fog { top: auto; bottom: -16px; height: 70px; }
+.dock-fog.col { top: -16px; bottom: 50px; height: auto; right: auto; width: 100px;
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent), linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent), linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 22px), transparent); }

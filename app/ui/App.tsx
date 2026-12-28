@@ -919,16 +919,13 @@ function FabDock({ children, badges, force }: { children: ReactNode; badges: { c
     <div className={'dock' + (shown ? ' open' : '')}>
       {open && !force && <div className="dock-backdrop" onClick={() => setOpen(false)} />}
       <div className="dock-panel" ref={panel}>
-        <div className="dock-fog" aria-hidden="true" />
+        <div className="dock-fog col" aria-hidden="true" /><div className="dock-fog" aria-hidden="true" />
         <div className="fabs dock-items" aria-hidden={!shown} inert={!shown}
           onClick={(e) => { if (!(e.target as HTMLElement).closest('[data-keep]')) setOpen(false); }}>
           {children}
         </div>
         <button type="button" className={'dock-handle' + (badges.rec ? ' rec' : '')} aria-label={shown ? 'סגירת תפריט הכפתורים' : 'פתיחת תפריט הכפתורים'} aria-expanded={shown}
           onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setX(null); }}>
-          <span className="dock-grip" aria-hidden="true" />
-          {!shown && !!badges.check && <span className="dock-dot chk" aria-hidden="true" />}
-          {!shown && badges.test && <span className="dock-dot tst" aria-hidden="true" />}
         </button>
       </div>
     </div>
