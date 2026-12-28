@@ -357,7 +357,7 @@ function Shell({ user }: { user: User }) {
             {/* נפתח בלשונית נפרדת — הביקורת נשארת פתוחה כאן ולא יוצאים ממנה בטעות */}
             {isReal(r) && <a className="btn hamal-go" href="/hamal" target="_blank" rel="noopener" aria-label='פתיחת החמ"ל בלשונית חדשה'>חמ״ל<span aria-hidden="true">↗</span></a>}
           </>}
-          {tab === 'review' && user.admin && !r && <TestModeButton on={rv.smsTest} reload={rv.reload} />}
+          {tab === 'review' && user.admin && !r && <TestModeButton on={rv.smsTest} reload={rv.reload} slim />}
           <SyncMark text={rv.sync.text} err={rv.sync.err} />
         </div>
         {tab === 'review' && r && (
@@ -889,12 +889,16 @@ function SyncMark({ text, err }: { text: string; err?: boolean }) {
 }
 
 /** מצב בדיקה בלחיצה (למנהל): מוציא את כל ההודעות רק למספר הבדיקה. בלי להיכנס לניהול */
-function TestModeButton({ on, reload, small }: { on: boolean; reload: () => void; small?: boolean }) {
+function TestModeButton({ on: real, reload, small, slim }: { on: boolean; reload: () => void; small?: boolean; slim?: boolean }) {
   const { toast, dialog } = useUi();
   const KEY = 'bk_test_phone';
+  // המתג זז מיד בלחיצה (נוחות); בפועל המצב משתנה רק באישור — ביטול או שגיאה מחזירים אותו
+  const [opt, setOpt] = useState<boolean | null>(null);
+  const on = opt ?? real;
   const toggle = async () => {
+    setOpt(!real);
     try {
-      if (on) {
+      if (real) {
         if (!(await dialog({ title: 'לכבות מצב בדיקה?', body: <p>מרגע זה הודעות יישלחו לתלמידים באמת.</p>, ok: 'כבה בדיקה' }))) return;
         await api('/api/admin/sms-settings', { body: { testOff: true } });
         toast('מצב בדיקה כבוי — הודעות יישלחו לתלמידים');
@@ -912,14 +916,16 @@ function TestModeButton({ on, reload, small }: { on: boolean; reload: () => void
         try { localStorage.setItem(KEY, box.v.trim()); } catch {}
         toast('מצב בדיקה פעיל — הודעות יישלחו רק למספר הבדיקה');
       }
-      reload();
+      await reload();
     } catch (e) { toast(errMsg(e)); }
+    finally { setOpt(null); }
   };
   return (
-    <button type="button" role="switch" className={'test-sw' + (on ? ' on' : '') + (small ? ' sm' : '')} aria-checked={on} aria-label="מצב בדיקה" title={on ? 'מצב בדיקה פעיל — לחיצה לכיבוי' : 'מצב בדיקה כבוי — לחיצה להפעלה'} onClick={toggle}>
-      <span className="test-knob">
-        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3" /></svg>
+    <button type="button" role="switch" className={'test-sw' + (on ? ' on' : '') + (small ? ' sm' : '') + (slim ? ' slim' : '')} aria-checked={on} aria-label="מצב בדיקה" title={on ? 'מצב בדיקה פעיל — לחיצה לכיבוי' : 'מצב בדיקה כבוי — לחיצה להפעלה'} onClick={toggle}>
+      <span className="test-track" aria-hidden="true">
+        <span className="test-knob" />
       </span>
+      <span className="test-lbl">מצב בדיקה</span>
     </button>
   );
 }

@@ -2222,19 +2222,26 @@ header.top .bar .btn.sendb.na-send .na-dots svg { color: #fff; }
 .sched-view .upd-ic { display: grid; margin-inline: auto; }
 .upd-when input[type="date"], .upd-when input[type="time"] { height: 52px; padding: 0 10px; border-radius: var(--r); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: 1.15em; font-weight: 700; text-align: center; direction: ltr; }
 
-/* מתג מצב בדיקה בכותרת: כבוי = אפור דהוי והכפתור מימין; דולק = ירוק והכפתור משמאל */
-.test-sw { position: relative; flex: none; width: 46px; height: 26px; padding: 0; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .12); opacity: .6; cursor: pointer; transition: background .2s, opacity .2s, border-color .2s; }
-.test-sw.on { background: #2FA55A; border-color: #2FA55A; opacity: 1; }
-.test-knob { position: absolute; top: 2px; left: 22px; width: 20px; height: 20px; border-radius: 50%; background: #fff; color: #7b8699; display: grid; place-items: center; box-shadow: 0 1px 3px rgb(0 0 0 / .35); transition: left .2s, color .2s; }
+/* מצב בדיקה בכותרת: גלולה ארוכה — מתג משמאל וכיתוב מימין. כבוי = דהוי והכפתור מימין; דולק = ירוק והכפתור משמאל */
+.test-sw { flex: none; display: inline-flex; flex-direction: row; direction: ltr; align-items: center; gap: 8px; height: 32px; padding: 0 12px 0 5px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .25); background: rgba(255, 255, 255, .08); color: rgba(255, 255, 255, .6); font: inherit; font-size: .82rem; font-weight: 700; cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
+.test-sw.on { background: rgba(47, 165, 90, .22); border-color: #2FA55A; color: #fff; }
+.test-track { position: relative; flex: none; width: 36px; height: 22px; border-radius: 999px; background: rgba(255, 255, 255, .22); transition: background .2s; }
+.test-sw.on .test-track { background: #2FA55A; }
+.test-knob { position: absolute; top: 2px; left: 16px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgb(0 0 0 / .35); transition: left .2s, color .2s; }
 .test-sw.on .test-knob { left: 2px; color: #2FA55A; }
-@media (prefers-reduced-motion: reduce) { .test-sw, .test-knob { transition: none; } }
-
-/* "סיום הביקורת" בתחתית הרשימה */
-.end-review { margin: 22px 16px 130px; display: grid; }
-.end-review-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; border-radius: 16px; font-size: 1.1em; font-weight: 800; }
-
-/* בתוך שורת התאריך (ביקורת פתוחה): קטן יותר, כדי שהכותרת לא תיחתך */
-.test-sw.sm { width: 36px; height: 20px; margin-inline-start: 10px; vertical-align: middle; }
-.test-sw.sm .test-knob { top: 2px; left: 17px; width: 14px; height: 14px; }
+.test-knob svg { width: 11px; height: 11px; }
+.test-lbl { direction: rtl; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .test-sw, .test-track, .test-knob { transition: none; } }
+/* בתוך שורת התאריך (ביקורת פתוחה): קטן יותר */
+.test-sw.sm { height: 22px; gap: 6px; padding: 0 9px 0 3px; margin-inline-start: 10px; vertical-align: middle; font-size: .72rem; }
+.test-sw.sm .test-track { width: 28px; height: 16px; }
+.test-sw.sm .test-knob { top: 2px; left: 12px; width: 12px; height: 12px; }
 .test-sw.sm.on .test-knob { left: 2px; }
-.test-sw.sm svg { width: 9px; height: 9px; }
+.test-sw.sm .test-knob svg { width: 8px; height: 8px; }
+
+/* במסך הראשוני: גלולה דקה יותר ביחס לאורכה */
+.test-sw.slim { height: 24px; gap: 7px; padding: 0 11px 0 3px; font-size: .78rem; }
+.test-sw.slim .test-track { width: 32px; height: 18px; }
+.test-sw.slim .test-knob { top: 2px; left: 15px; width: 14px; height: 14px; }
+.test-sw.slim.on .test-knob { left: 2px; }
+.test-sw.slim .test-knob svg { width: 9px; height: 9px; }
