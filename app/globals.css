@@ -2225,3 +2225,7 @@ header.top .bar .btn.sendb.na-send .na-dots svg { color: #fff; }
 /* מצב בדיקה בשורת המשנה של הכותרת: כבוי = שבב עדין, פעיל = ענבר */
 .test-tg { display: inline-flex; align-items: center; gap: 4px; margin-inline-start: 10px; padding: 1px 8px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .3); background: transparent; color: rgba(255, 255, 255, .75); font: inherit; font-size: .85em; font-weight: 700; cursor: pointer; vertical-align: baseline; }
 .test-tg.on { background: #FFE9B8; border-color: #E1930A; color: #7a4b00; }
+
+/* "סיום הביקורת" בתחתית הרשימה */
+.end-review { margin: 22px 16px 130px; display: grid; }
+.end-review-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 56px; border-radius: 16px; font-size: 1.1em; font-weight: 800; }

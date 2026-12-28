@@ -206,6 +206,71 @@ type AdminStatus = {
   sms: { token: string; username: string; source: string; adminPhone: string; ready: boolean; fromEnv: Record<string, boolean>; testPhone: string };
 };
 
+/** זרימת סגירת הביקורת (סיכום ← אישור ← שמירה ← התראה ← עדכון בוואטסאפ). משותפת לניהול ולכפתור בתחתית הרשימה */
+export async function closeReview({ rv, meta, counts, dialog, toast, onDone }: {
+  rv: ReviewState; meta: { date_heb: string; time: string; type: string }; counts: Record<string, number>;
+  dialog: ReturnType<typeof useUi>['dialog']; toast: ReturnType<typeof useUi>['toast']; onDone: () => void;
+}) {
+  const r = rv.review;
+  if (!r) return;
+  const pct = counts.all ? Math.round(((counts['נוכח'] + counts['בישוב']) / counts.all) * 1000) / 10 : 0;
+  const ok = await dialog({
+    title: 'סגירת ביקורת', ok: 'סגור ושמור',
+    body: (
+      <>
+        <p>{[meta.date_heb, meta.time, meta.type].join(' · ')}</p>
+        <div className="twrap"><table><tbody>
+          {STATUSES.map((s) => <tr key={s}><td><Warn show={s === NO_ANSWER} />{s}</td><td className="num">{counts[s]}</td></tr>)}
+          {counts['מילואים'] > 0 && <tr><td className="sub">מתוכם במילואים (נחשבים נוכחים)</td><td className="num">{counts['מילואים']}</td></tr>}
+          {counts['אשפוז'] > 0 && <tr><td className="sub">מתוכם באשפוז (נחשבים נוכחים)</td><td className="num">{counts['אשפוז']}</td></tr>}
+          {counts['חתונה'] > 0 && <tr><td className="sub">מתוכם בחתונה / שבע ברכות (נחשבים נוכחים)</td><td className="num">{counts['חתונה']}</td></tr>}
+          <tr><th>אחוז נוכחות</th><th className="num">{pct}%</th></tr>
+        </tbody></table></div>
+        {counts[NO_ANSWER] > 0 && <p className="warn-ic">⚠ {counts[NO_ANSWER]} תלמידים עדיין &quot;לא ענה&quot;.</p>}
+      </>
+    ),
+  });
+  if (!ok) return;
+  try {
+    await rv.waitSaved();
+    const res = await api<{ number: number; pct: string; passed: boolean; test?: boolean }>(`/api/review/${r.id}/close`, { body: meta });
+    toast(`ביקורת #${res.number} נשמרה — ${pctText(Number(res.pct))} · ${res.passed ? 'עובר' : 'נכשל'}${res.test ? ' · סומנה כבדיקה' : ''}`);
+    // התראה לראש הישיבה — רק באישור (ביקורות ניסיון לא שולחים)
+    type Wa = { text: string; recipients: { name: string; phone: string }[]; direct?: boolean; test?: string | null };
+    const info = await api<{ devices: number; wa: Wa | null }>(`/api/review/${r.id}/notify`).catch(() => ({ devices: 0, wa: null }));
+    let update = true; // כשאין מחשב רשום — שואלים ישר על וואטסאפ (שם אפשר לענות "לא")
+    // מצב בדיקה: לא שולחים התראה למחשב של ראש הישיבה (וגם לא שואלים)
+    if (info.wa?.test) toast('מצב בדיקה — לא נשלחה התראה למחשב של ראש הישיבה');
+    else if (info.devices > 0) {
+      update = !!(await dialog({
+        title: 'לשלוח התראה לראש הישיבה?', ok: 'שלח התראה', cancel: 'לא, זו ביקורת ניסיון',
+        body: <p>תקפוץ אצלו התראה במחשב: <b>ביקורת #{res.number} נסגרה — {pctText(Number(res.pct))} · {res.passed ? 'עובר' : 'נכשל'}</b>. היא נשארת על המסך עד שהוא סוגר אותה.</p>,
+      }));
+      if (update) {
+        try {
+          const n = await api<{ sent: number; failed: number }>(`/api/review/${r.id}/notify`, { body: {} });
+          toast(n.sent ? 'ההתראה נשלחה לראש הישיבה' : 'ההתראה לא נשלחה — ייתכן שההרשמה במחשב שלו פגה');
+        } catch (e) { toast(errMsg(e)); }
+      }
+    }
+    // ואחר כך — עדכון בוואטסאפ: לכל נמען כפתור שפותח את הצ'אט שלו עם ההודעה מוכנה
+    if (update && info.wa && info.wa.recipients.length) {
+      const wa = info.wa;
+      const names = wa.recipients.map((x) => x.name).filter(Boolean).join(' ו');
+      const choice = await dialog({ title: 'לעדכן גם בוואטסאפ?', ok: false, cancel: 'לא', body: (close) => <UpdateChoice names={names} direct={!!wa.direct} close={close} /> }) as 'now' | { at: string } | undefined | false;
+      if (choice === 'now') await dialog({ title: 'עדכון בוואטסאפ', ok: 'סיום', cancel: false, body: wa.direct ? <WaDirectSend reviewId={r.id} wa={wa} /> : <WaSend wa={wa} /> });
+      else if (choice && typeof choice === 'object') {
+        try {
+          const sc = await api<{ at: string; names: string[] }>(`/api/review/${r.id}/wa-schedule`, { body: { at: choice.at } });
+          toast(`העדכון בוואטסאפ מתוזמן ל-${new Date(sc.at).toLocaleString('he-IL', { weekday: 'long', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' })} — ${sc.names.join(' ו')}, בהפרש של כמה דקות`);
+        } catch (e) { toast(errMsg(e)); }
+      }
+    }
+    await rv.reload();
+    onDone();
+  } catch (e) { toast(errMsg(e)); }
+}
+
 export function AdminView({ user, rv, counts, goReview }: { user: { admin: boolean }; rv: ReviewState; counts: Record<string, number>; goReview: () => void }) {
   const { toast, dialog } = useUi();
   const sms = useSms(rv);
@@ -273,63 +338,7 @@ export function AdminView({ user, rv, counts, goReview }: { user: { admin: boole
     if (meta.time !== r.time || meta.type !== r.type || meta.date_heb !== r.date_heb) {
       if (!(await persistMeta(true))) return;
     }
-    const pct = counts.all ? Math.round(((counts['נוכח'] + counts['בישוב']) / counts.all) * 1000) / 10 : 0;
-    const ok = await dialog({
-      title: 'סגירת ביקורת', ok: 'סגור ושמור',
-      body: (
-        <>
-          <p>{[meta.date_heb, meta.time, meta.type].join(' · ')}</p>
-          <div className="twrap"><table><tbody>
-            {STATUSES.map((s) => <tr key={s}><td><Warn show={s === NO_ANSWER} />{s}</td><td className="num">{counts[s]}</td></tr>)}
-            {counts['מילואים'] > 0 && <tr><td className="sub">מתוכם במילואים (נחשבים נוכחים)</td><td className="num">{counts['מילואים']}</td></tr>}
-            {counts['אשפוז'] > 0 && <tr><td className="sub">מתוכם באשפוז (נחשבים נוכחים)</td><td className="num">{counts['אשפוז']}</td></tr>}
-            {counts['חתונה'] > 0 && <tr><td className="sub">מתוכם בחתונה / שבע ברכות (נחשבים נוכחים)</td><td className="num">{counts['חתונה']}</td></tr>}
-            <tr><th>אחוז נוכחות</th><th className="num">{pct}%</th></tr>
-          </tbody></table></div>
-          {counts[NO_ANSWER] > 0 && <p className="warn-ic">⚠ {counts[NO_ANSWER]} תלמידים עדיין &quot;לא ענה&quot;.</p>}
-        </>
-      ),
-    });
-    if (!ok) return;
-    try {
-      await rv.waitSaved();
-      const res = await api<{ number: number; pct: string; passed: boolean; test?: boolean }>(`/api/review/${r.id}/close`, { body: meta });
-      toast(`ביקורת #${res.number} נשמרה — ${pctText(Number(res.pct))} · ${res.passed ? 'עובר' : 'נכשל'}${res.test ? ' · סומנה כבדיקה' : ''}`);
-      // התראה לראש הישיבה — רק באישור (ביקורות ניסיון לא שולחים)
-      type Wa = { text: string; recipients: { name: string; phone: string }[]; direct?: boolean; test?: string | null };
-      const info = await api<{ devices: number; wa: Wa | null }>(`/api/review/${r.id}/notify`).catch(() => ({ devices: 0, wa: null }));
-      let update = true; // כשאין מחשב רשום — שואלים ישר על וואטסאפ (שם אפשר לענות "לא")
-      // מצב בדיקה: לא שולחים התראה למחשב של ראש הישיבה (וגם לא שואלים)
-      if (info.wa?.test) toast('מצב בדיקה — לא נשלחה התראה למחשב של ראש הישיבה');
-      else if (info.devices > 0) {
-        update = !!(await dialog({
-          title: 'לשלוח התראה לראש הישיבה?', ok: 'שלח התראה', cancel: 'לא, זו ביקורת ניסיון',
-          body: <p>תקפוץ אצלו התראה במחשב: <b>ביקורת #{res.number} נסגרה — {pctText(Number(res.pct))} · {res.passed ? 'עובר' : 'נכשל'}</b>. היא נשארת על המסך עד שהוא סוגר אותה.</p>,
-        }));
-        if (update) {
-          try {
-            const n = await api<{ sent: number; failed: number }>(`/api/review/${r.id}/notify`, { body: {} });
-            toast(n.sent ? 'ההתראה נשלחה לראש הישיבה' : 'ההתראה לא נשלחה — ייתכן שההרשמה במחשב שלו פגה');
-          } catch (e) { toast(errMsg(e)); }
-        }
-      }
-      // ואחר כך — עדכון בוואטסאפ: לכל נמען כפתור שפותח את הצ'אט שלו עם ההודעה מוכנה
-      if (update && info.wa && info.wa.recipients.length) {
-        const wa = info.wa;
-        const names = wa.recipients.map((x) => x.name).filter(Boolean).join(' ו');
-        const choice = await dialog({ title: 'לעדכן גם בוואטסאפ?', ok: false, cancel: 'לא', body: (close) => <UpdateChoice names={names} direct={!!wa.direct} close={close} /> }) as 'now' | { at: string } | undefined | false;
-        if (choice === 'now') await dialog({ title: 'עדכון בוואטסאפ', ok: 'סיום', cancel: false, body: wa.direct ? <WaDirectSend reviewId={r.id} wa={wa} /> : <WaSend wa={wa} /> });
-        else if (choice && typeof choice === 'object') {
-          try {
-            const sc = await api<{ at: string; names: string[] }>(`/api/review/${r.id}/wa-schedule`, { body: { at: choice.at } });
-            toast(`העדכון בוואטסאפ מתוזמן ל-${new Date(sc.at).toLocaleString('he-IL', { weekday: 'long', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' })} — ${sc.names.join(' ו')}, בהפרש של כמה דקות`);
-          } catch (e) { toast(errMsg(e)); }
-        }
-      }
-      await rv.reload();
-      loadStatus();
-      goReview();
-    } catch (e) { toast(errMsg(e)); }
+    await closeReview({ rv, meta, counts, dialog, toast, onDone: () => { loadStatus(); goReview(); } });
   };
 
   const discard = async () => {
@@ -1038,5 +1047,23 @@ function PasswordInput({ value, onChange }: { value: string; onChange: (v: strin
         </svg>
       </button>
     </span>
+  );
+}
+
+
+/** כפתור "סיום הביקורת" בתחתית רשימת התלמידים */
+export function CloseReviewButton({ rv, counts }: { rv: ReviewState; counts: Record<string, number> }) {
+  const { toast, dialog } = useUi();
+  const r = rv.review;
+  if (!r) return null;
+  return (
+    <div className="end-review no-print">
+      <AsyncButton className="btn solid end-review-btn" busyText="סוגר…" onClick={() => closeReview({
+        rv, counts, dialog, toast, meta: { date_heb: r.date_heb || '', time: r.time || '', type: r.type || 'פנימית' }, onDone: () => { rv.reload(); },
+      })}>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" /></svg>
+        סיום הביקורת
+      </AsyncButton>
+    </div>
   );
 }

@@ -5,7 +5,7 @@ import { UpdateBar, useUpdate } from './update';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { api, AsyncButton, columnOf, errMsg, Icon, ISHPUZ, MILUIM, NO_ANSWER, PRESENT_SUBS, WEDDING, STATUSES, UiProvider, useUi, Warn, type Status } from './kit';
-import { AdminView } from './views';
+import { AdminView, CloseReviewButton } from './views';
 import { Results } from './results';
 import { useSms, ScheduledChip, toNoAnswer } from './useSms';
 import { typeLabel } from './kit';
@@ -407,6 +407,7 @@ function Shell({ user }: { user: User }) {
         {tab === 'review' && rv.loaded && !rv.review && <Home rv={rv} />}
         {tab === 'review' && <ReviewList rv={rv} filter={shown} query={query} smsWait={rp.waitIds} onSms={openReplies} />}
         {tab === 'review' && rv.review && !isReal(rv.review) && <BridgeWarn rp={rp} />}
+        {tab === 'review' && rv.review && !query && <CloseReviewButton rv={rv} counts={counts} />}
         {/* כפתורים צפים: "לבדיקה" (תשובות SMS / וואטסאפ ושמות מהמיקרופון) ומעליו — לא מתחת — המיקרופון */}
         {tab === 'review' && rv.review && (
           <Float>
