@@ -917,7 +917,7 @@ nav.tabs { border-top: 0; box-shadow: 0 -8px 24px -18px rgba(30, 58, 95, .4); }
 .hcall { font-size: .8em; font-weight: 600; color: #2B5E9E; }
 .hrow.s-coming .hcall { color: #1E7A40; }
 .hrow.s-noanswer .hcall { color: #9A5B00; }
-.hphone { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; background: #1DA851; color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 8px rgb(29 168 81 / .35); }
+.hphone { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 0; background: var(--navy, #16294A); color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 2px 8px rgb(22 41 74 / .35); }
 .hphone:active { transform: scale(.94); }
 .hupd { flex: none; border: 1px solid var(--line); background: none; color: var(--muted); font: inherit; font-size: .8em; font-weight: 600; padding: 6px 10px; border-radius: 999px; cursor: pointer; }
 .hnophone { font-size: .78em; color: var(--muted); }
@@ -989,7 +989,7 @@ body:has(.hamal) .alpha { --alpha-bottom: 12px; }
 .hrow:active { transform: scale(.99); }
 .hname { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .hamal-help { display: block; margin: 6px auto 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: .9em; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.hcall-big { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border: 0; border-radius: 16px; background: #1DA851; color: #fff; font: inherit; font-size: 1.15em; font-weight: 800; cursor: pointer; box-shadow: 0 4px 14px rgb(29 168 81 / .35); }
+.hcall-big { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border: 0; border-radius: 16px; background: var(--navy, #16294A); color: #fff; font: inherit; font-size: 1.15em; font-weight: 800; cursor: pointer; box-shadow: 0 4px 14px rgb(29 168 81 / .35); }
 .hcall-big bdi { font-weight: 600; opacity: .9; font-size: .85em; }
 .hcall-big:active { transform: scale(.98); }
 .hstates-t { margin: 6px 0 -2px; color: var(--muted); font-size: .9em; font-weight: 600; }
@@ -1044,7 +1044,7 @@ section.gone > .letter { animation: letter-out .28s ease-in forwards; overflow: 
 
 /* כפתור "התקשר" בחלונית — ניטרלי, רק עיגול הטלפון ירוק (שלא יתבלבל עם כפתורי הסטטוס) */
 .hcall-big { background: var(--bg); color: var(--text); border: 1.5px solid var(--line); box-shadow: none; min-height: 60px; }
-.hcall-big svg { box-sizing: content-box; width: 22px; height: 22px; padding: 9px; border-radius: 50%; background: #1DA851; color: #fff; box-shadow: 0 2px 8px rgb(29 168 81 / .35); }
+.hcall-big svg { box-sizing: content-box; width: 22px; height: 22px; padding: 9px; border-radius: 50%; background: var(--navy, #16294A); color: #fff; box-shadow: 0 2px 8px rgb(22 41 74 / .35); }
 .hcall-big bdi { color: var(--muted); opacity: 1; }
 .hcall-big svg { width: 24px; height: 24px; padding: 10px; fill: currentColor; stroke-width: 1.5; overflow: visible; }
 /* שורה שמחליקה החוצה לא חורגת מרוחב המסך (אחרת הדף מתרחב לרגע, הטלפון "מקטין" והתפריט התחתון יורד) */
