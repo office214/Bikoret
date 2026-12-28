@@ -2400,3 +2400,13 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 .hamal-stick:not(.hamal-top) .att.pass .att-goal { background: var(--ok); }
 .hamal-stick:not(.hamal-top) .att.pass .att-goal::after { color: #fff; }
 @media (prefers-reduced-motion: reduce) { .att-goal, .att.pass .att-goal { animation: none; } }
+
+/* יעד 85%: נקודה קטנה ושקופה למחצה; בהגעה — זהב עם אדווה חד־פעמית */
+.att-goal { width: 9px; height: 9px; margin-top: -4.5px; margin-inline-start: -4.5px; background: rgb(255 255 255 / .6); box-shadow: 0 0 0 2px rgb(22 41 74 / .55); animation: goal-float 3.6s ease-in-out infinite; }
+.att-goal::after, .att.pass .att-goal::after { content: none; }
+@keyframes goal-float { 50% { translate: 0 -1.5px; } }
+.att.pass .att-goal { background: #E2BC3F; box-shadow: 0 0 0 2px rgb(22 41 74 / .55), 0 0 8px rgb(226 188 63 / .8); animation: goal-float 3.6s ease-in-out infinite, goal-ripple 1.1s ease-out 1; }
+@keyframes goal-ripple { from { box-shadow: 0 0 0 2px rgb(22 41 74 / .55), 0 0 0 0 rgb(226 188 63 / .8); } to { box-shadow: 0 0 0 2px rgb(22 41 74 / .55), 0 0 0 16px rgb(226 188 63 / 0); } }
+.hamal-stick:not(.hamal-top) .att-goal { background: rgb(22 41 74 / .55); box-shadow: 0 0 0 2px var(--bg); }
+.hamal-stick:not(.hamal-top) .att.pass .att-goal { background: var(--ok); box-shadow: 0 0 0 2px var(--bg), 0 0 8px rgb(30 142 74 / .6); }
+@media (prefers-reduced-motion: reduce) { .att-goal, .att.pass .att-goal { animation: none; } }
