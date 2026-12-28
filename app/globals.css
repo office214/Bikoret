@@ -2386,3 +2386,17 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 .dock.open .dock-items > :nth-last-child(2) { transition-delay: .07s; }
 .dock.open .dock-items > :nth-last-child(3) { transition-delay: .14s; }
 .dock.open .dock-items > :nth-last-child(4) { transition-delay: .21s; }
+
+/* סימון היעד (85%): נקודה מרחפת על הרצועה במקום קו; בהגעה ליעד — זהב עם ✓ */
+.att-track { overflow: visible; }
+.att-goal { top: 50%; bottom: auto; width: 16px; height: 16px; margin-top: -8px; margin-inline-start: -8px; border-radius: 50%; background: #fff; opacity: 1; display: grid; place-items: center; color: var(--navy);
+  box-shadow: 0 0 0 3px var(--navy), 0 0 0 4.5px rgb(255 255 255 / .35), 0 3px 8px rgb(0 0 0 / .35); animation: goal-float 3.4s ease-in-out infinite; transition: background .4s; }
+.att-goal::after { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--navy); transition: all .35s; }
+.att.pass .att-goal { background: #E2BC3F; animation: goal-float 3.4s ease-in-out infinite, att-pop .5s cubic-bezier(.3, 1.6, .5, 1); }
+.att.pass .att-goal::after { content: '✓'; width: auto; height: auto; background: none; font-size: 11px; font-weight: 900; line-height: 1; color: var(--navy); }
+@keyframes goal-float { 50% { translate: 0 -2px; } }
+.hamal-stick:not(.hamal-top) .att-goal { background: var(--navy); box-shadow: 0 0 0 3px var(--bg), 0 0 0 4.5px rgb(22 41 74 / .25), 0 3px 8px rgb(22 41 74 / .35); }
+.hamal-stick:not(.hamal-top) .att-goal::after { background: #fff; }
+.hamal-stick:not(.hamal-top) .att.pass .att-goal { background: var(--ok); }
+.hamal-stick:not(.hamal-top) .att.pass .att-goal::after { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .att-goal, .att.pass .att-goal { animation: none; } }
