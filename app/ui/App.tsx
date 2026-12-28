@@ -345,7 +345,7 @@ function Shell({ user }: { user: User }) {
         <div className="bar">
           <div className="grow">
             <h1>{r ? `${typeLabel(r.type)} · ${r.session}` : 'ביקורת נוכחות'}</h1>
-            <div className="meta">{r ? [r.date_heb, r.time].filter(Boolean).join(' · ') : user.name}</div>
+            <div className="meta">{r ? [r.date_heb, r.time].filter(Boolean).join(' · ') : user.name}{tab === 'review' && r && user.admin && <TestModeButton on={rv.smsTest} reload={rv.reload} />}</div>
           </div>
           {/* בשורת הכותרת: חיפוש, SMS ל"לא ענו" (או חמ"ל), וצג השמירה — כדי שפס האחוזים יקבל את כל הרוחב */}
           {tab === 'review' && r && <>
@@ -883,6 +883,41 @@ function SyncMark({ text, err }: { text: string; err?: boolean }) {
       <span className="sr-only">{text}</span>
       {err && <span className="sm-err">{text}</span>}
     </span>
+  );
+}
+
+/** מצב בדיקה בלחיצה (למנהל): מוציא את כל ההודעות רק למספר הבדיקה. בלי להיכנס לניהול */
+function TestModeButton({ on, reload }: { on: boolean; reload: () => void }) {
+  const { toast, dialog } = useUi();
+  const KEY = 'bk_test_phone';
+  const toggle = async () => {
+    try {
+      if (on) {
+        if (!(await dialog({ title: 'לכבות מצב בדיקה?', body: <p>מרגע זה הודעות יישלחו לתלמידים באמת.</p>, ok: 'כבה בדיקה' }))) return;
+        await api('/api/admin/sms-settings', { body: { testOff: true } });
+        toast('מצב בדיקה כבוי — הודעות יישלחו לתלמידים');
+      } else {
+        const box: { v: string } = { v: (() => { try { return localStorage.getItem(KEY) || ''; } catch { return ''; } })() };
+        const ok = await dialog({
+          title: 'מצב בדיקה', ok: 'הפעל',
+          body: <>
+            <p>כל ההודעות (SMS ווואטסאפ) יישלחו רק למספר הזה, לא לתלמידים.</p>
+            <input className="search" type="tel" inputMode="tel" autoComplete="off" placeholder="נייד לבדיקה 05X-XXXXXXX" defaultValue={box.v} onChange={(e) => { box.v = e.target.value; }} style={{ width: '100%' }} />
+          </>,
+        });
+        if (!ok) return;
+        await api('/api/admin/sms-settings', { body: { testPhone: box.v } });
+        try { localStorage.setItem(KEY, box.v.trim()); } catch {}
+        toast('מצב בדיקה פעיל — הודעות יישלחו רק למספר הבדיקה');
+      }
+      reload();
+    } catch (e) { toast(errMsg(e)); }
+  };
+  return (
+    <button type="button" className={'test-tg' + (on ? ' on' : '')} aria-label={on ? 'מצב בדיקה פעיל — לחיצה לכיבוי' : 'הפעלת מצב בדיקה'} aria-pressed={on} onClick={toggle}>
+      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3" /><path d="M7.5 15h9" /></svg>
+      בדיקה
+    </button>
   );
 }
 
