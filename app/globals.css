@@ -2265,9 +2265,6 @@ header.top .meta:has(.test-sw) { gap: 8px; }
 .test-sw.sm.on .test-knob { left: 2px; }
 
 /* ===== מגירת הכפתורים הצפים (כמו הקצה של סמסונג) — מינימליסטית ===== */
-.dock-panel { position: fixed; z-index: 27; left: 0; bottom: calc(64px + env(safe-area-inset-bottom) + 14px); transform: translateX(-100%); transition: transform .24s cubic-bezier(.2, .8, .2, 1); touch-action: none; }
-.dock.open .dock-panel { transform: none; }
-.dock-backdrop { position: fixed; inset: 0; z-index: 26; }
 /* ערפל: שקוף למחצה, מטושטש, ונמוג בהדרגה לכל הכיוונים (בלי גבול חד) */
 .dock-fog { position: absolute; inset: -16px -34px -16px 0; background: rgb(255 255 255 / .6); -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); opacity: 0; transition: opacity .24s;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 44px), transparent), linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 18px), transparent); -webkit-mask-composite: source-in;
@@ -2275,16 +2272,8 @@ header.top .meta:has(.test-sw) { gap: 8px; }
 .dock.open .dock-fog { opacity: 1; }
 .dock-items { position: relative; inset: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; padding: 4px 10px 4px 12px; }
 /* ידית: קטנה, צמודה לקצה, שקופה — רק המסגרת */
-.dock-handle { position: absolute; left: 100%; top: 50%; translate: 0 -50%; width: 9px; height: 80px; padding: 0; border: 1.5px solid rgb(22 41 74 / .5); border-left: 0; border-radius: 0 8px 8px 0; background: transparent; display: grid; place-items: center; cursor: pointer; touch-action: none; transition: border-color .2s; }
-.dock-handle::before { content: ''; position: absolute; inset: -18px -18px -18px 0; }   /* אזור לחיצה גדול מהידית הנראית */
-.dock-grip { width: 2px; height: 16px; border-radius: 2px; background: rgb(22 41 74 / .45); margin-inline-end: 1px; }
-.dock-dot { position: absolute; right: 1px; width: 6px; height: 6px; border-radius: 50%; }
-.dock-dot.chk { top: 4px; background: #D93025; }
-.dock-dot.tst { bottom: 4px; background: #E1930A; }
-.dock-handle.rec { border-color: #C5221F; animation: dock-rec 1.4s ease-in-out infinite; }
-@keyframes dock-rec { 50% { box-shadow: 0 0 0 4px rgb(197 34 31 / .22); } }
 /* כפתור הבדיקה בתוך המגירה: גלולה ארוכה, בהירה */
-.dock .test-sw { height: 34px; opacity: 1; color: rgb(22 41 74 / .75); border-color: rgb(22 41 74 / .28); background: rgb(255 255 255 / .75); font-size: .85rem; }
+.dock .test-sw { height: 34px; color: rgb(22 41 74 / .75); border-color: rgb(22 41 74 / .28); background: rgb(255 255 255 / .75); font-size: .85rem; }
 .dock .test-sw .test-track { background: rgb(22 41 74 / .22); }
 .dock .test-sw.on { background: rgb(47 165 90 / .16); border-color: #2FA55A; color: #14532d; }
 .dock .test-sw.on .test-track { background: #2FA55A; }
@@ -2293,7 +2282,6 @@ body:has(.fabs) .alpha, body:has(.fab-check) .alpha { --alpha-bottom: 74px; }
 body:has(.vpanel) .alpha { --alpha-bottom: 300px; }
 body:has(.fabs) .list-wrap { padding-bottom: 72px; }
 body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wrap, body:has(.fabs):has(.bulk):has(.end-review) .list-wrap { padding-bottom: 12px; }
-@media (prefers-reduced-motion: reduce) { .dock-panel, .dock-handle, .dock-fog { transition: none; } .dock-handle.rec { animation: none; } }
 
 /* ערפל: עמודה צרה סביב הכפתורים העגולים; רק סביב גלולת הבדיקה הוא רחב */
 .dock-fog { top: auto; bottom: -16px; height: 70px; }
@@ -2302,19 +2290,32 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
   mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent), linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 22px), transparent); }
 
 /* הידית נעלמת כשהמגירה פתוחה; סגולה ופועמת בעדינות כשיש מה להסתכל בתוכה */
-.dock.open .dock-handle { opacity: 0; pointer-events: none; }
-.dock-handle { transition: opacity .2s, border-color .2s; }
-.dock-handle.look { border-color: #6F4BD8; background: rgb(111 75 216 / .12); animation: dock-look 2.6s ease-in-out infinite; }
-@keyframes dock-look { 50% { background: rgb(111 75 216 / .3); box-shadow: 0 0 0 3px rgb(111 75 216 / .1); } }
 @media (prefers-reduced-motion: reduce) { .dock-handle.look { animation: none; } }
 
 .dock-fog { transition: opacity .12s; }   /* בנגיעה (ללא גרירה) הערפל נכנס מהר */
 
 /* סגירת המגירה — איטית יותר, בקצב יציאת שורת תלמיד (≈.3s ease-in); הפתיחה נשארת זריזה */
-.dock-panel { transition: transform .3s ease-in; }
-.dock.open .dock-panel { transition: transform .24s cubic-bezier(.2, .8, .2, 1); }
 .dock-fog { transition: opacity .3s ease-in; }
 .dock.open .dock-fog { transition: opacity .12s; }
-.dock-handle { transition: opacity .3s ease-in .1s, border-color .2s; }
-.dock.open .dock-handle { transition: opacity .15s, border-color .2s; }
-@media (prefers-reduced-motion: reduce) { .dock-panel, .dock.open .dock-panel, .dock-fog, .dock.open .dock-fog, .dock-handle, .dock.open .dock-handle { transition: none; } }
+
+
+/* ===== כפתור צף אחד שנפרש (+ ← X) ===== */
+.dock { position: fixed; z-index: 27; left: 12px; bottom: calc(64px + env(safe-area-inset-bottom) + 14px); width: 46px; height: 46px; }
+.dock-stack { position: absolute; left: -12px; bottom: 56px; }
+.dock-items { position: relative; inset: auto; padding: 4px 10px 4px 12px; }
+.dock-items > * { opacity: 0; transform: translateY(26px) scale(.5); transform-origin: 23px bottom; transition: opacity .2s ease-in, transform .28s ease-in; }
+.dock.open .dock-items > * { opacity: 1; transform: none; transition: opacity .2s ease-out, transform .3s cubic-bezier(.2, .9, .3, 1.15); }
+.dock.open .dock-items > :nth-last-child(1) { transition-delay: 0s; }
+.dock.open .dock-items > :nth-last-child(2) { transition-delay: .04s; }
+.dock.open .dock-items > :nth-last-child(3) { transition-delay: .08s; }
+.dock.open .dock-items > :nth-last-child(4) { transition-delay: .12s; }
+.dock-main { position: absolute; left: 0; bottom: 0; width: 46px; height: 46px; padding: 0; border: 0; border-radius: 50%; background: var(--navy); color: #fff; display: grid; place-items: center; cursor: pointer; box-shadow: 0 8px 22px -8px rgb(22 41 74 / .75); }
+.dock-main:active { transform: scale(.94); }
+.dock-main svg { transition: transform .28s cubic-bezier(.3, 1.2, .4, 1); }
+.dock.open .dock-main svg { transform: rotate(45deg); }
+.dock-pip { position: absolute; top: 1px; right: 1px; width: 11px; height: 11px; border-radius: 50%; background: #6F4BD8; box-shadow: 0 0 0 2px #fff; }
+.dock-main.look { animation: dock-look 2.6s ease-in-out infinite; }
+@keyframes dock-look { 50% { box-shadow: 0 8px 22px -8px rgb(22 41 74 / .75), 0 0 0 6px rgb(111 75 216 / .25); } }
+.dock-main.rec { background: #C5221F; animation: dock-rec 1.4s ease-in-out infinite; }
+@keyframes dock-rec { 50% { box-shadow: 0 0 0 6px rgb(197 34 31 / .25); } }
+@media (prefers-reduced-motion: reduce) { .dock-items > *, .dock.open .dock-items > *, .dock-main svg { transition: none; } .dock-main.look, .dock-main.rec { animation: none; } }

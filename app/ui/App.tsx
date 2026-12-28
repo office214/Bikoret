@@ -892,62 +892,36 @@ function SyncMark({ text, err }: { text: string; err?: boolean }) {
 }
 
 /**
- * מגירת הכפתורים הצפים (כמו הקצה של סמסונג): ידית דקה בקצה השמאלי של המסך; גוררים אותה פנימה (או נוגעים בה) והכפתורים נפתחים.
- * נסגרת בנגיעה בחוץ, בגרירה חזרה, או אחרי בחירת פעולה. בזמן הקלטה נשארת פתוחה.
+ * כפתור צף אחד (כמו ה"+" של Google Keep): נוגעים — הוא הופך ל-X והאפשרויות נפרשות ממנו כלפי מעלה; נוגעים שוב — נסגר.
+ * נסגר גם בכל מגע/גלילה מחוץ אליו. בזמן הקלטה נשאר פתוח. נקודה קטנה (בלי מספר) = יש מה לבדוק.
  */
 function FabDock({ children, badges, force }: { children: ReactNode; badges: { check?: number; test?: boolean; rec?: boolean }; force?: boolean }) {
   const [open, setOpen] = useState(false);
-  const panel = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x0: number; w: number; moved: boolean; was: boolean; h: boolean } | null>(null);
+  const root = useRef<HTMLDivElement>(null);
   const shown = open || !!force;
-  const handle = useRef<HTMLButtonElement>(null);
-  // כל מגע מחוץ למגירה — כולל התחלת גלילה של הרשימה — סוגר אותה (והמגע ממשיך כרגיל)
   useEffect(() => {
     if (!open || force) return;
-    const out = (e: Event) => { if (!panel.current?.contains(e.target as Node)) setOpen(false); };
+    const out = (e: Event) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
     const scroll = () => setOpen(false);
     document.addEventListener('pointerdown', out, true);
     window.addEventListener('scroll', scroll, true);
     window.addEventListener('wheel', scroll, { passive: true });
     return () => { document.removeEventListener('pointerdown', out, true); window.removeEventListener('scroll', scroll, true); window.removeEventListener('wheel', scroll); };
   }, [open, force]);
-  const setX = (dx: number | null) => {
-    const el = panel.current, h = handle.current; if (!el) return;
-    const fogs = el.querySelectorAll<HTMLElement>('.dock-fog');
-    if (dx === null) { el.style.transition = ''; el.style.transform = ''; if (h) { h.style.transition = ''; h.style.opacity = ''; } fogs.forEach((f) => { f.style.transition = ''; f.style.opacity = ''; }); return; }
-    const t = Math.min(0, -el.offsetWidth + dx);
-    el.style.transition = 'none'; el.style.transform = `translateX(${t}px)`;
-    const prog = 1 + t / el.offsetWidth;
-    if (h) { h.style.transition = 'none'; h.style.opacity = String(Math.max(0, 1 - prog * 1.6)); }
-    fogs.forEach((f) => { f.style.transition = 'none'; f.style.opacity = String(Math.min(1, prog * 3)); });   // הערפל מופיע מיד עם תחילת הגרירה   // הידית נעלמת ככל שהמגירה נפתחת
-  };
-  const down = (ev: React.PointerEvent) => {
-    if ((ev.target as HTMLElement).closest('button:not(.dock-handle)')) return;   // גרירה מתחילה בידית או ברקע הערפל, לא על כפתור
-    drag.current = { x0: ev.clientX, w: panel.current?.offsetWidth || 120, moved: false, was: shown, h: !!(ev.target as HTMLElement).closest('.dock-handle') }; (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
-  };
-  const move = (ev: React.PointerEvent) => {
-    const d = drag.current; if (!d) return;
-    const dx = ev.clientX - d.x0;
-    if (Math.abs(dx) > 6) d.moved = true;
-    if (d.moved) setX(d.was ? d.w + dx : dx);   // הפאנל עוקב אחרי האצבע
-  };
-  const up = (ev: React.PointerEvent) => {
-    const d = drag.current; drag.current = null; if (!d) return;
-    const dx = ev.clientX - d.x0;
-    setX(null);
-    if (!d.moved) { if (d.h) setOpen(!d.was); return; }
-    setOpen(d.was ? dx > -d.w / 3 : dx > d.w / 3);
-  };
   return (
-    <div className={'dock' + (shown ? ' open' : '')}>
-      <div className="dock-panel" ref={panel} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setX(null); }}>
+    <div className={'dock' + (shown ? ' open' : '')} ref={root}>
+      <div className="dock-stack">
         <div className="dock-fog col" aria-hidden="true" /><div className="dock-fog" aria-hidden="true" />
         <div className="fabs dock-items" aria-hidden={!shown} inert={!shown}
           onClick={(e) => { if (!(e.target as HTMLElement).closest('[data-keep]')) setOpen(false); }}>
           {children}
         </div>
-        <button type="button" ref={handle} className={'dock-handle' + (badges.rec ? ' rec' : badges.check ? ' look' : '')} aria-label={shown ? 'סגירת תפריט הכפתורים' : badges.check ? `פתיחת תפריט הכפתורים — ${badges.check} לבדיקה` : 'פתיחת תפריט הכפתורים'} aria-expanded={shown} tabIndex={shown ? -1 : 0} />
       </div>
+      <button type="button" className={'dock-main' + (badges.rec ? ' rec' : badges.check ? ' look' : '')} aria-expanded={shown}
+        aria-label={shown ? 'סגירת התפריט' : badges.check ? `פתיחת התפריט — ${badges.check} לבדיקה` : 'פתיחת התפריט'} onClick={() => setOpen(!shown)}>
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        {!shown && !!badges.check && <span className="dock-pip" aria-hidden="true" />}
+      </button>
     </div>
   );
 }
