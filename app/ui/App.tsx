@@ -938,7 +938,7 @@ function TestModeButton({ on: real, reload }: { on: boolean; reload: () => void 
   const toggle = async () => {
     setOpt(!real);
     try {
-      await new Promise((r) => setTimeout(r, 500));   // רגע להרגיש את המתג זז, ורק אז החלונית
+      await new Promise((r) => setTimeout(r, 210));   // בדיוק עד שהמתג מסיים לזוז (.2s) — ואז החלונית
       if (real) {
         if (!(await dialog({ title: 'לכבות מצב בדיקה?', body: <p>מרגע זה הודעות יישלחו לתלמידים באמת.</p>, ok: 'כבה בדיקה' }))) return;
         await api('/api/admin/sms-settings', { body: { testOff: true } });
