@@ -989,7 +989,7 @@ body:has(.hamal) .alpha { --alpha-bottom: 12px; }
 .hrow:active { transform: scale(.99); }
 .hname { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-align: start; cursor: pointer; }
 .hamal-help { display: block; margin: 6px auto 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: .9em; font-weight: 700; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.hcall-big { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border: 0; border-radius: 16px; background: var(--navy, #16294A); color: #fff; font: inherit; font-size: 1.15em; font-weight: 800; cursor: pointer; box-shadow: 0 4px 14px rgb(29 168 81 / .35); }
+.hcall-big { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; border: 0; border-radius: 16px; background: var(--navy, #16294A); color: #fff; font: inherit; font-size: 1.15em; font-weight: 800; cursor: pointer; box-shadow: 0 4px 14px rgb(22 41 74 / .35); }
 .hcall-big bdi { font-weight: 600; opacity: .9; font-size: .85em; }
 .hcall-big:active { transform: scale(.98); }
 .hstates-t { margin: 6px 0 -2px; color: var(--muted); font-size: .9em; font-weight: 600; }
