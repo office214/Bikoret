@@ -2319,3 +2319,14 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 .dock-main.rec { background: #C5221F; animation: dock-rec 1.4s ease-in-out infinite; }
 @keyframes dock-rec { 50% { box-shadow: 0 0 0 6px rgb(197 34 31 / .25); } }
 @media (prefers-reduced-motion: reduce) { .dock-items > *, .dock.open .dock-items > *, .dock-main svg { transition: none; } .dock-main.look, .dock-main.rec { animation: none; } }
+
+/* פתיחה וסגירה איטיות יותר */
+.dock-items > * { transition: opacity .3s ease-in, transform .42s ease-in; }
+.dock.open .dock-items > * { transition: opacity .3s ease-out, transform .5s cubic-bezier(.2, .9, .3, 1.1); }
+.dock.open .dock-items > :nth-last-child(2) { transition-delay: .07s; }
+.dock.open .dock-items > :nth-last-child(3) { transition-delay: .14s; }
+.dock.open .dock-items > :nth-last-child(4) { transition-delay: .21s; }
+.dock-main svg { transition: transform .42s cubic-bezier(.3, 1.1, .4, 1); }
+.dock-fog { transition: opacity .42s ease-in; }
+.dock.open .dock-fog { transition: opacity .3s; }
+@media (prefers-reduced-motion: reduce) { .dock-items > *, .dock.open .dock-items > *, .dock-main svg, .dock-fog, .dock.open .dock-fog { transition: none; } }

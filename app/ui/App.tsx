@@ -901,8 +901,10 @@ function FabDock({ children, badges, force }: { children: ReactNode; badges: { c
   const shown = open || !!force;
   useEffect(() => {
     if (!open || force) return;
-    const out = (e: Event) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
-    const scroll = () => setOpen(false);
+    // חלונית (<dialog>) פתוחה — לחיצה בתוכה (למשל "ביטול") וגלילה שלה לא סוגרות את התפריט
+    const dlg = () => !!document.querySelector('dialog[open]');
+    const out = (e: Event) => { if (!dlg() && !root.current?.contains(e.target as Node)) setOpen(false); };
+    const scroll = (e: Event) => { if (!dlg() && !(e.target instanceof Element && e.target.closest('dialog'))) setOpen(false); };
     document.addEventListener('pointerdown', out, true);
     window.addEventListener('scroll', scroll, true);
     window.addEventListener('wheel', scroll, { passive: true });
