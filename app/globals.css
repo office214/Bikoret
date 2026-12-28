@@ -2255,3 +2255,11 @@ body:has(.end-review) .list-wrap, body:has(.fabs):has(.end-review) .list-wrap, b
 header.top .meta:has(.test-sw) { display: flex; align-items: center; gap: 12px; overflow: visible; }
 header.top .meta .test-sw.sm { margin-inline-start: 0; }
 .bulk { margin-bottom: 0; }
+
+/* סיום ביקורת: גלולה; מתג הבדיקה בשורת התאריך — קטן, שלא יגיע עד כפתור החיפוש */
+.end-review-btn { border-radius: 999px; }
+header.top .meta:has(.test-sw) { gap: 8px; }
+.test-sw.sm { height: 18px; gap: 5px; padding: 0 7px 0 2px; font-size: .64rem; }
+.test-sw.sm .test-track { width: 24px; height: 14px; }
+.test-sw.sm .test-knob { top: 2px; left: 11px; width: 10px; height: 10px; }
+.test-sw.sm.on .test-knob { left: 2px; }

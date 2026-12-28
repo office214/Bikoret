@@ -925,7 +925,7 @@ function TestModeButton({ on: real, reload, small, slim }: { on: boolean; reload
       <span className="test-track" aria-hidden="true">
         <span className="test-knob" />
       </span>
-      <span className="test-lbl">מצב בדיקה</span>
+      <span className="test-lbl">{small ? 'בדיקה' : 'מצב בדיקה'}</span>
     </button>
   );
 }
