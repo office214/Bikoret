@@ -2309,3 +2309,12 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 @media (prefers-reduced-motion: reduce) { .dock-handle.look { animation: none; } }
 
 .dock-fog { transition: opacity .12s; }   /* בנגיעה (ללא גרירה) הערפל נכנס מהר */
+
+/* סגירת המגירה — איטית יותר, בקצב יציאת שורת תלמיד (≈.3s ease-in); הפתיחה נשארת זריזה */
+.dock-panel { transition: transform .3s ease-in; }
+.dock.open .dock-panel { transition: transform .24s cubic-bezier(.2, .8, .2, 1); }
+.dock-fog { transition: opacity .3s ease-in; }
+.dock.open .dock-fog { transition: opacity .12s; }
+.dock-handle { transition: opacity .3s ease-in .1s, border-color .2s; }
+.dock.open .dock-handle { transition: opacity .15s, border-color .2s; }
+@media (prefers-reduced-motion: reduce) { .dock-panel, .dock.open .dock-panel, .dock-fog, .dock.open .dock-fog, .dock-handle, .dock.open .dock-handle { transition: none; } }
