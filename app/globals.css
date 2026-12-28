@@ -2300,3 +2300,12 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 .dock-fog.col { top: -16px; bottom: 50px; height: auto; right: auto; width: 100px;
   -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent), linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 22px), transparent);
   mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent), linear-gradient(to bottom, transparent, #000 18px, #000 calc(100% - 22px), transparent); }
+
+/* הידית נעלמת כשהמגירה פתוחה; סגולה ופועמת בעדינות כשיש מה להסתכל בתוכה */
+.dock.open .dock-handle { opacity: 0; pointer-events: none; }
+.dock-handle { transition: opacity .2s, border-color .2s; }
+.dock-handle.look { border-color: #6F4BD8; background: rgb(111 75 216 / .12); animation: dock-look 2.6s ease-in-out infinite; }
+@keyframes dock-look { 50% { background: rgb(111 75 216 / .3); box-shadow: 0 0 0 3px rgb(111 75 216 / .1); } }
+@media (prefers-reduced-motion: reduce) { .dock-handle.look { animation: none; } }
+
+.dock-fog { transition: opacity .12s; }   /* בנגיעה (ללא גרירה) הערפל נכנס מהר */

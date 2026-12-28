@@ -898,10 +898,23 @@ function SyncMark({ text, err }: { text: string; err?: boolean }) {
 function FabDock({ children, badges, force }: { children: ReactNode; badges: { check?: number; test?: boolean; rec?: boolean }; force?: boolean }) {
   const [open, setOpen] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ x0: number; w: number; moved: boolean; was: boolean } | null>(null);
+  const drag = useRef<{ x0: number; w: number; moved: boolean; was: boolean; h: boolean } | null>(null);
   const shown = open || !!force;
-  const setX = (dx: number | null) => { const el = panel.current; if (!el) return; el.style.transition = dx === null ? '' : 'none'; el.style.transform = dx === null ? '' : `translateX(${Math.min(0, -el.offsetWidth + dx)}px)`; };
-  const down = (ev: React.PointerEvent) => { drag.current = { x0: ev.clientX, w: panel.current?.offsetWidth || 120, moved: false, was: shown }; (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId); };
+  const handle = useRef<HTMLButtonElement>(null);
+  const setX = (dx: number | null) => {
+    const el = panel.current, h = handle.current; if (!el) return;
+    const fogs = el.querySelectorAll<HTMLElement>('.dock-fog');
+    if (dx === null) { el.style.transition = ''; el.style.transform = ''; if (h) { h.style.transition = ''; h.style.opacity = ''; } fogs.forEach((f) => { f.style.transition = ''; f.style.opacity = ''; }); return; }
+    const t = Math.min(0, -el.offsetWidth + dx);
+    el.style.transition = 'none'; el.style.transform = `translateX(${t}px)`;
+    const prog = 1 + t / el.offsetWidth;
+    if (h) { h.style.transition = 'none'; h.style.opacity = String(Math.max(0, 1 - prog * 1.6)); }
+    fogs.forEach((f) => { f.style.transition = 'none'; f.style.opacity = String(Math.min(1, prog * 3)); });   // הערפל מופיע מיד עם תחילת הגרירה   // הידית נעלמת ככל שהמגירה נפתחת
+  };
+  const down = (ev: React.PointerEvent) => {
+    if ((ev.target as HTMLElement).closest('button:not(.dock-handle)')) return;   // גרירה מתחילה בידית או ברקע הערפל, לא על כפתור
+    drag.current = { x0: ev.clientX, w: panel.current?.offsetWidth || 120, moved: false, was: shown, h: !!(ev.target as HTMLElement).closest('.dock-handle') }; (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId);
+  };
   const move = (ev: React.PointerEvent) => {
     const d = drag.current; if (!d) return;
     const dx = ev.clientX - d.x0;
@@ -912,21 +925,19 @@ function FabDock({ children, badges, force }: { children: ReactNode; badges: { c
     const d = drag.current; drag.current = null; if (!d) return;
     const dx = ev.clientX - d.x0;
     setX(null);
-    if (!d.moved) setOpen(!d.was);
-    else setOpen(d.was ? dx > -d.w / 3 : dx > d.w / 3);
+    if (!d.moved) { if (d.h) setOpen(!d.was); return; }
+    setOpen(d.was ? dx > -d.w / 3 : dx > d.w / 3);
   };
   return (
     <div className={'dock' + (shown ? ' open' : '')}>
       {open && !force && <div className="dock-backdrop" onClick={() => setOpen(false)} />}
-      <div className="dock-panel" ref={panel}>
+      <div className="dock-panel" ref={panel} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setX(null); }}>
         <div className="dock-fog col" aria-hidden="true" /><div className="dock-fog" aria-hidden="true" />
         <div className="fabs dock-items" aria-hidden={!shown} inert={!shown}
           onClick={(e) => { if (!(e.target as HTMLElement).closest('[data-keep]')) setOpen(false); }}>
           {children}
         </div>
-        <button type="button" className={'dock-handle' + (badges.rec ? ' rec' : '')} aria-label={shown ? 'סגירת תפריט הכפתורים' : 'פתיחת תפריט הכפתורים'} aria-expanded={shown}
-          onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setX(null); }}>
-        </button>
+        <button type="button" ref={handle} className={'dock-handle' + (badges.rec ? ' rec' : badges.check ? ' look' : '')} aria-label={shown ? 'סגירת תפריט הכפתורים' : badges.check ? `פתיחת תפריט הכפתורים — ${badges.check} לבדיקה` : 'פתיחת תפריט הכפתורים'} aria-expanded={shown} tabIndex={shown ? -1 : 0} />
       </div>
     </div>
   );

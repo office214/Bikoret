@@ -247,7 +247,7 @@ function Report({ row, onCall, onClose }: { row: Row; onCall: () => void; onClos
         <h2>{row.name}</h2>
         {row.phone && (
           <button className="hcall-big" onClick={onCall}>
-            <PhoneIcon /><span>התקשר</span><bdi dir="ltr">{row.phone}</bdi>
+            <PhoneIcon /><span>להתקשר</span><bdi dir="ltr">{row.phone}</bdi>
           </button>
         )}
         <p className="hstates-t">{row.phone ? 'אחרי השיחה — מה הוא אמר?' : 'מה הוא אמר?'}</p>
