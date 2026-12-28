@@ -630,17 +630,6 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
     requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-id="${e.id}"][aria-checked="true"]`)?.focus());
   };
 
-  const noAnswer = [...rv.entries.values()].filter((e) => e.status === NO_ANSWER);
-  const bulk = async () => {
-    const ok = await dialog({ title: 'סימון כנוכחים', body: <p>לסמן <b>{noAnswer.length}</b> תלמידים שלא ענו כ&quot;נוכח&quot;?</p>, ok: 'סמן' });
-    if (!ok) return;
-    const ids = noAnswer.map((e) => e.id);
-    try {
-      await rv.markAll(ids, 'נוכח');
-      toast(`${ids.length} סומנו כנוכחים`, { label: 'בטל', run: () => rv.markAll(ids, NO_ANSWER).catch(() => {}) });
-    } catch (e) { toast(errMsg(e)); rv.reload(); }
-  };
-
   // פס האותיות לפי הרשימה המלאה — לא נעלם כשמסננים. גם כשאין תוצאות נשארים באותו פריסה, כדי שכפתורי הסינון לא יזוזו
   const alphaOn = new Set([...rv.entries.values()].map((e) => (e.last_name || e.first_name).charAt(0))).size >= 4;
   if (!visible.length) return <div className={'list-wrap' + (alphaOn ? ' has-alpha' : '')}><div className="empty">{query.trim() ? 'לא נמצא תלמיד בשם הזה.' : 'אין תלמידים שמתאימים לסינון.'}</div></div>;
@@ -675,9 +664,6 @@ function ReviewList({ rv, filter, query, smsWait, onSms }: { rv: ReviewState; fi
         </section>
         );
       })}
-      {!real && noAnswer.length > 0 && filter.size === 0 && !query && (
-        <div className="bulk"><button className="btn ghost" onClick={bulk}>סמן את כל מי שלא ענה כנוכח ({noAnswer.length})</button></div>
-      )}
       </div>
     </div>
   );

@@ -2410,3 +2410,10 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 .hamal-stick:not(.hamal-top) .att-goal { background: rgb(22 41 74 / .55); box-shadow: 0 0 0 2px var(--bg); }
 .hamal-stick:not(.hamal-top) .att.pass .att-goal { background: var(--ok); box-shadow: 0 0 0 2px var(--bg), 0 0 8px rgb(30 142 74 / .6); }
 @media (prefers-reduced-motion: reduce) { .att-goal, .att.pass .att-goal { animation: none; } }
+
+/* יעד 85%: נקודה זעירה בתוך הרצועה, מוקפת ממנה מכל כיוון (בלי טבעת ובלי ריחוף החוצה) */
+.att-goal { width: 4px; height: 4px; margin-top: -2px; margin-inline-start: -2px; background: rgb(255 255 255 / .6); box-shadow: none; animation: none; }
+.att.pass .att-goal { background: #E2BC3F; box-shadow: 0 0 5px rgb(226 188 63 / .9); animation: goal-ripple-in 1s ease-out 1; }
+@keyframes goal-ripple-in { from { box-shadow: 0 0 0 0 rgb(226 188 63 / .9); } to { box-shadow: 0 0 0 7px rgb(226 188 63 / 0); } }
+.hamal-stick:not(.hamal-top) .att-goal { background: rgb(22 41 74 / .5); box-shadow: none; }
+.hamal-stick:not(.hamal-top) .att.pass .att-goal { background: var(--ok); box-shadow: 0 0 5px rgb(30 142 74 / .6); }
