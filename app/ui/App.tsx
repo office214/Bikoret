@@ -407,8 +407,8 @@ function Shell({ user }: { user: User }) {
         {tab === 'review' && rv.loaded && <RequestsBar showApproved={!rv.review} focus={focusReq} />}
         {tab === 'review' && rv.loaded && !rv.review && <Home rv={rv} />}
         {tab === 'review' && <ReviewList rv={rv} filter={shown} query={query} smsWait={rp.waitIds} onSms={openReplies} />}
-        {tab === 'review' && rv.review && !isReal(rv.review) && <BridgeWarn rp={rp} />}
         {tab === 'review' && rv.review && !query && <CloseReviewButton rv={rv} counts={counts} />}
+        {tab === 'review' && rv.review && !isReal(rv.review) && <BridgeWarn rp={rp} />}
         {/* כפתורים צפים: "לבדיקה" (תשובות SMS / וואטסאפ ושמות מהמיקרופון) ומעליו — לא מתחת — המיקרופון */}
         {tab === 'review' && rv.review && (
           <Float>

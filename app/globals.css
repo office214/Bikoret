@@ -2245,3 +2245,13 @@ header.top .bar .btn.sendb.na-send .na-dots svg { color: #fff; }
 .test-sw.slim .test-knob { top: 2px; left: 15px; width: 14px; height: 14px; }
 .test-sw.slim.on .test-knob { left: 2px; }
 .test-sw.slim .test-knob svg { width: 9px; height: 9px; }
+
+/* כשיש כפתור סיום מתחת לרשימה — לא משאירים רווח גדול ביניהם (הכפתור עצמו מכוסה בשוליים למטה) */
+body:has(.end-review) .list-wrap, body:has(.fabs):has(.end-review) .list-wrap, body:has(.fabs):has(.bulk):has(.end-review) .list-wrap { padding-bottom: 12px; }
+
+/* "סיום הביקורת" — במרכז, צמוד לסוף הרשימה */
+.end-review { margin: 12px 16px 96px; display: flex; justify-content: center; }
+.end-review-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: auto; flex: none; min-height: 52px; min-width: 210px; padding-inline: 28px; border-radius: 16px; font-size: 1.1em; font-weight: 800; }
+header.top .meta:has(.test-sw) { display: flex; align-items: center; gap: 12px; overflow: visible; }
+header.top .meta .test-sw.sm { margin-inline-start: 0; }
+.bulk { margin-bottom: 0; }
