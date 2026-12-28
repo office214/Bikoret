@@ -901,6 +901,16 @@ function FabDock({ children, badges, force }: { children: ReactNode; badges: { c
   const drag = useRef<{ x0: number; w: number; moved: boolean; was: boolean; h: boolean } | null>(null);
   const shown = open || !!force;
   const handle = useRef<HTMLButtonElement>(null);
+  // כל מגע מחוץ למגירה — כולל התחלת גלילה של הרשימה — סוגר אותה (והמגע ממשיך כרגיל)
+  useEffect(() => {
+    if (!open || force) return;
+    const out = (e: Event) => { if (!panel.current?.contains(e.target as Node)) setOpen(false); };
+    const scroll = () => setOpen(false);
+    document.addEventListener('pointerdown', out, true);
+    window.addEventListener('scroll', scroll, true);
+    window.addEventListener('wheel', scroll, { passive: true });
+    return () => { document.removeEventListener('pointerdown', out, true); window.removeEventListener('scroll', scroll, true); window.removeEventListener('wheel', scroll); };
+  }, [open, force]);
   const setX = (dx: number | null) => {
     const el = panel.current, h = handle.current; if (!el) return;
     const fogs = el.querySelectorAll<HTMLElement>('.dock-fog');
@@ -930,7 +940,6 @@ function FabDock({ children, badges, force }: { children: ReactNode; badges: { c
   };
   return (
     <div className={'dock' + (shown ? ' open' : '')}>
-      {open && !force && <div className="dock-backdrop" onClick={() => setOpen(false)} />}
       <div className="dock-panel" ref={panel} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setX(null); }}>
         <div className="dock-fog col" aria-hidden="true" /><div className="dock-fog" aria-hidden="true" />
         <div className="fabs dock-items" aria-hidden={!shown} inert={!shown}
