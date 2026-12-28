@@ -2330,3 +2330,22 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 .dock-fog { transition: opacity .42s ease-in; }
 .dock.open .dock-fog { transition: opacity .3s; }
 @media (prefers-reduced-motion: reduce) { .dock-items > *, .dock.open .dock-items > *, .dock-main svg, .dock-fog, .dock.open .dock-fog { transition: none; } }
+
+/* הפתיחה והסגירה: כל כפתור נודד אל כפתור ה-X / ממנו (המרחק לפי המקום בעמודה) */
+.dock-items > * { --d: 56px; transform-origin: center; transform: translateY(var(--d)) scale(.3); }
+.dock-items > :nth-last-child(1) { --d: 56px; }
+.dock-items > :nth-last-child(2) { --d: 110px; }
+.dock-items > :nth-last-child(3) { --d: 166px; }
+.dock-items > :nth-last-child(4) { --d: 222px; }
+/* סגירה: הרחוק יוצא ראשון, ונעלם רק לקראת סוף הדרך */
+.dock-items > * { transition: opacity .22s ease-in .18s, transform .45s cubic-bezier(.5, 0, .75, .4); }
+.dock-items > :nth-last-child(4) { transition-delay: 0s, 0s; }
+.dock-items > :nth-last-child(3) { transition-delay: .05s, .05s; }
+.dock-items > :nth-last-child(2) { transition-delay: .1s, .1s; }
+.dock-items > :nth-last-child(1) { transition-delay: .15s, .15s; }
+.dock.open .dock-items > * { transform: none; transition: opacity .2s ease-out, transform .5s cubic-bezier(.2, .9, .3, 1.05); }
+.dock.open .dock-items > :nth-last-child(1) { transition-delay: 0s; }
+.dock.open .dock-items > :nth-last-child(2) { transition-delay: .07s; }
+.dock.open .dock-items > :nth-last-child(3) { transition-delay: .14s; }
+.dock.open .dock-items > :nth-last-child(4) { transition-delay: .21s; }
+@media (prefers-reduced-motion: reduce) { .dock-items > *, .dock.open .dock-items > * { transition: none; } }
