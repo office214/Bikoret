@@ -345,7 +345,7 @@ function Shell({ user }: { user: User }) {
         <div className="bar">
           <div className="grow">
             <h1>{r ? `${typeLabel(r.type)} · ${r.session}` : 'ביקורת נוכחות'}</h1>
-            <div className="meta">{r ? [r.date_heb, r.time].filter(Boolean).join(' · ') : user.name}{tab === 'review' && r && user.admin && <TestModeButton on={rv.smsTest} reload={rv.reload} />}</div>
+            <div className="meta">{r ? [r.date_heb, r.time].filter(Boolean).join(' · ') : user.name}{tab === 'review' && user.admin && r && <TestModeButton on={rv.smsTest} reload={rv.reload} small />}</div>
           </div>
           {/* בשורת הכותרת: חיפוש, SMS ל"לא ענו" (או חמ"ל), וצג השמירה — כדי שפס האחוזים יקבל את כל הרוחב */}
           {tab === 'review' && r && <>
@@ -357,6 +357,7 @@ function Shell({ user }: { user: User }) {
             {/* נפתח בלשונית נפרדת — הביקורת נשארת פתוחה כאן ולא יוצאים ממנה בטעות */}
             {isReal(r) && <a className="btn hamal-go" href="/hamal" target="_blank" rel="noopener" aria-label='פתיחת החמ"ל בלשונית חדשה'>חמ״ל<span aria-hidden="true">↗</span></a>}
           </>}
+          {tab === 'review' && user.admin && !r && <TestModeButton on={rv.smsTest} reload={rv.reload} />}
           <SyncMark text={rv.sync.text} err={rv.sync.err} />
         </div>
         {tab === 'review' && r && (
@@ -888,7 +889,7 @@ function SyncMark({ text, err }: { text: string; err?: boolean }) {
 }
 
 /** מצב בדיקה בלחיצה (למנהל): מוציא את כל ההודעות רק למספר הבדיקה. בלי להיכנס לניהול */
-function TestModeButton({ on, reload }: { on: boolean; reload: () => void }) {
+function TestModeButton({ on, reload, small }: { on: boolean; reload: () => void; small?: boolean }) {
   const { toast, dialog } = useUi();
   const KEY = 'bk_test_phone';
   const toggle = async () => {
@@ -915,9 +916,10 @@ function TestModeButton({ on, reload }: { on: boolean; reload: () => void }) {
     } catch (e) { toast(errMsg(e)); }
   };
   return (
-    <button type="button" className={'test-tg' + (on ? ' on' : '')} aria-label={on ? 'מצב בדיקה פעיל — לחיצה לכיבוי' : 'הפעלת מצב בדיקה'} aria-pressed={on} onClick={toggle}>
-      <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3" /><path d="M7.5 15h9" /></svg>
-      בדיקה
+    <button type="button" role="switch" className={'test-sw' + (on ? ' on' : '') + (small ? ' sm' : '')} aria-checked={on} aria-label="מצב בדיקה" title={on ? 'מצב בדיקה פעיל — לחיצה לכיבוי' : 'מצב בדיקה כבוי — לחיצה להפעלה'} onClick={toggle}>
+      <span className="test-knob">
+        <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3" /></svg>
+      </span>
     </button>
   );
 }
