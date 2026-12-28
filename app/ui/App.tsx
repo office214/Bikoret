@@ -345,7 +345,7 @@ function Shell({ user }: { user: User }) {
         <div className="bar">
           <div className="grow">
             <h1>{r ? `${typeLabel(r.type)} · ${r.session}` : 'ביקורת נוכחות'}</h1>
-            <div className="meta">{r ? [r.date_heb, r.time].filter(Boolean).join(' · ') : user.name}{tab === 'review' && user.admin && r && <TestModeButton on={rv.smsTest} reload={rv.reload} small />}</div>
+            <div className="meta">{r ? [r.date_heb, r.time].filter(Boolean).join(' · ') : user.name}</div>
           </div>
           {/* בשורת הכותרת: חיפוש, SMS ל"לא ענו" (או חמ"ל), וצג השמירה — כדי שפס האחוזים יקבל את כל הרוחב */}
           {tab === 'review' && r && <>
@@ -357,7 +357,6 @@ function Shell({ user }: { user: User }) {
             {/* נפתח בלשונית נפרדת — הביקורת נשארת פתוחה כאן ולא יוצאים ממנה בטעות */}
             {isReal(r) && <a className="btn hamal-go" href="/hamal" target="_blank" rel="noopener" aria-label='פתיחת החמ"ל בלשונית חדשה'>חמ״ל<span aria-hidden="true">↗</span></a>}
           </>}
-          {tab === 'review' && user.admin && !r && <TestModeButton on={rv.smsTest} reload={rv.reload} slim />}
           <SyncMark text={rv.sync.text} err={rv.sync.err} />
         </div>
         {tab === 'review' && r && (
@@ -412,7 +411,7 @@ function Shell({ user }: { user: User }) {
         {/* כפתורים צפים: "לבדיקה" (תשובות SMS / וואטסאפ ושמות מהמיקרופון) ומעליו — לא מתחת — המיקרופון */}
         {tab === 'review' && rv.review && (
           <Float>
-          <div className="fabs">
+          <FabDock force={voice.on || voice.thinking} badges={{ check: toCheck, test: rv.smsTest, rec: voice.on || voice.thinking }}>
             {(toCheck > 0 || rp.applied.length > 0 || rp.kept.length > 0 || voice.log.length > 0) && (
               <button type="button" className={'fab fab-check' + (toCheck ? ' has' : '')} onClick={() => openReplies()}
                 aria-label={toCheck ? `${toCheck} לבדיקה — פתיחה` : 'תשובות שנקלטו ותמלול'}>
@@ -431,10 +430,14 @@ function Shell({ user }: { user: User }) {
                   : <MicGlyph size={26} />}
             </button>
             {!isReal(rv.review) && <EmergencyFab inline />}
-          </div>
+            {user.admin && <TestModeButton on={rv.smsTest} reload={rv.reload} />}
+          </FabDock>
           <VoiceLive v={voice} me={user.name} />
           <VoicePops pops={voice.pops} />
           </Float>
+        )}
+        {tab === 'review' && rv.loaded && !rv.review && user.admin && (
+          <Float><FabDock badges={{ test: rv.smsTest }}><TestModeButton on={rv.smsTest} reload={rv.reload} /></FabDock></Float>
         )}
         {repOpen && rv.review && (
           <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies} statusOf={(id) => rv.entries.get(id)?.status}
@@ -888,8 +891,49 @@ function SyncMark({ text, err }: { text: string; err?: boolean }) {
   );
 }
 
+/**
+ * מגירת הכפתורים הצפים (כמו הקצה של סמסונג): ידית דקה בקצה השמאלי של המסך; גוררים אותה פנימה (או נוגעים בה) והכפתורים נפתחים.
+ * נסגרת בנגיעה בחוץ, בגרירה חזרה, או אחרי בחירת פעולה. בזמן הקלטה נשארת פתוחה.
+ */
+function FabDock({ children, badges, force }: { children: ReactNode; badges: { check?: number; test?: boolean; rec?: boolean }; force?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const drag = useRef<{ x0: number; w: number; moved: boolean; was: boolean } | null>(null);
+  const shown = open || !!force;
+  const setX = (dx: number | null) => { const el = panel.current; if (!el) return; el.style.transition = dx === null ? '' : 'none'; el.style.transform = dx === null ? '' : `translateX(${Math.min(0, -el.offsetWidth + dx)}px)`; };
+  const down = (ev: React.PointerEvent) => { drag.current = { x0: ev.clientX, w: panel.current?.offsetWidth || 70, moved: false, was: shown }; (ev.currentTarget as HTMLElement).setPointerCapture(ev.pointerId); };
+  const move = (ev: React.PointerEvent) => {
+    const d = drag.current; if (!d) return;
+    const dx = ev.clientX - d.x0;
+    if (Math.abs(dx) > 6) d.moved = true;
+    if (d.moved) setX(d.was ? d.w + dx : dx);   // הפאנל עוקב אחרי האצבע
+  };
+  const up = (ev: React.PointerEvent) => {
+    const d = drag.current; drag.current = null; if (!d) return;
+    const dx = ev.clientX - d.x0;
+    setX(null);
+    if (!d.moved) setOpen(!d.was);
+    else setOpen(d.was ? dx > -d.w / 3 : dx > d.w / 3);
+  };
+  return (
+    <div className={'dock' + (shown ? ' open' : '')}>
+      {open && !force && <div className="dock-backdrop" onClick={() => setOpen(false)} />}
+      <div className="fabs dock-panel" ref={panel} aria-hidden={!shown} inert={!shown}
+        onClick={(e) => { if (!(e.target as HTMLElement).closest('[data-keep]')) setOpen(false); }}>
+        {children}
+      </div>
+      <button type="button" className={'dock-handle' + (badges.rec ? ' rec' : '')} aria-label={shown ? 'סגירת תפריט הכפתורים' : 'פתיחת תפריט הכפתורים'} aria-expanded={shown}
+        onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; setX(null); }}>
+        <span className="dock-grip" aria-hidden="true" />
+        {!shown && !!badges.check && <span className="dock-dot chk" aria-hidden="true" />}
+        {!shown && badges.test && <span className="dock-dot tst" aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}
+
 /** מצב בדיקה בלחיצה (למנהל): מוציא את כל ההודעות רק למספר הבדיקה. בלי להיכנס לניהול */
-function TestModeButton({ on: real, reload, small, slim }: { on: boolean; reload: () => void; small?: boolean; slim?: boolean }) {
+function TestModeButton({ on: real, reload }: { on: boolean; reload: () => void }) {
   const { toast, dialog } = useUi();
   const KEY = 'bk_test_phone';
   // המתג זז מיד בלחיצה (נוחות); בפועל המצב משתנה רק באישור — ביטול או שגיאה מחזירים אותו
@@ -921,11 +965,9 @@ function TestModeButton({ on: real, reload, small, slim }: { on: boolean; reload
     finally { setOpt(null); }
   };
   return (
-    <button type="button" role="switch" className={'test-sw' + (on ? ' on' : '') + (small ? ' sm' : '') + (slim ? ' slim' : '')} aria-checked={on} aria-label="מצב בדיקה" title={on ? 'מצב בדיקה פעיל — לחיצה לכיבוי' : 'מצב בדיקה כבוי — לחיצה להפעלה'} onClick={toggle}>
-      <span className="test-track" aria-hidden="true">
-        <span className="test-knob" />
-      </span>
-      <span className="test-lbl">{small ? 'בדיקה' : 'מצב בדיקה'}</span>
+    <button type="button" role="switch" data-keep className={'fab fab-test' + (on ? ' on' : '')} aria-checked={on} aria-label={on ? 'מצב בדיקה פעיל — לחיצה לכיבוי' : 'הפעלת מצב בדיקה'} title={on ? 'מצב בדיקה פעיל' : 'מצב בדיקה כבוי'} onClick={toggle}>
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3" /><path d="M7.5 15h9" /></svg>
+      <span className="fab-state" aria-hidden="true">{on ? 'פעיל' : 'כבוי'}</span>
     </button>
   );
 }

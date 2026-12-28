@@ -2263,3 +2263,27 @@ header.top .meta:has(.test-sw) { gap: 8px; }
 .test-sw.sm .test-track { width: 24px; height: 14px; }
 .test-sw.sm .test-knob { top: 2px; left: 11px; width: 10px; height: 10px; }
 .test-sw.sm.on .test-knob { left: 2px; }
+
+/* ===== מגירת הכפתורים הצפים (כמו הקצה של סמסונג) ===== */
+.dock-panel { left: 0; right: auto; z-index: 27; padding: 12px; background: rgb(255 255 255 / .94); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border-radius: 0 24px 24px 0; box-shadow: 0 10px 30px -8px rgb(22 41 74 / .55), inset 0 0 0 1px var(--line); transform: translateX(-105%); transition: transform .24s cubic-bezier(.2, .8, .2, 1); touch-action: none; }
+.dock.open .dock-panel { transform: none; }
+.dock-backdrop { position: fixed; inset: 0; z-index: 26; background: rgb(22 41 74 / .12); }
+.dock-handle { position: fixed; z-index: 28; left: 0; bottom: calc(64px + env(safe-area-inset-bottom) + 100px); width: 16px; height: 72px; padding: 0; border: 0; border-radius: 0 12px 12px 0; background: rgb(22 41 74 / .85); display: grid; place-items: center; cursor: pointer; touch-action: none; box-shadow: 0 4px 14px -4px rgb(22 41 74 / .5); transition: left .24s cubic-bezier(.2, .8, .2, 1), background .2s; }
+.dock-handle::before { content: ''; position: absolute; inset: -14px -16px -14px 0; }   /* אזור לחיצה גדול מהידית הנראית */
+.dock.open .dock-handle { left: 70px; }
+.dock-grip { width: 3px; height: 26px; border-radius: 2px; background: rgb(255 255 255 / .8); box-shadow: 5px 0 0 rgb(255 255 255 / .8); margin-inline-end: 4px; }
+.dock-dot { position: absolute; right: 2px; width: 8px; height: 8px; border-radius: 50%; box-shadow: 0 0 0 1.5px #fff; }
+.dock-dot.chk { top: 5px; background: #D93025; }
+.dock-dot.tst { bottom: 5px; background: #E1930A; }
+.dock-handle.rec { background: #C5221F; animation: dock-rec 1.4s ease-in-out infinite; }
+@keyframes dock-rec { 50% { box-shadow: 0 0 0 5px rgb(197 34 31 / .25); } }
+.fab-test { width: 46px; height: 46px; background: #fff; color: #7b8699; box-shadow: 0 4px 14px -4px rgb(22 41 74 / .35), inset 0 0 0 1px var(--line); transition: background .15s, color .15s; }
+.fab-test.on { background: #2FA55A; color: #fff; box-shadow: 0 6px 16px -6px rgb(47 165 90 / .8); }
+.fab-state { position: absolute; bottom: -7px; padding: 1px 6px; border-radius: 8px; background: #7b8699; color: #fff; font-size: 9px; font-weight: 800; line-height: 1.3; }
+.fab-test.on .fab-state { background: #1E7A40; }
+/* הכפתורים כבר לא תופסים מקום קבוע — פס האותיות והרשימה חוזרים לגובה רגיל */
+body:has(.fabs) .alpha, body:has(.fab-check) .alpha { --alpha-bottom: 74px; }
+body:has(.vpanel) .alpha { --alpha-bottom: 300px; }
+body:has(.fabs) .list-wrap { padding-bottom: 72px; }
+body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wrap, body:has(.fabs):has(.bulk):has(.end-review) .list-wrap { padding-bottom: 12px; }
+@media (prefers-reduced-motion: reduce) { .dock-panel, .dock-handle { transition: none; } .dock-handle.rec { animation: none; } }
