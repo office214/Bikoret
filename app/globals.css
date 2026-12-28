@@ -2349,3 +2349,16 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 .dock.open .dock-items > :nth-last-child(3) { transition-delay: .14s; }
 .dock.open .dock-items > :nth-last-child(4) { transition-delay: .21s; }
 @media (prefers-reduced-motion: reduce) { .dock-items > *, .dock.open .dock-items > * { transition: none; } }
+
+/* חזרה לתנועת הפתיחה המקורית (נסיעה קצרה + התכווצות); הסגירה היא ההיפך שלה */
+.dock-items > * { --d: 26px; transform-origin: 23px bottom; transform: translateY(26px) scale(.5); transition: opacity .3s ease-in, transform .42s ease-in; }
+.dock-items > :nth-last-child(n) { --d: 26px; }
+.dock-items > :nth-last-child(4) { transition-delay: 0s; }
+.dock-items > :nth-last-child(3) { transition-delay: .06s; }
+.dock-items > :nth-last-child(2) { transition-delay: .12s; }
+.dock-items > :nth-last-child(1) { transition-delay: .18s; }
+.dock.open .dock-items > * { transform: none; transition: opacity .3s ease-out, transform .5s cubic-bezier(.2, .9, .3, 1.1); }
+.dock.open .dock-items > :nth-last-child(1) { transition-delay: 0s; }
+.dock.open .dock-items > :nth-last-child(2) { transition-delay: .07s; }
+.dock.open .dock-items > :nth-last-child(3) { transition-delay: .14s; }
+.dock.open .dock-items > :nth-last-child(4) { transition-delay: .21s; }
