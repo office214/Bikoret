@@ -402,7 +402,7 @@ function Shell({ user }: { user: User }) {
 
       <main>
         <UpdateBar show={newVersion} />
-        {rv.smsTest && <div className="banner no-print" role="note"><Warn />מצב בדיקת SMS פעיל — הודעות נשלחות רק למספר הבדיקה, לא לתלמידים.</div>}
+        {rv.smsTest && <div className="test-frame no-print" role="note" aria-label="מצב בדיקה פעיל — הודעות נשלחות רק למספר הבדיקה, לא לתלמידים"><span className="test-frame-tag">מצב בדיקה</span></div>}
         {tab === 'review' && rv.loaded && <RequestsBar showApproved={!rv.review} focus={focusReq} />}
         {tab === 'review' && rv.loaded && !rv.review && <Home rv={rv} />}
         {tab === 'review' && <ReviewList rv={rv} filter={shown} query={query} smsWait={rp.waitIds} onSms={openReplies} />}
