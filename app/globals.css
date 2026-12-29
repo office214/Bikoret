@@ -2438,3 +2438,7 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 /* במסך הראשוני: מעט גבוה יותר ורחוק מהקצה (במסך הביקורת נשאר בפינה) */
 .dock.home { left: 20px; bottom: calc(64px + env(safe-area-inset-bottom) + 26px); }
 .dock.home .dock-stack { left: -20px; }
+
+/* הנקודות ↔ X: באורך הפתיחה של התפריט כולו (~.7s) */
+.dm-dots i { transition: transform .7s cubic-bezier(.3, 1.3, .4, 1), width .65s cubic-bezier(.3, 1.2, .4, 1), height .5s, margin .65s cubic-bezier(.3, 1.2, .4, 1), opacity .4s; }
+.dock.open .dm-dots i:nth-child(3) { transition-delay: .08s; }
