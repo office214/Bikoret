@@ -1051,7 +1051,7 @@ function TestFrame({ on }: { on: boolean }) {
   }, [on]);
   if (!mounted || typeof document === 'undefined') return null;
   return createPortal(
-    <div className={'test-bar no-print' + (vis ? ' in' : '')} role="note" aria-label="מצב בדיקה פעיל — הודעות נשלחות רק למספר הבדיקה, לא לתלמידים">מצב בדיקה</div>,
+    <div className={'test-bar no-print' + (vis ? ' in' : '')} role="note" aria-label="מצב בדיקה פעיל — הודעות נשלחות רק למספר הבדיקה, לא לתלמידים"></div>,
     document.body,
   );
 }

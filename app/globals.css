@@ -2499,3 +2499,14 @@ body.testing header.top::after { content: ''; position: absolute; inset: -22px 0
 .test-bar.in { transform: none; }
 @media print { .test-bar { display: none; } }
 body.testing header.top::after { background: #F59E0B; }
+
+/* כניסה/יציאה חלקות: הפס מחליק והמסך כולו יורד/עולה יחד איתו באותו קצב */
+header.top { border-top: 0 solid transparent; transition: border-top-width .75s cubic-bezier(.25, .85, .3, 1); }
+body.testing header.top { border-top-width: 22px; background-clip: border-box; }
+body.testing header.top::after { content: none; }
+.test-bar { transition: transform .75s cubic-bezier(.25, .85, .3, 1); }
+.test-bar::before { content: 'מצב בדיקה'; transition: opacity .5s ease .25s, transform .6s cubic-bezier(.25, .85, .3, 1) .2s; opacity: 0; transform: translateY(-6px); }
+.test-bar.in::before { opacity: 1; transform: none; }
+.test-bar { font-size: 0; }
+.test-bar::before { font-size: 12.5px; }
+@media (prefers-reduced-motion: reduce) { header.top, .test-bar, .test-bar::before { transition: none; } }
