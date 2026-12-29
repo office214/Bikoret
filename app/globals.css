@@ -2454,3 +2454,13 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 .dock-stack, .dock-fog, .dock-items { pointer-events: none; }
 .dock-items > * { pointer-events: none; }
 .dock.open .dock-items > * { pointer-events: auto; }
+
+/* חמ"ל: הרשומות מתחילות אחרי פס האותיות (עם רווח), ויש רווח גם בקצה השמאלי */
+.hamal-groups.has-alpha .hamal-list { margin-inline-end: 24px; margin-inline-start: 6px; padding-inline: 12px; }
+.hamal-groups.has-alpha .hletter { margin-inline-end: 38px; margin-inline-start: 18px; }
+.hamal-intro.has-alpha { padding-inline-end: 38px; }
+
+/* (תיקון כיוון RTL: ההתחלה היא הימין, שם פס האותיות) */
+.hamal-groups.has-alpha .hamal-list { margin-inline-start: 18px; margin-inline-end: 4px; padding-inline: 12px; }
+.hamal-groups.has-alpha .hletter { margin-inline-start: 34px; margin-inline-end: 16px; }
+.hamal-intro.has-alpha { padding-inline-start: 34px; padding-inline-end: 16px; }
