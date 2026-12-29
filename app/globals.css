@@ -2473,3 +2473,13 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 @media print { .test-frame { display: none; } }
 /* התווית בפינה השמאלית העליונה, מעל הענן — לא מכסה את הכותרת */
 .test-frame-tag { left: 20px; translate: none; height: 13px; padding: 0 9px 1px; font-size: 9.5px; border-radius: 0 0 10px 10px; }
+
+/* מסגרת מצב בדיקה: מרובעת, רחבה יותר, תמיד בגודל אזור התצוגה בכרום (גם כשסרגל הכתובת נעלם); תווית אנכית בצד */
+.test-frame { position: fixed; top: 0; left: 0; right: 0; height: 100vh; height: 100dvh; inset-block-end: auto; z-index: 90; border: 5px solid #F59E0B; border-radius: 0; box-sizing: border-box; }
+.test-frame-tag { top: 56px; left: -5px; translate: none; width: 12px; height: auto; padding: 5px 0; writing-mode: vertical-rl; transform: rotate(180deg); border-radius: 6px 0 0 6px; font-size: 8.5px; display: block; line-height: 12px; text-align: center; }
+
+/* כניסה/יציאה מונפשת: המסגרת "נמתחת" פנימה מהקצוות ונמסה החוצה */
+.test-frame { opacity: 0; border-width: 0; transition: opacity .7s ease, border-width .7s cubic-bezier(.3, 1.2, .4, 1); animation: none; }
+.test-frame.in { opacity: 1; border-width: 5px; animation: test-frame-breathe 3.2s ease-in-out .8s infinite; }
+.test-frame-tag { transition: opacity .5s ease .25s; opacity: 0; }
+.test-frame.in .test-frame-tag { opacity: 1; }

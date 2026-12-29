@@ -402,7 +402,7 @@ function Shell({ user }: { user: User }) {
 
       <main>
         <UpdateBar show={newVersion} />
-        {rv.smsTest && <div className="test-frame no-print" role="note" aria-label="מצב בדיקה פעיל — הודעות נשלחות רק למספר הבדיקה, לא לתלמידים"><span className="test-frame-tag">מצב בדיקה</span></div>}
+        <TestFrame on={rv.smsTest} />
         {tab === 'review' && rv.loaded && <RequestsBar showApproved={!rv.review} focus={focusReq} />}
         {tab === 'review' && rv.loaded && !rv.review && <Home rv={rv} />}
         {tab === 'review' && <ReviewList rv={rv} filter={shown} query={query} smsWait={rp.waitIds} onSms={openReplies} />}
@@ -1031,5 +1031,26 @@ function Home({ rv }: { rv: ReviewState }) {
         ))}
       </div>
     </div>
+  );
+}
+
+/** מסגרת מצב בדיקה: נכנסת ויוצאת בהנפשה (נשארת מורכבת עד סיום היציאה) */
+function TestFrame({ on }: { on: boolean }) {
+  const [mounted, setMounted] = useState(on);
+  const [vis, setVis] = useState(false);
+  useEffect(() => {
+    if (on) {
+      setMounted(true);
+      const t = requestAnimationFrame(() => requestAnimationFrame(() => setVis(true)));
+      return () => cancelAnimationFrame(t);
+    }
+    setVis(false);
+    const t = setTimeout(() => setMounted(false), 900);
+    return () => clearTimeout(t);
+  }, [on]);
+  if (!mounted || typeof document === 'undefined') return null;
+  return createPortal(
+    <div className={'test-frame no-print' + (vis ? ' in' : '')} role="note" aria-label="מצב בדיקה פעיל — הודעות נשלחות רק למספר הבדיקה, לא לתלמידים"><span className="test-frame-tag">מצב בדיקה</span></div>,
+    document.body,
   );
 }
