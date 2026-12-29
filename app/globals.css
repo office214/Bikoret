@@ -2449,3 +2449,8 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 .hamal-groups.has-alpha .hletter { margin-inline: 16px; }
 .hamal-intro.has-alpha { padding-inline-end: 16px; }
 .hamal-groups.has-alpha .hrow { padding-inline-start: 14px; }
+
+/* תיקון: העמודה הסגורה של התפריט הייתה שקופה אך חוסמת נגיעות באזור שמעל הכפתור. עכשיו היא "שקופה" גם לנגיעות; רק כשפתוח הכפתורים נוגעים */
+.dock-stack, .dock-fog, .dock-items { pointer-events: none; }
+.dock-items > * { pointer-events: none; }
+.dock.open .dock-items > * { pointer-events: auto; }
