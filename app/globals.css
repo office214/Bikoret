@@ -2493,3 +2493,9 @@ body.testing header.top::after { content: ''; position: absolute; inset: -22px 0
 /* מסגרת עם פינות מעוגלות; מחוץ לפינות — שחור (צל חיצוני ממלא את הפינות); הגלולה ממורכזת לפי רוחב המסך */
 .test-frame { border-radius: 26px; box-shadow: 0 0 0 30px #000; }
 .test-frame-tag { left: 0; right: 0; margin-inline: auto; width: max-content; translate: none; transform: none; }
+
+/* מצב בדיקה: פס עליון פשוט (במקום המסגרת); נכנס ויוצא בהחלקה */
+.test-bar { position: fixed; top: 0; left: 0; right: 0; height: 22px; z-index: 90; display: grid; place-items: center; background: #F59E0B; color: #3a2400; font-size: 12.5px; font-weight: 800; line-height: 1; letter-spacing: .02em; pointer-events: none; transform: translateY(-100%); transition: transform .6s cubic-bezier(.3, 1.2, .4, 1); }
+.test-bar.in { transform: none; }
+@media print { .test-bar { display: none; } }
+body.testing header.top::after { background: #F59E0B; }
