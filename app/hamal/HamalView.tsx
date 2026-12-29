@@ -273,9 +273,9 @@ function Intro({ onClose }: { onClose: () => void }) {
       <section className="hsheet hintro" role="dialog" aria-modal="true" aria-label="איך זה עובד">
         <h2>איך זה עובד?</h2>
         <ol className="hsteps">
-          <li><span className="hstep-n">1</span><b>לוחצים על שם</b></li>
-          <li><span className="hstep-n">2</span><b>מתקשרים</b><small>כולם רואים שאתה עליו</small></li>
-          <li><span className="hstep-n">3</span><b>מסמנים מה הוא אמר</b></li>
+          <li><span className="hstep-n">1</span><b>מתקשרים לתלמיד</b><small>כולם רואים שאתה עליו</small></li>
+          <li><span className="hstep-n">2</span><b>מסמנים מה הוא אמר</b></li>
+          <li><span className="hstep-n">3</span><b>עוברים את הביקורת, ובגדול!</b></li>
         </ol>
         <button className="hgo" onClick={onClose}>הבנתי, יאללה</button>
       </section>
