@@ -2489,3 +2489,7 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 .test-frame-tag { top: -5px; left: 50%; translate: -50% 0; width: auto; height: 22px; padding: 0 18px; writing-mode: horizontal-tb; transform: none; display: grid; place-items: center; border-radius: 0 0 14px 14px; font-size: 12.5px; line-height: 1; letter-spacing: .02em; }
 body.testing header.top { border-top: 22px solid transparent; background-clip: padding-box; }
 body.testing header.top::after { content: ''; position: absolute; inset: -22px 0 auto; height: 22px; background: var(--navy); }
+
+/* מסגרת עם פינות מעוגלות; מחוץ לפינות — שחור (צל חיצוני ממלא את הפינות); הגלולה ממורכזת לפי רוחב המסך */
+.test-frame { border-radius: 26px; box-shadow: 0 0 0 30px #000; }
+.test-frame-tag { left: 0; right: 0; margin-inline: auto; width: max-content; translate: none; transform: none; }
