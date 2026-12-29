@@ -2417,3 +2417,20 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 @keyframes goal-ripple-in { from { box-shadow: 0 0 0 0 rgb(226 188 63 / .9); } to { box-shadow: 0 0 0 7px rgb(226 188 63 / 0); } }
 .hamal-stick:not(.hamal-top) .att-goal { background: rgb(22 41 74 / .5); box-shadow: none; }
 .hamal-stick:not(.hamal-top) .att.pass .att-goal { background: var(--ok); box-shadow: 0 0 5px rgb(30 142 74 / .6); }
+
+/* כפתור התפריט: שלוש נקודות (כמו "חושב…"), שנעות בגל, ובפתיחה הופכות ל-X */
+.dm-dots { position: relative; width: 20px; height: 20px; display: block; }
+.dm-dots i { position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 3px; background: #fff;
+  transition: transform .5s cubic-bezier(.3, 1.5, .4, 1), width .4s cubic-bezier(.3, 1.4, .4, 1), height .3s, margin .4s cubic-bezier(.3, 1.4, .4, 1), opacity .2s; }
+.dm-dots i:nth-child(1) { transform: translateY(-7.5px); }
+.dm-dots i:nth-child(3) { transform: translateY(7.5px); }
+.dock.open .dm-dots i:nth-child(1) { width: 20px; height: 3px; margin: -1.5px 0 0 -10px; transform: rotate(45deg); }
+.dock.open .dm-dots i:nth-child(3) { width: 20px; height: 3px; margin: -1.5px 0 0 -10px; transform: rotate(-45deg); transition-delay: .05s; }
+.dock.open .dm-dots i:nth-child(2) { transform: scale(0); opacity: 0; }
+/* גל עדין כשיש מה לבדוק / הקלטה — כמו נקודות החשיבה */
+.dock-main.look:not(:hover) .dm-dots i, .dock-main.rec .dm-dots i { animation: dm-wave 1.3s ease-in-out infinite; }
+.dock-main.look .dm-dots i:nth-child(2), .dock-main.rec .dm-dots i:nth-child(2) { animation-delay: .16s; }
+.dock-main.look .dm-dots i:nth-child(3), .dock-main.rec .dm-dots i:nth-child(3) { animation-delay: .32s; }
+.dock.open .dock-main .dm-dots i { animation: none; }
+@keyframes dm-wave { 0%, 60%, 100% { translate: 0 0; opacity: 1; } 30% { translate: 0 -3px; opacity: .55; } }
+@media (prefers-reduced-motion: reduce) { .dm-dots i { transition: none; animation: none !important; } }

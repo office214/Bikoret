@@ -436,8 +436,8 @@ function Shell({ user }: { user: User }) {
           <VoicePops pops={voice.pops} />
           </Float>
         )}
-        {tab === 'review' && rv.loaded && !rv.review && user.admin && (
-          <Float><FabDock badges={{ test: rv.smsTest }}><TestModeButton on={rv.smsTest} reload={rv.reload} /></FabDock></Float>
+        {tab === 'review' && rv.loaded && !rv.review && (
+          <Float><FabDock badges={{ test: rv.smsTest }}><EmergencyFab inline />{user.admin && <TestModeButton on={rv.smsTest} reload={rv.reload} />}</FabDock></Float>
         )}
         {repOpen && rv.review && (
           <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies} statusOf={(id) => rv.entries.get(id)?.status}
@@ -907,7 +907,7 @@ function FabDock({ children, badges, force }: { children: ReactNode; badges: { c
       </div>
       <button type="button" className={'dock-main' + (badges.rec ? ' rec' : badges.check ? ' look' : '')} aria-expanded={shown}
         aria-label={shown ? 'סגירת התפריט' : badges.check ? `פתיחת התפריט — ${badges.check} לבדיקה` : 'פתיחת התפריט'} onClick={() => setOpen(!shown)}>
-        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+        <span className="dm-dots" aria-hidden="true"><i /><i /><i /></span>
         {!shown && !!badges.check && <span className="dock-pip" aria-hidden="true" />}
       </button>
     </div>
@@ -1019,7 +1019,6 @@ function Home({ rv }: { rv: ReviewState }) {
 
   return (
     <div className="home">
-      <EmergencyFab />
       <p className="sub">ביקורת חדשה · {rv.session || '…'} (נקבע לפי השעה)</p>
       <div className="starts" ref={boxRef}>
         {START_TYPES.map((t) => (
