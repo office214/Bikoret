@@ -2434,3 +2434,7 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 .dock.open .dock-main .dm-dots i { animation: none; }
 @keyframes dm-wave { 0%, 60%, 100% { translate: 0 0; opacity: 1; } 30% { translate: 0 -3px; opacity: .55; } }
 @media (prefers-reduced-motion: reduce) { .dm-dots i { transition: none; animation: none !important; } }
+
+/* במסך הראשוני: מעט גבוה יותר ורחוק מהקצה (במסך הביקורת נשאר בפינה) */
+.dock.home { left: 20px; bottom: calc(64px + env(safe-area-inset-bottom) + 26px); }
+.dock.home .dock-stack { left: -20px; }

@@ -437,7 +437,7 @@ function Shell({ user }: { user: User }) {
           </Float>
         )}
         {tab === 'review' && rv.loaded && !rv.review && (
-          <Float><FabDock badges={{ test: rv.smsTest }}><EmergencyFab inline />{user.admin && <TestModeButton on={rv.smsTest} reload={rv.reload} />}</FabDock></Float>
+          <Float><FabDock home badges={{ test: rv.smsTest }}><EmergencyFab inline />{user.admin && <TestModeButton on={rv.smsTest} reload={rv.reload} />}</FabDock></Float>
         )}
         {repOpen && rv.review && (
           <RepliesSheet rp={rp} cols={cols} focus={repOpen.focus} onClose={closeReplies} statusOf={(id) => rv.entries.get(id)?.status}
@@ -881,7 +881,7 @@ function SyncMark({ text, err }: { text: string; err?: boolean }) {
  * כפתור צף אחד (כמו ה"+" של Google Keep): נוגעים — הוא הופך ל-X והאפשרויות נפרשות ממנו כלפי מעלה; נוגעים שוב — נסגר.
  * נסגר גם בכל מגע/גלילה מחוץ אליו. בזמן הקלטה נשאר פתוח. נקודה קטנה (בלי מספר) = יש מה לבדוק.
  */
-function FabDock({ children, badges, force }: { children: ReactNode; badges: { check?: number; test?: boolean; rec?: boolean }; force?: boolean }) {
+function FabDock({ children, badges, force, home }: { children: ReactNode; badges: { check?: number; test?: boolean; rec?: boolean }; force?: boolean; home?: boolean }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
   const shown = open || !!force;
@@ -897,7 +897,7 @@ function FabDock({ children, badges, force }: { children: ReactNode; badges: { c
     return () => { document.removeEventListener('pointerdown', out, true); window.removeEventListener('scroll', scroll, true); window.removeEventListener('wheel', scroll); };
   }, [open, force]);
   return (
-    <div className={'dock' + (shown ? ' open' : '')} ref={root}>
+    <div className={'dock' + (shown ? ' open' : '') + (home ? ' home' : '')} ref={root}>
       <div className="dock-stack">
         <div className="dock-fog col" aria-hidden="true" /><div className="dock-fog" aria-hidden="true" />
         <div className="fabs dock-items" aria-hidden={!shown} inert={!shown}
