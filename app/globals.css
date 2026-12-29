@@ -2483,3 +2483,9 @@ body:has(.fabs):has(.bulk) .list-wrap, body:has(.fabs):has(.end-review) .list-wr
 .test-frame.in { opacity: 1; border-width: 5px; animation: test-frame-breathe 3.2s ease-in-out .8s infinite; }
 .test-frame-tag { transition: opacity .5s ease .25s; opacity: 0; }
 .test-frame.in .test-frame-tag { opacity: 1; }
+
+/* מצב בדיקה: בלי הבהוב; גלולה עליונה גדולה במרכז, והכותרת יורדת מעט כדי לפנות לה מקום */
+.test-frame.in { animation: none; }
+.test-frame-tag { top: -5px; left: 50%; translate: -50% 0; width: auto; height: 22px; padding: 0 18px; writing-mode: horizontal-tb; transform: none; display: grid; place-items: center; border-radius: 0 0 14px 14px; font-size: 12.5px; line-height: 1; letter-spacing: .02em; }
+body.testing header.top { border-top: 22px solid transparent; background-clip: padding-box; }
+body.testing header.top::after { content: ''; position: absolute; inset: -22px 0 auto; height: 22px; background: var(--navy); }

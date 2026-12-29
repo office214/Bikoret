@@ -1038,6 +1038,7 @@ function Home({ rv }: { rv: ReviewState }) {
 function TestFrame({ on }: { on: boolean }) {
   const [mounted, setMounted] = useState(on);
   const [vis, setVis] = useState(false);
+  useEffect(() => { document.body.classList.toggle('testing', on); return () => document.body.classList.remove('testing'); }, [on]);
   useEffect(() => {
     if (on) {
       setMounted(true);
