@@ -2529,3 +2529,6 @@ nav.tabs button, nav.tabs button[aria-selected="true"] { margin: 0; background: 
 nav.tabs button[aria-selected="true"] { position: relative; }
 nav.tabs button[aria-selected="true"]::after { content: ''; display: block; position: absolute; top: 3px; left: 50%; inset-inline: auto; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--navy); }
 nav.tabs button[aria-selected="true"] svg { transform: scale(1.12); }
+
+/* לשונית פעילה: פס כחול כהה דק מתחת לכיתוב (במקום הנקודה) */
+nav.tabs button[aria-selected="true"]::after { top: auto; bottom: 3px; left: 34%; right: 34%; width: auto; height: 3px; margin: 0; border-radius: 3px; background: var(--navy); }
