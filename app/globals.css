@@ -2523,3 +2523,9 @@ nav.tabs button[aria-selected="true"] { color: var(--navy); font-weight: 800; ba
 nav.tabs button[aria-selected="true"] svg { stroke-width: 2.6; }
 nav.tabs button[aria-selected="true"] svg * { stroke-width: 2.6; }
 nav.tabs button[aria-selected="true"] { margin: 8px 18px 8px; border-radius: 16px; }
+
+/* לשונית פעילה: בלי מלבן ובלי הזזה — מיקום קבוע; הדגשה בצבע, בעובי ובנקודה קטנה מעל הסמל */
+nav.tabs button, nav.tabs button[aria-selected="true"] { margin: 0; background: transparent; border-radius: 0; }
+nav.tabs button[aria-selected="true"] { position: relative; }
+nav.tabs button[aria-selected="true"]::after { content: ''; display: block; position: absolute; top: 3px; left: 50%; inset-inline: auto; width: 6px; height: 6px; margin-left: -3px; border-radius: 50%; background: var(--navy); }
+nav.tabs button[aria-selected="true"] svg { transform: scale(1.12); }
