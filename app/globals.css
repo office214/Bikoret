@@ -2515,3 +2515,11 @@ body.testing header.top::after { content: none; }
 nav.tabs { background: linear-gradient(to top, var(--bg) 0, var(--bg) 58%, rgb(244 246 249 / .0) 100%); background: linear-gradient(to top, var(--bg) 0, var(--bg) 58%, color-mix(in srgb, var(--bg) 0%, transparent) 100%); border-top: 0; box-shadow: none; padding-top: 26px; pointer-events: none; }
 nav.tabs > * { pointer-events: auto; }
 .dock { z-index: 35; }
+
+/* דעיכה חזקה וקצרה יותר; בלי פס צהוב; הלשונית הפעילה בולטת (כדור רקע + כתב עבה) */
+nav.tabs { padding-top: 12px; background: linear-gradient(to top, var(--bg) 0, var(--bg) 80%, color-mix(in srgb, var(--bg) 0%, transparent) 100%); }
+nav.tabs button[aria-selected="true"]::after, nav.tabs button[aria-selected="true"]::before { content: none; display: none; }
+nav.tabs button[aria-selected="true"] { color: var(--navy); font-weight: 800; background: color-mix(in srgb, var(--navy) 11%, transparent); border-radius: 18px; margin: 4px 10px 6px; }
+nav.tabs button[aria-selected="true"] svg { stroke-width: 2.6; }
+nav.tabs button[aria-selected="true"] svg * { stroke-width: 2.6; }
+nav.tabs button[aria-selected="true"] { margin: 8px 18px 8px; border-radius: 16px; }
